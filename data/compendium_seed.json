@@ -15809,7 +15809,15 @@
         "Equipamento Geral",
         "Livro Base",
         "Item"
-      ]
+      ],
+      "itemCategory": "0",
+      "spaces": "1",
+      "proficiency": "Simples",
+      "handedness": "Leve",
+      "damage": "2d6",
+      "critical": "20/x2",
+      "range": "Curto",
+      "damageType": "Fogo"
     },
     {
       "id": "item__livro_base__soqueira",
@@ -15827,7 +15835,15 @@
         "Equipamento Geral",
         "Livro Base",
         "Item"
-      ]
+      ],
+      "itemCategory": "0",
+      "spaces": "1",
+      "proficiency": "Simples",
+      "handedness": "Leve",
+      "damage": "1d3+1",
+      "critical": "20/x2",
+      "range": "Corpo a corpo",
+      "damageType": "Impacto"
     },
     {
       "id": "item__livro_base__spray_de_pimenta",
@@ -17962,7 +17978,15 @@
         "Energia",
         "Sobrevivendo ao Horror",
         "Item"
-      ]
+      ],
+      "itemCategory": "IV",
+      "spaces": "2",
+      "proficiency": "Tática",
+      "handedness": "Duas Mãos",
+      "damage": "2d10",
+      "critical": "17/x3",
+      "range": "Extremo",
+      "damageType": "Energia"
     },
     {
       "id": "item__sobrevivendo_ao_horror__a_primeira_adaga",
@@ -18037,7 +18061,7 @@
       "bookId": "arquivos_secretos_01",
       "bookTitle": "Arquivos Secretos #01",
       "pageNumber": 55,
-      "element": "Nenhum",
+      "element": "Sangue",
       "diceFormulas": [
         "1d8",
         "1d12"
@@ -18048,7 +18072,15 @@
         "Modificação",
         "Arquivos Secretos #01",
         "Item"
-      ]
+      ],
+      "itemCategory": "III",
+      "spaces": "1",
+      "proficiency": "Simples",
+      "handedness": "Uma Mão",
+      "damage": "1d8 + 1d12 Sangue",
+      "critical": "20/x3",
+      "range": "Curto",
+      "damageType": "Perfuração"
     },
     {
       "id": "item__arquivos_secretos_01__combustivel_de_sangue",
@@ -18076,7 +18108,7 @@
       "bookId": "arquivos_secretos_01",
       "bookTitle": "Arquivos Secretos #01",
       "pageNumber": 55,
-      "element": "Nenhum",
+      "element": "Sangue",
       "diceFormulas": [
         "2d10",
         "2d12",
@@ -18088,7 +18120,15 @@
         "Modificação",
         "Arquivos Secretos #01",
         "Item"
-      ]
+      ],
+      "itemCategory": "IV",
+      "spaces": "2",
+      "proficiency": "Tática",
+      "handedness": "Duas Mãos",
+      "damage": "2d10 + 2d12 Sangue",
+      "critical": "20/x4",
+      "range": "Corpo a corpo",
+      "damageType": "Impacto"
     },
     {
       "id": "item__arquivos_secretos_02__agua",
@@ -18837,7 +18877,13 @@
         "Item"
       ],
       "itemCategory": "III",
-      "spaces": "2"
+      "spaces": "2",
+      "proficiency": "Tática",
+      "handedness": "Uma Mão",
+      "damage": "2d4 + 1d6 Sangue",
+      "critical": "20/x3",
+      "range": "Corpo a corpo",
+      "damageType": "Perfuração"
     },
     {
       "id": "item__arquivos_secretos_03__dupla_empunhadura",
@@ -20498,7 +20544,13 @@
         "Item"
       ],
       "itemCategory": "III",
-      "spaces": "2"
+      "spaces": "2",
+      "proficiency": "Simples",
+      "handedness": "Duas Mãos",
+      "damage": "1d12",
+      "critical": "20/x2",
+      "range": "Corpo a corpo",
+      "damageType": "Corte"
     },
     {
       "id": "item__arquivos_secretos_07__sal_dourado",
@@ -21255,7 +21307,13 @@
         "Morte",
         "Livro Base",
         "Item"
-      ]
+      ],
+      "proficiency": "Simples",
+      "handedness": "Leve",
+      "damage": "1d4",
+      "critical": "20/x3",
+      "range": "Corpo a corpo",
+      "damageType": "Perfuração"
     },
     {
       "id": "item__livro_base__cranio_espiral",

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   Platform,
@@ -107,26 +107,34 @@ export default function WeaponsScreen() {
     });
   }, [curatedCompendiumItems, compItemFilter, compItemSearch]);
 
+  const hasAnyOverlayModal =
+    equipModalWeapon !== null || equipModalItem !== null || compItemPickerVisible;
+
+  const handleBack = useCallback(() => {
+    if (compItemPickerVisible) {
+      setCompItemPickerVisible(false);
+      return true;
+    }
+    if (equipModalItem !== null) {
+      setEquipModalItem(null);
+      return true;
+    }
+    setEquipModalWeapon(null);
+    return true;
+  }, [compItemPickerVisible, equipModalItem]);
+
+  const handleBackRef = useRef(handleBack);
+  handleBackRef.current = handleBack;
+
   // Intercepta botão de retorno físico (Android) e do navegador (Web) para fechar modais da tela
   useEffect(() => {
-    if (equipModalWeapon === null && equipModalItem === null && !compItemPickerVisible) return;
+    if (!hasAnyOverlayModal) return;
 
-    const handleBack = () => {
-      if (compItemPickerVisible) {
-        setCompItemPickerVisible(false);
-        return true;
-      }
-      if (equipModalItem !== null) {
-        setEquipModalItem(null);
-        return true;
-      }
-      setEquipModalWeapon(null);
-      return true;
-    };
+    const onHardwareBack = () => handleBackRef.current();
 
     let sub: any;
     if (Platform.OS !== 'web' && typeof document === 'undefined') {
-      sub = BackHandler.addEventListener('hardwareBackPress', handleBack);
+      sub = BackHandler.addEventListener('hardwareBackPress', onHardwareBack);
     }
 
     let popActive = true;
@@ -136,7 +144,7 @@ export default function WeaponsScreen() {
       } catch {}
       const handlePop = () => {
         if (popActive) {
-          handleBack();
+          handleBackRef.current();
         }
       };
       window.addEventListener('popstate', handlePop);
@@ -153,7 +161,7 @@ export default function WeaponsScreen() {
     return () => {
       sub?.remove();
     };
-  }, [equipModalWeapon, equipModalItem, compItemPickerVisible]);
+  }, [hasAnyOverlayModal]);
 
   const openNewWeaponEditor = () => {
     setEditingWeapon(null);

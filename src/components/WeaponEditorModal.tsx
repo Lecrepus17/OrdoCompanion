@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   Modal,
@@ -163,22 +163,27 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
     }
   }, [visible, initialWeapon]);
 
+  const handleBack = useCallback(() => {
+    if (baseWeaponPickerVisible) {
+      setBaseWeaponPickerVisible(false);
+      return true;
+    }
+    onClose();
+    return true;
+  }, [baseWeaponPickerVisible, onClose]);
+
+  const handleBackRef = useRef(handleBack);
+  handleBackRef.current = handleBack;
+
   // Intercepta botão de retorno físico (Android) e histórico (Web)
   useEffect(() => {
     if (!visible) return;
 
-    const handleBack = () => {
-      if (baseWeaponPickerVisible) {
-        setBaseWeaponPickerVisible(false);
-        return true;
-      }
-      onClose();
-      return true;
-    };
+    const onHardwareBack = () => handleBackRef.current();
 
     let sub: any;
     if (Platform.OS !== 'web' && typeof document === 'undefined') {
-      sub = BackHandler.addEventListener('hardwareBackPress', handleBack);
+      sub = BackHandler.addEventListener('hardwareBackPress', onHardwareBack);
     }
 
     let popActive = true;
@@ -188,7 +193,7 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
       } catch {}
       const handlePop = () => {
         if (popActive) {
-          handleBack();
+          handleBackRef.current();
         }
       };
       window.addEventListener('popstate', handlePop);
@@ -205,7 +210,7 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
     return () => {
       sub?.remove();
     };
-  }, [visible, baseWeaponPickerVisible, onClose]);
+  }, [visible]);
 
   const compendiumWeapons = useMemo(
     () => entities.filter((e) => e.category === 'weapon' || (e.category === 'item' && Boolean(e.damage))),
@@ -258,6 +263,67 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
   ]);
 
   const handleSelectCompendiumWeapon = (ent: any) => {
+    const subLower = (ent.subCategory || '').toLowerCase();
+    const rangeLower = (ent.range || '').toLowerCase();
+    const damageTypeLower = (ent.damageType || '').toLowerCase();
+    const nameLower = (ent.name || '').toLowerCase();
+    const descLower = (ent.description || '').toLowerCase();
+
+    const isNonFirearmDisparo =
+      nameLower.includes('pistola de dardos') ||
+      nameLower.includes('pistola sinalizadora') ||
+      nameLower.includes('pistola taser') ||
+      subLower.includes('disparo') ||
+      subLower.includes('arremesso') ||
+      descLower.includes('arma de disparo');
+
+    const isMelee =
+      subLower.includes('corpo a corpo') ||
+      rangeLower.includes('corpo') ||
+      rangeLower.includes('adjacente') ||
+      descLower.includes('corpo a corpo') ||
+      descLower.includes('ser adjacente') ||
+      nameLower.includes('soqueira') ||
+      nameLower.includes('punhos') ||
+      nameLower.includes('manopla') ||
+      nameLower.includes('marreta') ||
+      nameLower.includes('arpão') ||
+      nameLower.includes('arpao') ||
+      nameLower.includes('coletora') ||
+      nameLower.includes('adaga') ||
+      (nameLower.includes('taser') && !nameLower.includes('pistola'));
+
+    const isFirearm =
+      !isNonFirearmDisparo &&
+      (subLower.includes('fogo') ||
+        damageTypeLower.includes('balístico') ||
+        damageTypeLower.includes('balistico') ||
+        damageTypeLower === 'b' ||
+        descLower.includes('arma de fogo') ||
+        descLower.includes('arma simples, de fogo') ||
+        nameLower.includes('fogo') ||
+        nameLower.includes('pistola') ||
+        nameLower.includes('fuzil') ||
+        nameLower.includes('revólver') ||
+        nameLower.includes('revolver') ||
+        nameLower.includes('espingarda') ||
+        nameLower.includes('submetralhadora') ||
+        nameLower.includes('metralhadora') ||
+        nameLower.includes('sniper') ||
+        nameLower.includes('arcabuz') ||
+        nameLower.includes('bazuca') ||
+        nameLower.includes('lança-chamas') ||
+        nameLower.includes('lanca-chamas'));
+
+    let wType: WeaponType = 'Disparo';
+    if (isNonFirearmDisparo) {
+      wType = 'Disparo';
+    } else if (isMelee) {
+      wType = 'Corpo a corpo';
+    } else if (isFirearm) {
+      wType = 'Fogo';
+    }
+
     setBaseWeaponId(ent.id);
     setBaseWeaponName(ent.name);
     if (!editingWeaponId) {
@@ -265,10 +331,10 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
     }
     setBaseDamage(ent.damage || '1d6');
     setBaseCritical(ent.critical || '20/x2');
-    const newRange = ent.range || (ent.subCategory?.includes('Corpo') ? 'Corpo a corpo' : 'Curto');
+    const newRange = ent.range || (wType === 'Corpo a corpo' ? 'Corpo a corpo' : 'Curto');
     setBaseRange(newRange);
     setBaseDamageType(ent.damageType || 'B');
-    setBaseSpaces(ent.spaces || '1');
+    setBaseSpaces(String(ent.spaces ?? '1'));
     setBaseCategory(ent.itemCategory || '0');
 
     if (ent.handedness?.includes('Duas Mãos')) {
@@ -279,17 +345,18 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
       setHandedness('Uma Mão');
     }
 
-    let wType: WeaponType = 'Disparo';
-    if (ent.subCategory?.includes('Corpo a corpo')) {
-      wType = 'Corpo a corpo';
-    } else if (ent.subCategory?.includes('Fogo')) {
-      wType = 'Fogo';
-    }
     setWeaponType(wType);
 
     const defAmmo = detectDefaultAmmo(ent.name, wType);
     setAmmoType(defAmmo.ammoType);
     setBaseAmmoCategory(defAmmo.baseCategory);
+
+    if (ent.category === 'item' && !editingWeaponId && !notes.trim()) {
+      const itemSpecialEffect = (ent.description || ent.summary || '').trim();
+      if (itemSpecialEffect) {
+        setNotes(itemSpecialEffect);
+      }
+    }
 
     if (ent.proficiency?.includes('Pesada')) {
       setProficiency('Pesada');

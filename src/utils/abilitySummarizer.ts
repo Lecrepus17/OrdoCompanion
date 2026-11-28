@@ -203,7 +203,7 @@ export const CANONICAL_ABILITY_SUMMARIES: Record<string, string> = {
   "ataquedeoportunidade": "Reação (1 PE): ataque corpo a corpo se alvo sair do espaço.",
   "combatercomduasarmas": "Ao Agredir com 2 armas (1 leve): faz 2 ataques.",
   "combatedefensivo": "Ao Agredir: sofre -2 no ataque para receber +5 na Defesa.",
-  "golpedemolidor": "Ao quebrar objeto (1 PE): +2 dados de dano.",
+  "golpedemolidor": "Manobra quebrar ou atacar objeto (1 PE): +2 dados de dano.",
   "golpepesado": "+1 dado de dano do mesmo tipo em armas corpo a corpo.",
   "incansavel": "1x/cena (2 PE): ação de investigação extra com FOR ou AGI.",
   "prestezaatletica": "Ao facilitar investigação (1 PE): usa FOR ou AGI no teste.",
@@ -533,12 +533,12 @@ export const CANONICAL_ABILITY_SUMMARIES: Record<string, string> = {
   "instrumentoeletricodecombate": "Arma causa dano elétrico adicional e atordoa.",
   "causafortuita": "Gaste 1 PE para +1d6 em teste de investigação.",
   "causalidadefortuita": "Gaste 1 PE para +1d6 em teste de investigação.",
-  "conhecimentoaplicado": "Quando faz um teste de perícia (exceto Luta e Pontaria), você...",
-  "envoltoemmisterio": "Sua aparência e postura assombrosas o permitem manipular e...",
-  "ritualpotente": "Você soma seu Intelecto nas rolagens de dano ou nos efeitos...",
-  "tatuagemritualistica": "Símbolos marcados em sua pele reduzem em –1 PE o custo de...",
-  "desafiaroego": "Uma vez por rodada, quando presenciar um ataque sendo feito...",
-  "doutorememergencias": "Sua eficiência como socorrista é ainda melhor."
+  "conhecimentoaplicado": "Gaste 2 PE para usar Intelecto como atributo de perícia.",
+  "envoltoemmisterio": "+5 em Enganação e Intimidação contra pessoas não treinadas.",
+  "ritualpotente": "Soma Intelecto no dano ou na cura de seus rituais.",
+  "tatuagemritualistica": "Reduz em -1 PE o custo de rituais de alcance pessoal.",
+  "desafiaroego": "1x/rodada (reação, 2 PE): provoca inimigo para atacar você.",
+  "doutorememergencias": "Aumenta cura de Medicina e Paramédico em +1d10."
 };
 
 /**

@@ -123,6 +123,13 @@ const EXTRA_SUMMARIES = {
   'instrumentoeletricodecombate': 'Arma causa dano elétrico adicional e atordoa.',
   'causafortuita': 'Gaste 1 PE para +1d6 em teste de investigação.',
   'causalidadefortuita': 'Gaste 1 PE para +1d6 em teste de investigação.',
+  'golpedemolidor': 'Manobra quebrar ou atacar objeto (1 PE): +2 dados de dano.',
+  'conhecimentoaplicado': 'Gaste 2 PE para usar Intelecto como atributo de perícia.',
+  'envoltoemmisterio': '+5 em Enganação e Intimidação contra pessoas não treinadas.',
+  'ritualpotente': 'Soma Intelecto no dano ou na cura de seus rituais.',
+  'tatuagemritualistica': 'Reduz em -1 PE o custo de rituais de alcance pessoal.',
+  'desafiaroego': '1x/rodada (reação, 2 PE): provoca inimigo para atacar você.',
+  'doutorememergencias': 'Aumenta cura de Medicina e Paramédico em +1d10.',
 };
 
 const ALL_SUMMARIES = { ...SUMMARIES, ...EXTRA_SUMMARIES };

@@ -557,5 +557,44 @@ describe('Impressão e Renderização de Ficha (sheetPrinter.ts)', () => {
       assert.ok(htmlLB.includes('Paranormal 15'));
       assert.ok(htmlLB.includes('2,5'));
     });
+
+    it('deve exibir custo 1 PE e resumo completo para Golpe Demolidor (e manter poderes passivos como Passiva)', () => {
+      const charDemolidor: CharacterSheet = {
+        ...dummyChar,
+        entityIds: [
+          'power__livro_base__golpe_demolidor',
+          'power__livro_base__golpe_pesado',
+        ],
+        abilities: [
+          {
+            id: 'ab_legacy_saved_passive',
+            name: 'Ataque de Oportunidade',
+            cost: 'Passiva',
+            originPage: 'LB p. 35',
+            description:
+              'Sempre que um ser sair voluntariamente de um espaço adjacente ao seu, você pode gastar uma reação e 1 PE para fazer um ataque corpo a corpo contra ele.',
+            type: 'poder',
+          },
+        ],
+      };
+
+      const htmlLB = generateSheetHtml({ character: charDemolidor, sheetType: 'livro_base' });
+      const htmlSH = generateSheetHtml({ character: charDemolidor, sheetType: 'sobrevivendo_horror' });
+
+      for (const html of [htmlLB, htmlSH]) {
+        assert.ok(html.includes('Golpe Demolidor'));
+        assert.ok(html.includes('Manobra quebrar ou atacar objeto (1 PE): +2 dados de dano.'));
+        assert.ok(html.includes('1 PE'));
+        assert.ok(html.includes('Golpe Pesado'));
+        assert.ok(html.includes('Passiva'));
+      }
+
+      // Verifica alinhamento SH corrigido e classes tipográficas estilo Ordem
+      assert.ok(htmlSH.includes('left: 29.17%'));
+      assert.ok(htmlSH.includes('left: 80.7%'));
+      assert.ok(htmlSH.includes('num-display'));
+      assert.ok(htmlSH.includes('skill-roman'));
+      assert.ok(htmlSH.includes('Bahnschrift'));
+    });
   });
 });

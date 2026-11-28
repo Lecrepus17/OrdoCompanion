@@ -623,5 +623,36 @@ describe('Sistema de Armas e Modificações (weapons.ts)', () => {
       assert.strictEqual(res.characters[0].attacks?.[0].customWeaponId, res.customWeapons[0].id);
       assert.strictEqual(res.characters[0].attacks?.length, 2);
     });
+
+    it('Soqueira do compêndio deve suportar modificações e maldições corpo a corpo na Armaria e bloquear fogo/munição', () => {
+      const seedRaw = require('../src/data/seed/compendium_seed.json');
+      const soqueiraEnt = (seedRaw.entities as CompendiumEntity[]).find(
+        (e) => e.id === 'item__livro_base__soqueira'
+      );
+      assert.ok(soqueiraEnt, 'Soqueira deve existir no seed');
+      assert.strictEqual(soqueiraEnt.damage, '1d3+1');
+      assert.strictEqual(soqueiraEnt.range, 'Corpo a corpo');
+
+      const cw = buildCustomWeaponFromCompendiumEntity(soqueiraEnt, {
+        modifications: ['cruel', 'perigosa', 'maldicao_lancinante'],
+      });
+      assert.strictEqual(cw.weaponType, 'Corpo a corpo');
+      assert.strictEqual(cw.proficiency, 'Simples');
+      assert.strictEqual(cw.handedness, 'Leve');
+      assert.ok(cw.finalDamage.startsWith('1d3+3'));
+      assert.ok(cw.finalDamage.includes('1d8 Sangue'));
+      assert.strictEqual(cw.finalCritical, '18/x2');
+      assert.ok(cw.specialRules.includes('ataques desarmados'));
+
+      const ctx = {
+        weaponType: cw.weaponType,
+        baseWeaponName: cw.baseWeaponName,
+        range: cw.baseRange,
+        ammoType: cw.ammoType || 'Nenhuma',
+      };
+      assert.strictEqual(checkModificationCompatibility('certeira', ctx).compatible, true);
+      assert.strictEqual(checkModificationCompatibility('mira_laser', ctx).compatible, false);
+      assert.strictEqual(checkModificationCompatibility('municao_dumdum', ctx).compatible, false);
+    });
   });
 });

@@ -1210,6 +1210,9 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
     return () => sub.remove();
   }, [visible, handleBackNavigation]);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   // Intercepta a seta de retorno do navegador na Web
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible || typeof window === 'undefined') return;
@@ -1219,8 +1222,11 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
       window.history?.pushState?.(modalHistoryState, '');
     } catch {}
 
+    let popActive = true;
     const handlePopState = () => {
-      onClose();
+      if (popActive) {
+        onCloseRef.current();
+      }
     };
 
     try {
@@ -1228,6 +1234,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
     } catch {}
 
     return () => {
+      popActive = false;
       try {
         window.removeEventListener?.('popstate', handlePopState);
         if (window.history?.state?.modal === 'ordo-pdf-viewer') {
@@ -1235,7 +1242,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         }
       } catch {}
     };
-  }, [visible, onClose]);
+  }, [visible]);
 
   // Atalhos de teclado na Web
   useEffect(() => {

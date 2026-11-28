@@ -12,6 +12,10 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ Resolução do Lote Discord — Soqueira, Armaria Web & Calibração/Tipografia PDF (`#ORD-52534U`, `#ORD-3902LE`, `#ORD-46569C`, `#ORD-19123H`, `#ORD-6553L7`, `#ORD-5112AB`) (2026-11-28):
+- **Título**: `fix(armory,printer,compendium): resolve lote do Discord com Soqueira, Armaria Web e calibracao PDF`
+- **Resumo**: Corrige fechamento involuntário do seletor de arma base na Web isolando `pushState`/`popstate` com `useRef` em `WeaponEditorModal`, `weapons.tsx` e `PdfViewerModal`; recalibra pixel a pixel frente e verso das fichas *Sobrevivendo ao Horror* e *Livro Base* e adiciona tipografia offline estilo Ordem nos numerais e romanos em `sheetPrinter.ts`; corrige resumo de *Golpe Demolidor* + 6 habilidades truncadas e cria `abilityCost.ts` para exibir custo real em PE/PD/SAN; habilita *Soqueira* e mais 7 armas/itens especiais dos suplementos na Armaria com modificações e maldições corpo a corpo; amplia testes (`1.008/1.008` aprovados).
+
 ### ✅ Supressão de Modal de Atualização na Web, Deploy Automatizado & Links no README (`SOL-ERR-001` / `SOL-MEL-001` / `SOL-MEL-002`) (2026-11-23):
 - **Título**: `fix(web,docs): desativa modal de atualizacao na web, adiciona deploy:web e links no README`
 - **Resumo**: Suprime o modal de atualização manual e a checagem estilo APK na Web (`Platform.OS === 'web'`) preservando o fluxo no Android, atualiza Service Worker para `ordo-companion-pwa-v2`, adiciona script `npm run deploy:web` (`eas deploy --prod`), atualiza `README.md` com links oficiais Web/PC/Android APK e amplia testes automatizados.

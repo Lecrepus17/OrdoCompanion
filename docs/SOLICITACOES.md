@@ -98,6 +98,12 @@ npm run requests:questions
 | `SOL-MEL-HIST-08` | 💡 Melhoria | Chat Direto (`SOL-MEL-001`) | Varredura geral e eliminação de botões/controles duplicados em todas as 48 telas e modais do aplicativo (Lotes 1 a 5), centralizando Suporte/Temas/Backup no Perfil do Usuário | `2026-11-22` / `v1.7.0-beta.2` |
 | `SOL-MEL-HIST-09` | 💡 Melhoria | Chat Direto (`SOL-MEL-001`) | Modo opcional de Pontos de Determinação (PD) de *Sobrevivendo ao Horror* (p. 105–106) unificando PE e Sanidade na criação, avanço de NEX, ficha ativa, combate/rituais, Mestre, Mesa Virtual, impressão PDF SH, compartilhamento e IA G.L.I.T.C.H. | `2026-11-23` / `v1.7.0-beta.3` |
 | `SOL-MEL-HIST-10` | 💡 Melhoria | Chat Direto (`SOL-MEL-001` / `SOL-MEL-002`) | Script automatizado `npm run deploy:web` (`eas deploy --prod`) e atualização do `README.md` com links oficiais de acesso Web (`ordo-companion.expo.app`), instalação PC PWA e download direto do APK Android | `2026-11-23` / `v1.7.0-beta.3` |
+| `SOL-ERR-HIST-09` | 🐛 Erro | Discord `#erros` (`#ORD-52534U`) | Correção do fechamento automático do modal seletor de arma base na Armaria Web (`pushState`/`popstate` com `useRef` em `WeaponEditorModal`, `weapons.tsx` e `PdfViewerModal`) | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-ERR-HIST-10` | 🐛 Erro | Discord `#erros` (`#ORD-3902LE`) | Calibração pixel a pixel de todos os campos da impressão PDF (*Sobrevivendo ao Horror* e *Livro Base*, frente e verso: atributos hexagonais, perícias, cabeçalho, status, defesa, habilidades e inventário) | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-ERR-HIST-11` | 🐛 Erro | Discord `#erros` (`#ORD-46569C`) | Resumo canônico de *Golpe Demolidor* na impressão de ficha contemplando manobra quebrar ou atacar objeto e revisão de 6 resumos truncados | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-ERR-HIST-12` | 🐛 Erro | Discord `#erros` (`#ORD-19123H`) | Extração automática de custo em PE/PD/SAN (`abilityCost.ts`) para *Golpe Demolidor* e demais poderes ativos na criação, subida de NEX e impressão de ficha | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-MEL-HIST-11` | 💡 Melhoria | Discord `#melhorias` (`#ORD-6553L7`) | Suporte à *Soqueira* (e mais 7 armas/itens especiais dos suplementos) na Armaria com modificações e maldições corpo a corpo aplicadas aos ataques desarmados | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-MEL-HIST-12` | 💡 Melhoria | Discord `#melhorias` (`#ORD-5112AB`) | Tipografia estilo Ordem Paranormal 100% offline nos numerais de destaque e algarismos romanos de treino nas fichas PDF | `2026-11-28` / `v1.7.0-beta.3` |
 
 ---
 

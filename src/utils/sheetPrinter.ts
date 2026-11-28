@@ -7,6 +7,7 @@ import {
   summarizeAttackCritSpec,
   getDescStyle,
 } from './abilitySummarizer';
+import { resolveAbilityDisplayCost } from './abilityCost';
 import {
   calculateActiveItemSkillBonuses,
   InventorySkillBonusResult,
@@ -583,7 +584,12 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
     allAbilities.unshift({
       id: 'origin_power',
       name: originEntity.powerName,
-      cost: 'Passiva',
+      cost: resolveAbilityDisplayCost({
+        name: originEntity.powerName,
+        description: originEntity.powerDescription,
+        summary: originEntity.summary,
+        category: 'power',
+      }),
       originPage: originPageText,
       description: originEntity.powerDescription || originEntity.summary || '',
       type: 'poder',
@@ -600,10 +606,13 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
           (a) => a.id === eid || a.name.toLowerCase() === ent.name.toLowerCase()
         );
         if (!alreadyIn) {
-          const costText =
-            ent.category === 'ritual'
-              ? ent.circle ? `${ent.circle} PE` : '1 PE'
-              : 'Passiva';
+          const costText = resolveAbilityDisplayCost({
+            name: ent.name,
+            description: ent.description,
+            summary: ent.summary,
+            category: ent.category,
+            circle: ent.circle,
+          });
           const originBook = ent.bookId?.toLowerCase().includes('horror') ? 'SH' : 'LB';
           const pageRef = ent.pageNumber ? `${originBook} p. ${ent.pageNumber}` : (ent.category === 'ritual' ? 'Ritual' : 'Poder');
           allAbilities.push({
@@ -634,58 +643,58 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
       return `
         <div class="sheet-page front-page" style="background-image: url('${frontBg}');">
           <!-- Personagem & Jogador (Posicionados precisamente dentro dos colchetes) -->
-          <div class="field" style="left: 12.0%; top: 3.8%; width: 27.0%; height: 2.5%; font-weight: bold; font-size: 13px;">
+          <div class="field" style="left: 11.4%; top: 3.4%; width: 27.4%; height: 2.8%; font-weight: bold; font-size: 13px;">
             ${escapeHtml(char.name)}
           </div>
-          <div class="field" style="left: 42.6%; top: 3.8%; width: 13.0%; height: 2.5%; font-size: 12px;">
+          <div class="field" style="left: 41.0%; top: 3.4%; width: 12.8%; height: 2.8%; font-size: 12px;">
             ${escapeHtml(char.player)}
           </div>
 
           <!-- Atributos Hexagonais (Centralizados na metade superior branca de cada hexágono) -->
-          <div class="attr-val" style="left: 31.0%; top: 13.0%; width: 7.6%; height: 3.4%;">${effectiveAttributes.AGI}</div>
-          <div class="attr-val" style="left: 17.4%; top: 19.8%; width: 7.6%; height: 3.4%;">${effectiveAttributes.FOR}</div>
-          <div class="attr-val" style="left: 44.7%; top: 19.8%; width: 7.6%; height: 3.4%;">${effectiveAttributes.INT}</div>
-          <div class="attr-val" style="left: 21.2%; top: 32.2%; width: 7.6%; height: 3.4%;">${effectiveAttributes.PRE}</div>
-          <div class="attr-val" style="left: 40.6%; top: 32.2%; width: 7.6%; height: 3.4%;">${effectiveAttributes.VIG}</div>
+          <div class="attr-val" style="left: 29.17%; top: 13.4%; width: 7.6%; height: 3.4%;">${effectiveAttributes.AGI}</div>
+          <div class="attr-val" style="left: 15.55%; top: 20.2%; width: 7.6%; height: 3.4%;">${effectiveAttributes.FOR}</div>
+          <div class="attr-val" style="left: 42.83%; top: 20.2%; width: 7.6%; height: 3.4%;">${effectiveAttributes.INT}</div>
+          <div class="attr-val" style="left: 19.45%; top: 32.6%; width: 7.6%; height: 3.4%;">${effectiveAttributes.PRE}</div>
+          <div class="attr-val" style="left: 38.77%; top: 32.6%; width: 7.6%; height: 3.4%;">${effectiveAttributes.VIG}</div>
 
           <!-- Origem & Classe -->
-          <div class="field" style="left: 21.5%; top: 44.3%; width: 32.5%; font-weight: 600; font-size: 12px;">
+          <div class="field" style="left: 21.4%; top: 44.35%; width: 31.6%; height: 2.7%; font-weight: 600; font-size: 12px;">
             ${escapeHtml(originName)}
           </div>
-          <div class="field" style="left: 20.0%; top: 48.5%; width: 33.5%; font-weight: 600; font-size: 12px;">
+          <div class="field" style="left: 20.0%; top: 48.55%; width: 33.0%; height: 2.7%; font-weight: 600; font-size: 12px;">
             ${escapeHtml(classDisplay)}
           </div>
 
           <!-- Status Vitais Sobrevivendo ao Horror (Totais/Máximos preenchidos nos quadrados, Atuais vazios para anotação a lápis) -->
           <!-- Linha 1: PV e PD -->
-          <div class="stat-box" style="left: 12.5%; top: 52.5%; width: 7.4%; height: 4.4%; color: #dc2626;">${effectivePvMax}</div>
-          <div class="stat-box" style="left: 35.4%; top: 52.5%; width: 6.9%; height: 4.4%; color: #9333ea;">${char.useDeterminationPoints ? effectivePdMax : ''}</div>
+          <div class="stat-box" style="left: 12.55%; top: 52.55%; width: 7.15%; height: 4.15%; color: #dc2626;">${effectivePvMax}</div>
+          <div class="stat-box" style="left: 35.45%; top: 52.55%; width: 6.65%; height: 4.15%; color: #9333ea;">${char.useDeterminationPoints ? effectivePdMax : ''}</div>
 
           <!-- Linha 2: PE e SAN -->
-          <div class="stat-box" style="left: 12.5%; top: 60.5%; width: 7.3%; height: 4.4%; color: #d97706;">${char.useDeterminationPoints ? '' : effectivePeMax}</div>
-          <div class="stat-box" style="left: 37.8%; top: 60.5%; width: 7.1%; height: 4.4%; color: #0284c7;">${char.useDeterminationPoints ? '' : effectiveSanMax}</div>
+          <div class="stat-box" style="left: 12.55%; top: 60.6%; width: 7.1%; height: 4.15%; color: #d97706;">${char.useDeterminationPoints ? '' : effectivePeMax}</div>
+          <div class="stat-box" style="left: 37.9%; top: 60.55%; width: 6.9%; height: 4.15%; color: #0284c7;">${char.useDeterminationPoints ? '' : effectiveSanMax}</div>
 
-          <!-- Defesa (no escudo) e Decomposição (alinhado com as linhas) -->
-          <div class="field center" style="left: 12.5%; top: 68.5%; width: 7.2%; height: 4.8%; font-weight: bold; font-size: 19px;">
+          <!-- Defesa (no escudo) e Decomposição (alinhado acima de Equip. / Outros) -->
+          <div class="field center num-display" style="left: 12.35%; top: 68.5%; width: 7.2%; height: 4.5%; font-weight: 800; font-size: 20px;">
             ${totalDef}
           </div>
-          <div class="field center" style="left: 28.8%; top: 72.5%; width: 2.8%; font-size: 11px; font-weight: bold;">
+          <div class="field center num-display" style="left: 28.45%; top: 72.0%; width: 3.3%; height: 1.55%; font-size: 11px; font-weight: 800;">
             ${effectiveDefenseEquip}
           </div>
-          <div class="field center" style="left: 32.8%; top: 72.5%; width: 2.8%; font-size: 11px; font-weight: bold;">
+          <div class="field center num-display" style="left: 32.65%; top: 72.0%; width: 3.3%; height: 1.55%; font-size: 11px; font-weight: 800;">
             ${effectiveDefenseOther}
           </div>
 
           <!-- Deslocamento (DESL ao lado da Defesa) -->
-          <div class="field center" style="left: 44.7%; top: 68.6%; width: 9.0%; height: 3.7%; font-weight: bold; font-size: 12px;">
+          <div class="field center num-display" style="left: 44.7%; top: 68.6%; width: 8.8%; height: 3.5%; font-weight: 800; font-size: 12.5px;">
             ${escapeHtml(effectiveDisplacement)}
           </div>
 
           <!-- Proteção e Resistências -->
-          <div class="field" style="left: 18.8%; top: 76.5%; width: 37.0%; font-size: 10.5px;">
+          <div class="field" style="left: 18.8%; top: 76.2%; width: 35.5%; height: 1.5%; font-size: 10.5px;">
             ${escapeHtml(effectiveProtectionText)}
           </div>
-          <div class="field" style="left: 21.3%; top: 78.8%; width: 34.5%; font-size: 10.5px;">
+          <div class="field" style="left: 21.0%; top: 78.4%; width: 33.3%; height: 1.5%; font-size: 10.5px;">
             ${escapeHtml(effectiveResistancesText)}
           </div>
 
@@ -699,15 +708,15 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
             return `
               ${
                 sk.hasCustomName && resolvedSk.customName
-                  ? `<div class="field" style="left: 67.5%; top: ${sk.topPctSH - 0.2}%; width: 6.8%; font-size: 8.5px; font-weight: 600;">
+                  ? `<div class="field" style="left: 66.95%; top: ${sk.topPctSH - 0.2}%; width: 6.45%; height: 1.55%; font-size: 8.5px; font-weight: 600;">
                       ${escapeHtml(resolvedSk.customName)}
                     </div>`
                   : ''
               }
-              <!-- BÔNUS NUMÉRICO (ao lado do + impresso) -->
+              <!-- BÔNUS NUMÉRICO (entre + e ) impressos) -->
               ${
                 bonusText
-                  ? `<div class="field center" style="left: 78.8%; top: ${sk.topPctSH - 0.2}%; width: 3.4%; font-weight: bold; font-size: 10.5px; color: #0f172a;">
+                  ? `<div class="field center num-display" style="left: 80.7%; top: ${sk.topPctSH - 0.2}%; width: 3.1%; height: 1.55%; font-weight: 800; font-size: 11px; color: #0f172a;">
                       ${bonusText}
                     </div>`
                   : ''
@@ -715,7 +724,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
               <!-- TREINO (I, II ou III) -->
               ${
                 treinoText
-                  ? `<div class="field center" style="left: 83.0%; top: ${sk.topPctSH - 0.2}%; width: 3.6%; font-weight: bold; font-size: 11px; letter-spacing: 0.5px;">
+                  ? `<div class="field center skill-roman" style="left: 84.8%; top: ${sk.topPctSH - 0.2}%; width: 3.6%; height: 1.55%; font-size: 11px; letter-spacing: 0.5px;">
                       ${treinoText}
                     </div>`
                   : ''
@@ -723,7 +732,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
               <!-- OUTROS -->
               ${
                 outrosText
-                  ? `<div class="field center" style="left: 87.5%; top: ${sk.topPctSH - 0.2}%; width: 3.6%; font-size: 10.5px; font-weight: 600;">
+                  ? `<div class="field center num-display" style="left: 89.4%; top: ${sk.topPctSH - 0.2}%; width: 3.6%; height: 1.55%; font-size: 10.5px; font-weight: 700;">
                       ${outrosText}
                     </div>`
                   : ''
@@ -734,22 +743,22 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
           <!-- Ataques (5 linhas) -->
           ${attacksList
             .map((atk, idx) => {
-              const top = 84.6 + idx * 2.06;
+              const top = 84.65 + idx * 2.055;
               const critSpec = summarizeAttackCritSpec(atk);
               const critStyle = getDescStyle(critSpec);
               const nameStyle = (atk.name || '').length > 22 ? 'font-size: 9.5px;' : 'font-size: 11px;';
               const fullSpec = [atk.critical, atk.range, atk.special].filter(Boolean).join(' • ');
               return `
-                <div class="field" style="left: 10.6%; top: ${top}%; width: 28.5%; font-weight: 600; ${nameStyle}" title="${escapeHtml(atk.name)}">
+                <div class="field" style="left: 10.55%; top: ${top}%; width: 28.3%; height: 1.6%; font-weight: 600; ${nameStyle}" title="${escapeHtml(atk.name)}">
                   ${escapeHtml(atk.name)}
                 </div>
-                <div class="field center" style="left: 40.2%; top: ${top}%; width: 10.4%; font-size: 10.5px;">
+                <div class="field center" style="left: 40.15%; top: ${top}%; width: 10.3%; height: 1.6%; font-size: 10.5px;">
                   ${escapeHtml(atk.test)}
                 </div>
-                <div class="field center" style="left: 51.8%; top: ${top}%; width: 10.8%; font-weight: bold; font-size: 11px;">
+                <div class="field center" style="left: 51.8%; top: ${top}%; width: 10.6%; height: 1.6%; font-weight: bold; font-size: 11px;">
                   ${escapeHtml(atk.damage)}
                 </div>
-                <div class="field" style="left: 63.9%; top: ${top}%; width: 29.5%; ${critStyle}" title="${escapeHtml(fullSpec)}">
+                <div class="field" style="left: 63.9%; top: ${top}%; width: 29.3%; height: 1.6%; ${critStyle}" title="${escapeHtml(fullSpec)}">
                   ${escapeHtml(critSpec)}
                 </div>
               `;
@@ -763,60 +772,60 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
     return `
       <div class="sheet-page front-page" style="background-image: url('${frontBg}');">
         <!-- Personagem & Jogador (Posicionados dentro dos colchetes) -->
-        <div class="field" style="left: 13.0%; top: 3.8%; width: 26.5%; height: 2.5%; font-weight: bold; font-size: 13px;">
+        <div class="field" style="left: 12.6%; top: 3.4%; width: 27.8%; height: 2.8%; font-weight: bold; font-size: 13px;">
           ${escapeHtml(char.name)}
         </div>
-        <div class="field" style="left: 43.0%; top: 3.8%; width: 12.5%; height: 2.5%; font-size: 12px;">
+        <div class="field" style="left: 42.5%; top: 3.4%; width: 13.0%; height: 2.8%; font-size: 12px;">
           ${escapeHtml(char.player)}
         </div>
 
         <!-- Atributos Hexagonais (Centralizados na metade superior branca de cada hexágono) -->
-        <div class="attr-val" style="left: 31.0%; top: 13.0%; width: 7.6%; height: 3.4%;">${effectiveAttributes.AGI}</div>
-        <div class="attr-val" style="left: 17.4%; top: 19.8%; width: 7.6%; height: 3.4%;">${effectiveAttributes.FOR}</div>
-        <div class="attr-val" style="left: 44.7%; top: 19.8%; width: 7.6%; height: 3.4%;">${effectiveAttributes.INT}</div>
-        <div class="attr-val" style="left: 21.2%; top: 32.2%; width: 7.6%; height: 3.4%;">${effectiveAttributes.PRE}</div>
-        <div class="attr-val" style="left: 40.6%; top: 32.2%; width: 7.6%; height: 3.4%;">${effectiveAttributes.VIG}</div>
+        <div class="attr-val" style="left: 30.84%; top: 13.0%; width: 7.6%; height: 3.4%;">${effectiveAttributes.AGI}</div>
+        <div class="attr-val" style="left: 17.22%; top: 19.8%; width: 7.6%; height: 3.4%;">${effectiveAttributes.FOR}</div>
+        <div class="attr-val" style="left: 44.50%; top: 19.8%; width: 7.6%; height: 3.4%;">${effectiveAttributes.INT}</div>
+        <div class="attr-val" style="left: 21.18%; top: 32.2%; width: 7.6%; height: 3.4%;">${effectiveAttributes.PRE}</div>
+        <div class="attr-val" style="left: 40.53%; top: 32.2%; width: 7.6%; height: 3.4%;">${effectiveAttributes.VIG}</div>
 
         <!-- Origem & Classe -->
-        <div class="field" style="left: 23.5%; top: 44.1%; width: 33.0%; font-weight: 600; font-size: 12px;">
+        <div class="field" style="left: 23.0%; top: 43.9%; width: 33.0%; height: 2.65%; font-weight: 600; font-size: 12px;">
           ${escapeHtml(originName)}
         </div>
-        <div class="field" style="left: 22.2%; top: 48.9%; width: 34.0%; font-weight: 600; font-size: 12px;">
+        <div class="field" style="left: 21.7%; top: 48.7%; width: 34.3%; height: 2.7%; font-weight: 600; font-size: 12px;">
           ${escapeHtml(classDisplay)}
         </div>
 
         <!-- NEX, PE / Rodada, Deslocamento -->
-        <div class="field center" style="left: 18.0%; top: 53.5%; width: 4.2%; font-weight: bold; font-size: 14px;">
+        <div class="field center num-display" style="left: 17.8%; top: 53.3%; width: 4.5%; height: 3.3%; font-weight: 800; font-size: 14.5px;">
           ${char.nex}
         </div>
-        <div class="field center" style="left: 26.0%; top: 53.5%; width: 6.5%; font-weight: bold; font-size: 14px;">
+        <div class="field center num-display" style="left: 25.8%; top: 53.3%; width: 6.75%; height: 3.2%; font-weight: 800; font-size: 14.5px;">
           ${peRodada}
         </div>
-        <div class="field center" style="left: 42.0%; top: 53.5%; width: 14.0%; font-weight: 600; font-size: 12px;">
+        <div class="field center num-display" style="left: 41.8%; top: 53.2%; width: 14.2%; height: 3.45%; font-weight: 800; font-size: 12.5px;">
           ${escapeHtml(effectiveDisplacement)}
         </div>
 
         <!-- Status Vitais Livro Base (Totais/Máximos preenchidos nos quadrados, Atuais vazios para anotação a lápis) -->
-        <div class="stat-box" style="left: 14.5%; top: 59.2%; width: 6.8%; height: 4.2%; color: #dc2626;">${effectivePvMax}</div>
-        <div class="stat-box" style="left: 36.8%; top: 59.2%; width: 6.4%; height: 4.2%; color: #d97706;">${effectivePeMax}</div>
-        <div class="stat-box" style="left: 41.7%; top: 68.3%; width: 7.5%; height: 4.2%; color: #0284c7;">${effectiveSanMax}</div>
+        <div class="stat-box" style="left: 14.3%; top: 58.8%; width: 7.1%; height: 4.15%; color: #dc2626;">${effectivePvMax}</div>
+        <div class="stat-box" style="left: 36.55%; top: 58.8%; width: 6.7%; height: 4.2%; color: #d97706;">${effectivePeMax}</div>
+        <div class="stat-box" style="left: 41.45%; top: 68.0%; width: 7.8%; height: 4.15%; color: #0284c7;">${effectiveSanMax}</div>
 
-        <!-- Defesa (no escudo) e Decomposição (alinhado com as linhas) -->
-        <div class="field center" style="left: 14.0%; top: 68.5%; width: 7.2%; height: 4.8%; font-weight: bold; font-size: 19px;">
+        <!-- Defesa (no escudo) e Decomposição (alinhado acima de Equip. / Outros) -->
+        <div class="field center num-display" style="left: 14.05%; top: 68.0%; width: 7.1%; height: 4.5%; font-weight: 800; font-size: 20px;">
           ${totalDef}
         </div>
-        <div class="field center" style="left: 30.5%; top: 72.1%; width: 2.8%; font-size: 11px; font-weight: bold;">
+        <div class="field center num-display" style="left: 30.1%; top: 71.55%; width: 3.3%; height: 1.55%; font-size: 11px; font-weight: 800;">
           ${effectiveDefenseEquip}
         </div>
-        <div class="field center" style="left: 34.5%; top: 72.1%; width: 2.8%; font-size: 11px; font-weight: bold;">
+        <div class="field center num-display" style="left: 34.3%; top: 71.55%; width: 3.3%; height: 1.55%; font-size: 11px; font-weight: 800;">
           ${effectiveDefenseOther}
         </div>
 
         <!-- Proteção e Resistências -->
-        <div class="field" style="left: 20.5%; top: 76.1%; width: 36.5%; font-size: 10.5px;">
+        <div class="field" style="left: 20.5%; top: 75.7%; width: 35.5%; height: 1.5%; font-size: 10.5px;">
           ${escapeHtml(effectiveProtectionText)}
         </div>
-        <div class="field" style="left: 23.0%; top: 78.4%; width: 34.0%; font-size: 10.5px;">
+        <div class="field" style="left: 22.7%; top: 77.9%; width: 33.3%; height: 1.5%; font-size: 10.5px;">
           ${escapeHtml(effectiveResistancesText)}
         </div>
 
@@ -830,15 +839,15 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
           return `
             ${
               sk.hasCustomName && resolvedSk.customName
-                ? `<div class="field" style="left: 69.5%; top: ${sk.topPctBase - 0.2}%; width: 6.8%; font-size: 8.5px; font-weight: 600;">
+                ? `<div class="field" style="left: 68.65%; top: ${sk.topPctBase - 0.2}%; width: 6.45%; height: 1.55%; font-size: 8.5px; font-weight: 600;">
                     ${escapeHtml(resolvedSk.customName)}
                   </div>`
                 : ''
             }
-            <!-- BÔNUS NUMÉRICO (ao lado do + impresso) -->
+            <!-- BÔNUS NUMÉRICO (entre + e ) impressos) -->
             ${
               bonusText
-                ? `<div class="field center" style="left: 82.0%; top: ${sk.topPctBase - 0.2}%; width: 3.4%; font-weight: bold; font-size: 10.5px; color: #0f172a;">
+                ? `<div class="field center num-display" style="left: 82.35%; top: ${sk.topPctBase - 0.2}%; width: 3.15%; height: 1.55%; font-weight: 800; font-size: 11px; color: #0f172a;">
                     ${bonusText}
                   </div>`
                 : ''
@@ -846,7 +855,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
             <!-- TREINO (I, II ou III) -->
             ${
               treinoText
-                ? `<div class="field center" style="left: 86.6%; top: ${sk.topPctBase - 0.2}%; width: 3.6%; font-weight: bold; font-size: 11px; letter-spacing: 0.5px;">
+                ? `<div class="field center skill-roman" style="left: 86.5%; top: ${sk.topPctBase - 0.2}%; width: 3.6%; height: 1.55%; font-size: 11px; letter-spacing: 0.5px;">
                     ${treinoText}
                   </div>`
                 : ''
@@ -854,7 +863,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
             <!-- OUTROS -->
             ${
               outrosText
-                ? `<div class="field center" style="left: 91.1%; top: ${sk.topPctBase - 0.2}%; width: 3.6%; font-size: 10.5px; font-weight: 600;">
+                ? `<div class="field center num-display" style="left: 91.1%; top: ${sk.topPctBase - 0.2}%; width: 3.6%; height: 1.55%; font-size: 10.5px; font-weight: 700;">
                     ${outrosText}
                   </div>`
                 : ''
@@ -865,22 +874,22 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
         <!-- Ataques (5 linhas) -->
         ${attacksList
           .map((atk, idx) => {
-            const top = 84.1 + idx * 2.06;
+            const top = 84.15 + idx * 2.055;
             const critSpec = summarizeAttackCritSpec(atk);
             const critStyle = getDescStyle(critSpec);
             const nameStyle = (atk.name || '').length > 22 ? 'font-size: 9.5px;' : 'font-size: 11px;';
             const fullSpec = [atk.critical, atk.range, atk.special].filter(Boolean).join(' • ');
             return `
-              <div class="field" style="left: 12.3%; top: ${top}%; width: 28.5%; font-weight: 600; ${nameStyle}" title="${escapeHtml(atk.name)}">
+              <div class="field" style="left: 12.25%; top: ${top}%; width: 28.3%; height: 1.6%; font-weight: 600; ${nameStyle}" title="${escapeHtml(atk.name)}">
                 ${escapeHtml(atk.name)}
               </div>
-              <div class="field center" style="left: 41.8%; top: ${top}%; width: 10.5%; font-size: 10.5px;">
+              <div class="field center" style="left: 41.85%; top: ${top}%; width: 10.25%; height: 1.6%; font-size: 10.5px;">
                 ${escapeHtml(atk.test)}
               </div>
-              <div class="field center" style="left: 53.5%; top: ${top}%; width: 10.8%; font-weight: bold; font-size: 11px;">
+              <div class="field center" style="left: 53.5%; top: ${top}%; width: 10.6%; height: 1.6%; font-weight: bold; font-size: 11px;">
                 ${escapeHtml(atk.damage)}
               </div>
-              <div class="field" style="left: 65.6%; top: ${top}%; width: 29.5%; ${critStyle}" title="${escapeHtml(fullSpec)}">
+              <div class="field" style="left: 65.55%; top: ${top}%; width: 29.3%; height: 1.6%; ${critStyle}" title="${escapeHtml(fullSpec)}">
                 ${escapeHtml(critSpec)}
               </div>
             `;
@@ -898,33 +907,33 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
         <div class="sheet-page back-page" style="background-image: url('${backBg}');">
           <!-- Topo Esquerdo: EVOLUÇÃO DO PERSONAGEM -->
           <!-- NEX % -->
-          <div class="field center" style="left: 13.8%; top: 7.2%; width: 7.2%; height: 3.6%; font-weight: bold; font-size: 13px;">
-            ${char.nex}%
+          <div class="field center num-display" style="left: 13.9%; top: 7.25%; width: 4.8%; height: 3.35%; font-weight: 800; font-size: 14px;">
+            ${char.nex}
           </div>
           <!-- NÍVEL / NEX -->
-          <div class="field center" style="left: 20.9%; top: 11.5%; width: 7.2%; height: 3.6%; font-weight: bold; font-size: 13px;">
+          <div class="field center num-display" style="left: 21.0%; top: 11.55%; width: 6.85%; height: 3.35%; font-weight: 800; font-size: 14px;">
             ${nivelCalculado}
           </div>
-          <div class="field center" style="left: 30.2%; top: 11.5%; width: 7.2%; height: 3.6%; font-weight: bold; font-size: 13px;">
-            ${char.nex}%
+          <div class="field center num-display" style="left: 30.35%; top: 11.55%; width: 4.8%; height: 3.35%; font-weight: 800; font-size: 14px;">
+            ${char.nex}
           </div>
-          <!-- LIMITE DE PE / PD (Hexágono) -->
-          <div class="field center" style="left: 40.9%; top: 7.2%; width: 8.9%; height: 7.7%; font-weight: 800; font-size: 18px;">
+          <!-- LIMITE DE PE / PD (Metade superior branca do hexágono, acima do rótulo impresso) -->
+          <div class="field center num-display" style="left: 41.0%; top: 7.5%; width: 8.5%; height: 3.8%; font-weight: 900; font-size: 19px;">
             ${peRodada}
           </div>
           <!-- PATENTE -->
-          <div class="field center" style="left: 18.6%; top: 15.8%; width: 31.4%; height: 3.6%; font-weight: bold; font-size: 12px;">
+          <div class="field center" style="left: 18.65%; top: 15.85%; width: 31.2%; height: 3.35%; font-weight: bold; font-size: 12px;">
             ${escapeHtml(char.rank || 'Recruta')}
           </div>
 
           <!-- Topo Direito: ANOTAÇÕES (Alinhado com as linhas pautadas) -->
-          <div class="ruled-notes" style="left: 53.0%; top: 7.2%; width: 35.5%; height: 12.0%; line-height: 5.94mm; font-size: 9px;">
+          <div class="ruled-notes" style="left: 53.0%; top: 6.7%; width: 35.7%; height: 12.2%; line-height: 5.91mm; font-size: 9px;">
             ${escapeHtml(char.notes || [char.appearance, char.personality, char.history, char.objective].filter(Boolean).join(' • '))}
           </div>
 
           <!-- Seção Central: HABILIDADES & RITUAIS -->
           <!-- DT de Rituais (ao lado do título da seção) -->
-          <div class="field center" style="left: 81.35%; top: 20.1%; width: 6.6%; height: 2.9%; font-weight: bold; font-size: 14.5px;">
+          <div class="field center num-display" style="left: 81.35%; top: 20.18%; width: 6.4%; height: 2.68%; font-weight: 800; font-size: 15px;">
             ${dtRitual}
           </div>
 
@@ -934,19 +943,26 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
             .map((ab, idx) => {
               const top = 22.9 + idx * 2.00;
               const descSummary = summarizeAbility(ab.name, ab.description);
+              const displayCost = resolveAbilityDisplayCost({
+                savedCost: ab.cost,
+                name: ab.name,
+                description: ab.description,
+                summary: descSummary,
+                category: ab.type === 'ritual' ? 'ritual' : 'power',
+              });
               const descStyle = getDescStyle(descSummary);
               const nameStyle = (ab.name || '').length > 22 ? 'font-size: 9px;' : 'font-size: 10px;';
               return `
-                <div class="field" style="left: 6.8%; top: ${top}%; width: 27.5%; font-weight: bold; ${nameStyle}" title="${escapeHtml(ab.name)}">
+                <div class="field" style="left: 6.6%; top: ${top}%; width: 26.4%; height: 1.58%; font-weight: bold; ${nameStyle}" title="${escapeHtml(ab.name)}">
                   ${escapeHtml(ab.name)}
                 </div>
-                <div class="field center" style="left: 34.6%; top: ${top}%; width: 6.8%; font-size: 9.5px;">
-                  ${escapeHtml(ab.cost || '')}
+                <div class="field center" style="left: 34.5%; top: ${top}%; width: 5.55%; height: 1.58%; font-size: 9.5px;">
+                  ${escapeHtml(displayCost)}
                 </div>
-                <div class="field center" style="left: 41.9%; top: ${top}%; width: 5.5%; font-size: 8.5px;">
+                <div class="field center" style="left: 41.1%; top: ${top}%; width: 6.2%; height: 1.58%; font-size: 8.5px;">
                   ${escapeHtml(formatPageRef(ab.originPage))}
                 </div>
-                <div class="field field-desc" style="left: 47.9%; top: ${top}%; width: 40.5%; ${descStyle}" title="${escapeHtml(ab.description || descSummary)}">
+                <div class="field field-desc" style="left: 48.45%; top: ${top}%; width: 40.6%; height: 1.58%; ${descStyle}" title="${escapeHtml(ab.description || descSummary)}">
                   ${escapeHtml(descSummary)}
                 </div>
               `;
@@ -955,37 +971,37 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
 
           <!-- Seção Inferior: INVENTÁRIO -->
           <!-- Pontos de Prestígio e Patente -->
-          <div class="field center" style="left: 42.9%; top: 64.2%; width: 6.6%; height: 2.9%; font-weight: bold; font-size: 13px;">
+          <div class="field center num-display" style="left: 42.97%; top: 64.27%; width: 6.32%; height: 2.68%; font-weight: 800; font-size: 13.5px;">
             ${char.prestige || 0}
           </div>
-          <div class="field center" style="left: 56.5%; top: 64.2%; width: 31.4%; height: 2.9%; font-weight: bold; font-size: 12px;">
+          <div class="field center" style="left: 56.53%; top: 64.27%; width: 31.21%; height: 2.68%; font-weight: bold; font-size: 12px;">
             ${escapeHtml(char.rank || 'Recruta')}
           </div>
 
           <!-- Limites de Itens (I, II, III, IV) -->
-          <div class="field center" style="left: 13.2%; top: 68.1%; width: 5.6%; height: 2.8%; font-weight: bold; font-size: 13px;">
+          <div class="field center num-display" style="left: 13.25%; top: 68.1%; width: 5.45%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
             ${char.itemLimits?.cat1 ?? 2}
           </div>
-          <div class="field center" style="left: 19.9%; top: 68.1%; width: 5.6%; height: 2.8%; font-weight: bold; font-size: 13px;">
+          <div class="field center num-display" style="left: 20.0%; top: 68.1%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
             ${char.itemLimits?.cat2 ?? 0}
           </div>
-          <div class="field center" style="left: 26.6%; top: 68.1%; width: 5.6%; height: 2.8%; font-weight: bold; font-size: 13px;">
+          <div class="field center num-display" style="left: 26.75%; top: 68.1%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
             ${char.itemLimits?.cat3 ?? 0}
           </div>
-          <div class="field center" style="left: 33.4%; top: 68.1%; width: 5.6%; height: 2.8%; font-weight: bold; font-size: 13px;">
+          <div class="field center num-display" style="left: 33.44%; top: 68.1%; width: 5.45%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
             ${char.itemLimits?.cat4 ?? 0}
           </div>
 
           <!-- Limite de Crédito -->
-          <div class="field center" style="left: 48.1%; top: 68.1%; width: 24.1%; height: 2.8%; font-weight: bold; font-size: 12px;">
+          <div class="field center" style="left: 48.17%; top: 68.1%; width: 23.84%; height: 2.63%; font-weight: bold; font-size: 12px;">
             ${escapeHtml(effectiveCreditLimit)}
           </div>
 
           <!-- Carga Atual e Máxima -->
-          <div class="field center" style="left: 78.4%; top: 68.1%; width: 5.0%; height: 2.8%; font-weight: bold; font-size: 12px;">
+          <div class="field center num-display" style="left: 78.45%; top: 68.1%; width: 4.77%; height: 2.63%; font-weight: 800; font-size: 12.5px;">
             ${curLoad}
           </div>
-          <div class="field center" style="left: 84.1%; top: 68.1%; width: 5.0%; height: 2.8%; font-weight: bold; font-size: 12px;">
+          <div class="field center num-display" style="left: 84.15%; top: 68.1%; width: 4.83%; height: 2.63%; font-weight: 800; font-size: 12.5px;">
             ${maxLoad}
           </div>
 
@@ -999,13 +1015,13 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
               const itemSpaces = formatSpacesLabel(unitSpaces * qty);
               const label = `${qty > 1 ? `${qty}x ` : ''}${it.name}`;
               return `
-                <div class="field" style="left: 6.6%; top: ${top}%; width: 27.8%; font-size: 10px;">
+                <div class="field" style="left: 6.85%; top: ${top}%; width: 27.1%; height: 1.58%; font-size: 10px;">
                   ${escapeHtml(label)}
                 </div>
-                <div class="field center" style="left: 35.2%; top: ${top}%; width: 5.5%; font-size: 10px;">
+                <div class="field center" style="left: 35.35%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
                   ${escapeHtml(it.category || '0')}
                 </div>
-                <div class="field center" style="left: 41.4%; top: ${top}%; width: 5.5%; font-size: 10px;">
+                <div class="field center" style="left: 41.55%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
                   ${itemSpaces}
                 </div>
               `;
@@ -1021,13 +1037,13 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
               const itemSpaces = formatSpacesLabel(unitSpaces * qty);
               const label = `${qty > 1 ? `${qty}x ` : ''}${it.name}`;
               return `
-                <div class="field" style="left: 48.5%; top: ${top}%; width: 27.8%; font-size: 10px;">
+                <div class="field" style="left: 49.2%; top: ${top}%; width: 27.1%; height: 1.58%; font-size: 10px;">
                   ${escapeHtml(label)}
                 </div>
-                <div class="field center" style="left: 77.2%; top: ${top}%; width: 5.5%; font-size: 10px;">
+                <div class="field center" style="left: 77.7%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
                   ${escapeHtml(it.category || '0')}
                 </div>
-                <div class="field center" style="left: 83.4%; top: ${top}%; width: 5.5%; font-size: 10px;">
+                <div class="field center" style="left: 83.9%; top: ${top}%; width: 5.1%; height: 1.58%; font-size: 10px;">
                   ${itemSpaces}
                 </div>
               `;
@@ -1041,7 +1057,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
     return `
       <div class="sheet-page back-page" style="background-image: url('${backBg}');">
         <!-- DT de Rituais (topo direito) -->
-        <div class="field center" style="left: 80.0%; top: 3.3%; width: 6.5%; font-weight: bold; font-size: 14.5px;">
+        <div class="field center num-display" style="left: 79.94%; top: 3.37%; width: 6.32%; height: 2.68%; font-weight: 800; font-size: 15px;">
           ${dtRitual}
         </div>
 
@@ -1049,21 +1065,28 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
         ${allAbilities
           .slice(0, 20)
           .map((ab, idx) => {
-            const top = 6.2 + idx * 2.00;
+            const top = 6.15 + idx * 2.00;
             const descSummary = summarizeAbility(ab.name, ab.description);
+            const displayCost = resolveAbilityDisplayCost({
+              savedCost: ab.cost,
+              name: ab.name,
+              description: ab.description,
+              summary: descSummary,
+              category: ab.type === 'ritual' ? 'ritual' : 'power',
+            });
             const descStyle = getDescStyle(descSummary);
             const nameStyle = (ab.name || '').length > 22 ? 'font-size: 9px;' : 'font-size: 10px;';
             return `
-              <div class="field" style="left: 5.4%; top: ${top}%; width: 27.5%; font-weight: bold; ${nameStyle}" title="${escapeHtml(ab.name)}">
+              <div class="field" style="left: 5.1%; top: ${top}%; width: 26.5%; height: 1.55%; font-weight: bold; ${nameStyle}" title="${escapeHtml(ab.name)}">
                 ${escapeHtml(ab.name)}
               </div>
-              <div class="field center" style="left: 33.2%; top: ${top}%; width: 6.8%; font-size: 9.5px;">
-                ${escapeHtml(ab.cost || '')}
+              <div class="field center" style="left: 33.0%; top: ${top}%; width: 5.6%; height: 1.55%; font-size: 9.5px;">
+                ${escapeHtml(displayCost)}
               </div>
-              <div class="field center" style="left: 40.5%; top: ${top}%; width: 5.5%; font-size: 8.5px;">
+              <div class="field center" style="left: 39.65%; top: ${top}%; width: 6.25%; height: 1.55%; font-size: 8.5px;">
                 ${escapeHtml(formatPageRef(ab.originPage))}
               </div>
-              <div class="field field-desc" style="left: 46.5%; top: ${top}%; width: 41.0%; ${descStyle}" title="${escapeHtml(ab.description || descSummary)}">
+              <div class="field field-desc" style="left: 47.0%; top: ${top}%; width: 40.65%; height: 1.55%; ${descStyle}" title="${escapeHtml(ab.description || descSummary)}">
                 ${escapeHtml(descSummary)}
               </div>
             `;
@@ -1071,57 +1094,57 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
           .join('')}
 
         <!-- Inventário Cabeçalho -->
-        <div class="field center" style="left: 41.5%; top: 47.5%; width: 6.5%; font-weight: bold; font-size: 13px;">
+        <div class="field center num-display" style="left: 41.49%; top: 47.46%; width: 6.32%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
           ${char.prestige || 0}
         </div>
-        <div class="field center" style="left: 55.0%; top: 47.5%; width: 31.0%; font-weight: bold; font-size: 12px;">
+        <div class="field center" style="left: 55.05%; top: 47.46%; width: 31.21%; height: 2.68%; font-weight: bold; font-size: 12px;">
           ${escapeHtml(char.rank || 'Recruta')}
         </div>
 
         <!-- Limite de Itens -->
-        <div class="field center" style="left: 11.8%; top: 51.4%; width: 5.5%; font-weight: bold; font-size: 13px;">
+        <div class="field center num-display" style="left: 11.83%; top: 51.29%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
           ${char.itemLimits?.cat1 ?? 2}
         </div>
-        <div class="field center" style="left: 18.5%; top: 51.4%; width: 5.5%; font-weight: bold; font-size: 13px;">
+        <div class="field center num-display" style="left: 18.58%; top: 51.29%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
           ${char.itemLimits?.cat2 ?? 0}
         </div>
-        <div class="field center" style="left: 25.2%; top: 51.4%; width: 5.5%; font-weight: bold; font-size: 13px;">
+        <div class="field center num-display" style="left: 25.26%; top: 51.29%; width: 5.45%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
           ${char.itemLimits?.cat3 ?? 0}
         </div>
-        <div class="field center" style="left: 32.0%; top: 51.4%; width: 5.5%; font-weight: bold; font-size: 13px;">
+        <div class="field center num-display" style="left: 32.01%; top: 51.29%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
           ${char.itemLimits?.cat4 ?? 0}
         </div>
 
         <!-- Limite de Crédito -->
-        <div class="field center" style="left: 46.8%; top: 51.4%; width: 23.8%; font-weight: bold; font-size: 12px;">
+        <div class="field center" style="left: 46.69%; top: 51.29%; width: 23.84%; height: 2.63%; font-weight: bold; font-size: 12px;">
           ${escapeHtml(effectiveCreditLimit)}
         </div>
 
         <!-- Carga Atual / Carga Máx -->
-        <div class="field center" style="left: 77.0%; top: 51.4%; width: 5.0%; font-weight: bold; font-size: 12px;">
+        <div class="field center num-display" style="left: 76.97%; top: 51.29%; width: 4.83%; height: 2.63%; font-weight: 800; font-size: 12.5px;">
           ${curLoad}
         </div>
-        <div class="field center" style="left: 82.8%; top: 51.4%; width: 5.0%; font-weight: bold; font-size: 12px;">
+        <div class="field center num-display" style="left: 82.72%; top: 51.29%; width: 4.77%; height: 2.63%; font-weight: 800; font-size: 12.5px;">
           ${maxLoad}
         </div>
 
         <!-- Inventário: Tabela 2 Colunas (até 11 itens por coluna) -->
         ${col1Items
           .map((it, idx) => {
-            const top = 56.8 + idx * 2.00;
+            const top = 57.0 + idx * 2.00;
             const qty = it.quantity !== undefined ? it.quantity : 1;
             const rawSpaces = it.spaces ?? 1;
             const unitSpaces = hasInventarioOrganizado && rawSpaces === 0.5 ? 0.25 : rawSpaces;
             const itemSpaces = formatSpacesLabel(unitSpaces * qty);
             const label = `${qty > 1 ? `${qty}x ` : ''}${it.name}`;
             return `
-              <div class="field" style="left: 5.2%; top: ${top}%; width: 28.0%; font-size: 10px;">
+              <div class="field" style="left: 5.35%; top: ${top}%; width: 27.1%; height: 1.58%; font-size: 10px;">
                 ${escapeHtml(label)}
               </div>
-              <div class="field center" style="left: 33.8%; top: ${top}%; width: 5.5%; font-size: 10px;">
+              <div class="field center" style="left: 33.85%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
                 ${escapeHtml(it.category || '0')}
               </div>
-              <div class="field center" style="left: 40.0%; top: ${top}%; width: 5.5%; font-size: 10px;">
+              <div class="field center" style="left: 40.05%; top: ${top}%; width: 5.1%; height: 1.58%; font-size: 10px;">
                 ${itemSpaces}
               </div>
             `;
@@ -1130,20 +1153,20 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
 
         ${col2Items
           .map((it, idx) => {
-            const top = 56.8 + idx * 2.00;
+            const top = 57.0 + idx * 2.00;
             const qty = it.quantity !== undefined ? it.quantity : 1;
             const rawSpaces = it.spaces ?? 1;
             const unitSpaces = hasInventarioOrganizado && rawSpaces === 0.5 ? 0.25 : rawSpaces;
             const itemSpaces = formatSpacesLabel(unitSpaces * qty);
             const label = `${qty > 1 ? `${qty}x ` : ''}${it.name}`;
             return `
-              <div class="field" style="left: 47.5%; top: ${top}%; width: 28.0%; font-size: 10px;">
+              <div class="field" style="left: 47.75%; top: ${top}%; width: 27.1%; height: 1.58%; font-size: 10px;">
                 ${escapeHtml(label)}
               </div>
-              <div class="field center" style="left: 76.2%; top: ${top}%; width: 5.5%; font-size: 10px;">
+              <div class="field center" style="left: 76.3%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
                 ${escapeHtml(it.category || '0')}
               </div>
-              <div class="field center" style="left: 82.3%; top: ${top}%; width: 5.5%; font-size: 10px;">
+              <div class="field center" style="left: 82.5%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
                 ${itemSpaces}
               </div>
             `;
@@ -1151,16 +1174,16 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
           .join('')}
 
         <!-- Livro Base: Descrição (Aparência, Personalidade, Histórico, Objetivo alinhados exatamente com as linhas pautadas) -->
-        <div class="ruled-desc" style="left: 5.5%; width: 18.5%;">
+        <div class="ruled-desc" style="left: 5.1%; width: 19.6%;">
           ${escapeHtml(char.appearance || '')}
         </div>
-        <div class="ruled-desc" style="left: 25.5%; width: 21.0%;">
+        <div class="ruled-desc" style="left: 26.0%; width: 19.6%;">
           ${escapeHtml(char.personality || '')}
         </div>
-        <div class="ruled-desc" style="left: 48.0%; width: 21.0%;">
+        <div class="ruled-desc" style="left: 47.0%; width: 19.6%;">
           ${escapeHtml(char.history || '')}
         </div>
-        <div class="ruled-desc" style="left: 70.0%; width: 17.5%;">
+        <div class="ruled-desc" style="left: 67.95%; width: 19.6%;">
           ${escapeHtml(char.objective || '')}
         </div>
       </div>
@@ -1220,13 +1243,24 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
       justify-content: center;
       text-align: center;
     }
+    .num-display {
+      font-family: 'Bahnschrift', 'Oswald', 'Roboto Condensed', 'Arial Narrow', 'Impact', 'Segoe UI', sans-serif;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.25px;
+    }
+    .skill-roman {
+      font-family: 'Palatino Linotype', 'Book Antiqua', 'Georgia', 'Times New Roman', serif;
+      font-weight: 700;
+    }
     .attr-val {
       position: absolute;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 800;
-      font-size: 24px;
+      font-family: 'Bahnschrift', 'Oswald', 'Roboto Condensed', 'Arial Narrow', 'Impact', 'Segoe UI', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-weight: 900;
+      font-size: 25px;
       color: #09090b;
       letter-spacing: -0.5px;
     }
@@ -1235,22 +1269,27 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
       display: flex;
       align-items: center;
       justify-content: center;
+      font-family: 'Bahnschrift', 'Oswald', 'Roboto Condensed', 'Arial Narrow', 'Impact', 'Segoe UI', sans-serif;
+      font-variant-numeric: tabular-nums;
       font-weight: 800;
-      font-size: 17px;
+      font-size: 18px;
+      letter-spacing: -0.3px;
     }
     .stat-box-max {
       position: absolute;
       display: flex;
       align-items: center;
       justify-content: center;
+      font-family: 'Bahnschrift', 'Oswald', 'Roboto Condensed', 'Arial Narrow', 'Impact', 'Segoe UI', sans-serif;
+      font-variant-numeric: tabular-nums;
       font-weight: 700;
-      font-size: 13.5px;
+      font-size: 14px;
       color: #1e293b;
     }
     .ruled-desc {
       position: absolute;
-      top: 84.1%;
-      height: 11.5%;
+      top: 84.3%;
+      height: 11.2%;
       overflow: hidden;
       font-size: 9.5px;
       line-height: 5.94mm;

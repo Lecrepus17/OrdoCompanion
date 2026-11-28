@@ -36,6 +36,7 @@ import {
 } from '../utils/progression';
 import { useApp } from '../context/AppContext';
 import { summarizeAbility } from '../utils/abilitySummarizer';
+import { inferAbilityCostFromText } from '../utils/abilityCost';
 import { DEFAULT_LONG_PRESS_DELAY } from '../types/recordPreview';
 import { confirmAction } from '../utils/alert';
 import PrerequisiteAlertModal from './PrerequisiteAlertModal';
@@ -693,12 +694,10 @@ export default function CreateAgentModal({
 
     // Poder da Origem (respeitando livro e descrição oficiais do compêndio)
     if (selectedOrigin) {
-      const descLower = (selectedOrigin.powerDescription || '').toLowerCase();
-      const originCost = descLower.includes('gastar 2 pe')
-        ? '2 PE'
-        : descLower.includes('gastar 1 pe')
-        ? '1 PE'
-        : 'Passiva';
+      const originCost = inferAbilityCostFromText(
+        selectedOrigin.powerDescription,
+        selectedOrigin.summary
+      );
       const originRef = `${selectedOrigin.bookTitle || 'Livro Base'}${
         selectedOrigin.pageNumber ? ` p. ${selectedOrigin.pageNumber}` : ''
       }`;

@@ -42,6 +42,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { DEFAULT_LONG_PRESS_DELAY } from '../types/recordPreview';
 import { summarizeAbility } from '../utils/abilitySummarizer';
+import { inferAbilityCostFromText } from '../utils/abilityCost';
 import { confirmAction } from '../utils/alert';
 import PrerequisiteAlertModal from './PrerequisiteAlertModal';
 
@@ -676,7 +677,7 @@ export default function LevelUpModal({
       nextAbilities.push({
         id: `ab_track_${targetNex}_${Date.now()}`,
         name: `${milestone.trackAbility.title} (NEX ${targetNex}%)`,
-        cost: 'Passiva',
+        cost: inferAbilityCostFromText(milestone.trackAbility.description),
         originPage: effectiveTrack?.name || trackEntity?.name || 'Trilha',
         description: summarizeAbility(milestone.trackAbility.title, milestone.trackAbility.description),
         type: 'habilidade',
@@ -688,7 +689,7 @@ export default function LevelUpModal({
       nextAbilities.push({
         id: `ab_upgrade_${targetNex}_${Date.now()}`,
         name: `${milestone.classAbilityUpgrade} (NEX ${targetNex}%)`,
-        cost: 'Passiva',
+        cost: inferAbilityCostFromText(milestone.description),
         originPage: classEntity?.name || 'Classe',
         description: summarizeAbility(milestone.classAbilityUpgrade, milestone.description),
         type: 'habilidade',

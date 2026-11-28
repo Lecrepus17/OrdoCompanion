@@ -36,6 +36,15 @@ export function detectDefaultAmmo(
     return { ammoType: 'Nenhuma', baseCategory: '0' };
   }
   const n = (weaponName || '').toLowerCase();
+  if (
+    n.includes('fuzil alheio') ||
+    n.includes('arcabuz') ||
+    n.includes('pistola sinalizadora') ||
+    n.includes('pistola de dardos') ||
+    n.includes('pistola taser')
+  ) {
+    return { ammoType: 'Nenhuma', baseCategory: '0' };
+  }
   if (n.includes('fuzil') || n.includes('metralhadora')) {
     return { ammoType: 'Balas longas', baseCategory: 'I' };
   }
@@ -935,6 +944,7 @@ export function calculateWeaponStats(
     weaponType?: WeaponType;
     ammoType?: string;
     baseAmmoCategory?: string;
+    baseWeaponName?: string;
   },
   selectedModIds: string[],
   customMods: Array<{
@@ -1066,7 +1076,17 @@ export function calculateWeaponStats(
 
   let finalDamage = stepUpDamage(base.damage, damageStepTotal);
   if (damageBonusTotal > 0) {
-    finalDamage = `${finalDamage}+${damageBonusTotal}`;
+    const flatMatch = finalDamage.trim().match(/^(\d+d\d+)\s*([+-]\s*\d+)$/i);
+    const compoundMatch = !flatMatch ? finalDamage.trim().match(/^(\d+d\d+)(\s*\+\s*.+)$/i) : null;
+    if (flatMatch) {
+      const existingFlat = parseInt(flatMatch[2].replace(/\s+/g, ''), 10) || 0;
+      const totalFlat = existingFlat + damageBonusTotal;
+      finalDamage = `${flatMatch[1]}${totalFlat >= 0 ? `+${totalFlat}` : totalFlat}`;
+    } else if (compoundMatch) {
+      finalDamage = `${compoundMatch[1]}+${damageBonusTotal}${compoundMatch[2]}`;
+    } else {
+      finalDamage = `${finalDamage}+${damageBonusTotal}`;
+    }
   }
   if (extraDamageDiceText) {
     finalDamage = `${finalDamage}${extraDamageDiceText}`;
@@ -1104,6 +1124,10 @@ export function calculateWeaponStats(
   const specialParts: string[] = [];
   if (base.damageType) specialParts.push(`Tipo: ${base.damageType}`);
   if (element !== 'Nenhum') specialParts.push(`Elemento: ${element}`);
+  const isSoqueira = (base.baseWeaponName || '').toLowerCase().includes('soqueira');
+  if (isSoqueira) {
+    specialParts.push('Aplica modificações/maldições aos ataques desarmados (dano letal)');
+  }
   if (usesAmmo && ammoName) {
     specialParts.push(`Munição: ${ammoName} (Cat ${ammoCategory})`);
   }
@@ -1381,19 +1405,38 @@ function normalizeCategoryBadge(catStr?: string): '0' | 'I' | 'II' | 'III' | 'IV
 }
 
 export function resolveWeaponTypeFromEntity(ent: CompendiumEntity): WeaponType {
+  const nameLower = (ent.name || '').toLowerCase();
+  const descLower = (ent.description || '').toLowerCase();
+  const subLower = (ent.subCategory || '').toLowerCase();
+  const isNonFirearmDisparo =
+    nameLower.includes('pistola de dardos') ||
+    nameLower.includes('pistola sinalizadora') ||
+    nameLower.includes('pistola taser') ||
+    subLower.includes('disparo') ||
+    descLower.includes('arma de disparo');
+
   if (
-    ent.subCategory?.includes('Fogo') ||
-    ent.damageType === 'Balístico' ||
-    ent.description?.toLowerCase().includes('arma de fogo')
+    !isNonFirearmDisparo &&
+    (ent.subCategory?.includes('Fogo') ||
+      ent.damageType === 'Balístico' ||
+      descLower.includes('arma de fogo') ||
+      descLower.includes('arma simples, de fogo') ||
+      nameLower.includes('fuzil') ||
+      nameLower.includes('sniper') ||
+      nameLower.includes('arcabuz'))
   ) {
     return 'Fogo';
   }
   if (
     ent.subCategory?.includes('Corpo a corpo') ||
     ent.range === 'Corpo a corpo' ||
-    ent.description?.toLowerCase().includes('corpo a corpo') ||
+    descLower.includes('corpo a corpo') ||
     ent.damageType === 'Impacto' ||
-    ent.damageType === 'Corte'
+    ent.damageType === 'Corte' ||
+    nameLower.includes('soqueira') ||
+    nameLower.includes('punhos') ||
+    nameLower.includes('manopla') ||
+    nameLower.includes('coletora')
   ) {
     return 'Corpo a corpo';
   }
@@ -1457,6 +1500,7 @@ export function buildCustomWeaponFromCompendiumEntity(
       weaponType,
       ammoType,
       baseAmmoCategory,
+      baseWeaponName: overrides.baseWeaponName || ent.name,
     },
     modifications,
     customModifications
