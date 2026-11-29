@@ -387,6 +387,12 @@ export interface CustomCatalogItem {
   updatedAt: string;
 }
 
+export type InventoryCategoryReductionTag =
+  | 'engenheiro'
+  | 'mochila_utilidades'
+  | 'aniquilador_favorita'
+  | 'criminoso_isento';
+
 export interface CharacterInventoryItem {
   id: string;
   name: string;
@@ -420,6 +426,10 @@ export interface CharacterInventoryItem {
   customWeaponId?: string;
   linkedAttackId?: string;
   isAmmoForWeaponId?: string;
+  linkedParanormalPowerId?: string;
+  linkedParanormalPowerName?: string;
+  categoryReductionTag?: InventoryCategoryReductionTag;
+  isPatentExempt?: boolean;
 }
 
 export interface CharacterProficiencies {
@@ -453,6 +463,8 @@ export interface CharacterSheet {
   name: string;
   player: string;
   nex: number; // e.g., 5 to 99
+  /** Estágio atual do Sobrevivente (1 a 5) conforme Sobrevivendo ao Horror p. 31–33 */
+  survivorStage?: number;
   rank: CharacterRank;
   originId: string;
   classId: string;
@@ -515,9 +527,15 @@ export interface CharacterSheet {
   objective?: string;
   
   entityIds: string[]; // Linked rituals, powers, weapons, items from compendium
+  operarioWeaponName?: string; // Arma escolhida pela origem Operário (Ferramenta de Trabalho)
   transcendEvery5Nex?: boolean; // Permite escolher poder paranormal a cada subida de NEX (a cada 5)
+  ppCurrent?: number; // Pontos de Possessão atuais (Trilha Possuído - Sobrevivendo ao Horror)
+  transcendedCount?: number; // Contagem opcional de vezes em que o agente transcendeu
   criticalDamageMode?: 'default' | CriticalDamageMode;
   maskConfig?: CharacterMaskConfig;
+  repulsoraBlockActive?: boolean;
+  performaticoEnsaioActive?: boolean;
+  performaticoRitmoContagianteActive?: boolean;
   notes: string;
   updatedAt: string;
 }
@@ -613,6 +631,7 @@ export interface DiceRollResult {
   isCritical?: boolean;
   isFumble?: boolean;
   isMaxDamage?: boolean;
+  appliedPenalties?: string[];
   attackContext?: WeaponAttackContext;
   timestamp: string;
 }
@@ -895,20 +914,42 @@ export interface AgentDamageProfile {
   hasNinjaUrbano: boolean; // +2 em CC leve e disparo
   hasBalisticaAvancada: boolean; // +2 em armas de fogo
   hasMiraDeElite: boolean; // +INT em armas de fogo de balas longas
-  hasAniquiladorMaquinaDeMatar: boolean; // +1 dado da arma favorita
+  hasAniquiladorMaquinaDeMatar: boolean; // +1 dado da arma favorita e +2 margem de ameaça
+  hasGuerreiroTecnicaLetal?: boolean; // +2 margem de ameaça em ataques corpo a corpo (Guerreiro 10%)
   hasGuerreiroPotenciaMaxima: boolean; // dobra bônus numéricos do Ataque Especial em CC
+  hasIncursorCqb?: boolean; // +Tática no dano de armas de fogo (Incursor 10%)
+  incursorTaticaBonus?: number;
   hasPunhosEnraivecidos: boolean; // +1d8 Sangue em ataques desarmados
+  hasGolpeDeSorte?: boolean; // +1 margem de ameaça
+  hasGolpeDeSorteAffinity?: boolean; // +1 multiplicador crítico
+  hasInstrumentoEletrico?: boolean; // Instrumento Elétrico de Combate (+PRE no dano)
+  hasSoqueira?: boolean; // Soqueira equipada (+1 dano desarmado)
 
   // Modificadores Situacionais Disponíveis
   ataqueEspecialMaxPe: number; // 0, 2, 3, 4 ou 5 conforme NEX
-  ataqueFurtivoDice?: string; // "1d6", "2d6", "3d6", "4d6"
+  hasExDuraoDiscount?: boolean; // Combatente ex-Durão: -1 PE no custo do Ataque Especial (mín. 1 PE)
+  ataqueFurtivoDice?: string; // "1d6", "2d6", "3d6", "4d6" (ou +1 dado com Assassinato Furtivo)
   hasInfiltradorAssassinar: boolean; // dobra dados do Ataque Furtivo
+  hasAssassinatoFurtivo?: boolean; // +1d6 no Ataque Furtivo e opção de d8 (+2 PE)
+  hasChuvaDeBalas?: boolean; // +2 dados extras adicionais na Rajada
+  hasAtiradorDisparoLetal?: boolean; // Atirador de Elite NEX 40%: +2 margem de ameaça (2 PE)
+  hasAtiradorAtirarParaMatar?: boolean; // Atirador de Elite NEX 99%: dano máximo no crítico
   hasAniquiladorDestruidor: boolean; // +1 multiplicador crítico por 2 PE
 
   // Modificadores de Rituais
   hasRitualPotente: boolean; // +INT no dano/cura de rituais
   hasRitualIntenso: boolean; // +PRE no dano/cura de rituais
+  hasGraduadoRituaisEficientes?: boolean; // +5 na DT de todos os rituais (Graduado 65%)
+  hasIntuitivoPresencaPoderosa?: boolean; // +PRE no limite de PE/turno para rituais (Intuitivo 40%)
+  hasCriptologistaSeloSupremo?: boolean; // +5 DT, +3 dados e forma avançada grátis com selo equipado (Criptologista 99%)
   hasCajadoCruzSangue: boolean; // +1 dado em rituais de Sangue
+  hasCajadoCruzSangueFull?: boolean; // -1 PE e +1 DT em rituais de Sangue (item completo do compêndio)
+  hasAntena?: boolean; // A Antena (+3 DT em rituais)
+  hasPrimeiraAdaga?: boolean; // A Primeira Adaga (+2 DT e +1 dado em rituais)
+  especialistaElementoList?: string[]; // +2 DT em rituais do(s) elemento(s)
+  mestreElementoList?: string[]; // -1 PE em rituais do(s) elemento(s)
+  ritualPrediletoNames?: string[]; // -1 PE no(s) ritual(is) escolhido(s)
+  hasTatuagemRitualistica?: boolean; // -1 PE em rituais de alcance Pessoal
   hasCatalisadorPotencializador: boolean; // +1 dado do mesmo tipo em rituais
   hasCatalisadorPerturbador: boolean; // +2 na DT de rituais
   hasParareligiosidade: boolean; // +2 PE para emular catalisador
@@ -918,20 +959,35 @@ export interface AgentDamageProfile {
   maskBonusTests?: number;
   maskBonusDt?: number;
   maskExtraDamageDice?: number;
+
+  // Aliados vinculados no inventário
+  hasAllyDalmo?: boolean; // Dalmo Magno como Aliado (+1d10 Energia no dano)
+  hasAllyLabirinto?: boolean; // Labirinto como Aliado (+3 DT)
+  hasAllyTorvo?: boolean; // Torvo (-1 PE em rituais de Sangue, mín. 1)
 }
 
 /**
  * Toggles e seletores situacionais passados no momento do golpe ou da conjuração.
  */
 export interface SituationalDamageToggles {
+  versatileMode?: 0 | 1; // 0 = primário (ex: 1 mão / 1 cano), 1 = secundário (ex: 2 mãos / ambos os canos)
+
   ataqueEspecialPeSpent?: number; // 0, 2, 3, 4 ou 5 PE
   ataqueEspecialAllocation?: 'damage' | 'attack' | 'split';
 
   ataqueFurtivoActive?: boolean;
+  assassinatoFurtivoD8Active?: boolean; // +2 PE -> converte dados furtivos de d6 para d8
   assassinarActive?: boolean;
 
   destruidorActive?: boolean; // +1 mult crítico (2 PE)
-  rajadaActive?: boolean; // -1d20 no teste, +1 dado de dano
+  rajadaActive?: boolean; // -1d20 no teste, +1 dado de dano (+3 com Chuva de Balas)
+  energeticaActive?: boolean; // Maldição Energética: 2 PE -> +5 ataque, dano Energia e ignora RD
+  empuxoActive?: boolean; // Maldição Empuxo: +1 dado de dano ao arremessar
+  antielementoActive?: boolean; // Maldição Antielemento: 2 PE -> +4d8 de dano
+  erosivaActive?: boolean; // Maldição Erosiva: 2 PE -> +2d4 Morte adicional
+
+  disparoLetalActive?: boolean; // Atirador de Elite NEX 40%: 2 PE -> +2 margem de ameaça
+  atirarParaMatarActive?: boolean; // Atirador de Elite NEX 99%: dano máximo no crítico
 
   amaldicoarArmaBuff?: {
     element: ParanormalElement;
@@ -974,8 +1030,9 @@ export interface ResolvedAttackDamage {
   totalPeCost: number;
   peCostExceedsLimit: boolean;
   peCostExceedsCurrent: boolean;
-  attributeApplied?: 'FOR' | 'AGI' | 'INT';
+  attributeApplied?: 'FOR' | 'AGI' | 'INT' | 'PRE';
   attackBonusFromToggles?: number;
+  isMaxCritDamage?: boolean;
 }
 
 /**

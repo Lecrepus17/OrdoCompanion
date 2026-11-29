@@ -78,7 +78,9 @@ export interface ActiveItemSkillBonus {
 
 export interface InventorySkillBonusResult {
   effectiveBonuses: Record<string, ActiveItemSkillBonus>;
+  skillPenalties?: Record<string, { skillName: string; penalty: number; sourceItemName: string }>;
   activeClothesCount: number;
+  maxClothingLimit?: number;
   isOverLimit: boolean;
   exceededClothes: string[];
   warnings: string[];
@@ -234,16 +236,21 @@ function getProtectionCurseSkillBonuses(
  * 3. Não-cumulatividade de itens na mesma perícia (aplica o maior bônus `Math.max`).
  */
 export function calculateActiveItemSkillBonuses(
-  inventory: CharacterInventoryItem[] = []
+  inventory: CharacterInventoryItem[] = [],
+  options?: { maxClothingLimit?: number }
 ): InventorySkillBonusResult {
+  const maxClothingLimit = options?.maxClothingLimit ?? 2;
   const effectiveBonuses: Record<string, ActiveItemSkillBonus> = {};
+  const skillPenalties: Record<string, { skillName: string; penalty: number; sourceItemName: string }> = {};
   const warnings: string[] = [];
   const exceededClothes: string[] = [];
 
   if (!inventory || inventory.length === 0) {
     return {
       effectiveBonuses,
+      skillPenalties,
       activeClothesCount: 0,
+      maxClothingLimit,
       isOverLimit: false,
       exceededClothes,
       warnings,
@@ -253,22 +260,38 @@ export function calculateActiveItemSkillBonuses(
   const isActive = (item: CharacterInventoryItem) =>
     item.equipped !== false && (item.quantity ?? 1) > 0;
 
-  // 1. Filtrar vestimentas equipadas e verificar limite canônico (máx 2)
+  // Penalidades passivas de itens amaldiçoados especiais equipados/visíveis (ex: Dedo Decepado: -10 Diplomacia)
+  for (const item of inventory) {
+    if (!isActive(item)) continue;
+    const normName = normalizeSkillLookupKey(item.name);
+    if (
+      item.sourceEntityId === 'item__livro_base__dedo_decepado' ||
+      normName.includes('dedo decepado')
+    ) {
+      skillPenalties['Diplomacia'] = {
+        skillName: 'Diplomacia',
+        penalty: -10,
+        sourceItemName: item.name,
+      };
+    }
+  }
+
+  // 1. Filtrar vestimentas equipadas e verificar limite canônico (padrão 2; 3 com Mochileiro)
   const equippedClothes = inventory.filter(
     (item) => isActive(item) && isClothingItem(item)
   );
 
   const activeClothesCount = equippedClothes.length;
-  const isOverLimit = activeClothesCount > 2;
+  const isOverLimit = activeClothesCount > maxClothingLimit;
 
-  // As primeiras 2 vestimentas equipadas são ativas; as demais são marcadas como excedentes
-  const allowedClothes = equippedClothes.slice(0, 2);
-  const ignoredClothes = equippedClothes.slice(2);
+  // As primeiras N vestimentas equipadas são ativas; as demais são marcadas como excedentes
+  const allowedClothes = equippedClothes.slice(0, maxClothingLimit);
+  const ignoredClothes = equippedClothes.slice(maxClothingLimit);
 
   for (const item of ignoredClothes) {
     exceededClothes.push(item.name);
     warnings.push(
-      `Limite canônico de 2 vestimentas ativas excedido. A vestimenta "${item.name}" foi ignorada e não concede bônus (Livro Base p. 63).`
+      `Limite canônico de ${maxClothingLimit} vestimentas ativas excedido. A vestimenta "${item.name}" foi ignorada e não concede bônus (Livro Base p. 63).`
     );
   }
 
@@ -462,7 +485,9 @@ export function calculateActiveItemSkillBonuses(
 
   return {
     effectiveBonuses,
+    skillPenalties,
     activeClothesCount,
+    maxClothingLimit,
     isOverLimit,
     exceededClothes,
     warnings,

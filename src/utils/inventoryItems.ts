@@ -2,6 +2,7 @@ import {
   AccessoryModificationDef,
   CharacterInventoryItem,
   CharacterSheet,
+  CharacterSkillEntry,
   CompendiumEntity,
   CustomCatalogItem,
   CustomItemModEntry,
@@ -10,6 +11,7 @@ import {
   ParanormalElement,
 } from '../types/compendium';
 import {
+  isProtectionInventoryEntry,
   OFFICIAL_PROTECTION_CURSES,
   OFFICIAL_PROTECTION_MODIFICATIONS,
 } from './protections';
@@ -59,6 +61,15 @@ export const OFFICIAL_ACCESSORY_MODS: AccessoryModificationDef[] = [
       'O acessório passa a funcionar também como um Kit de Perícia específico (evitando a penalidade de -5).',
     source: 'Livro Base',
     appliesTo: ['vestimenta', 'utensilio'],
+  },
+  {
+    id: 'mod_acc_bateria_potente',
+    name: 'Bateria Potente',
+    categoryIncrease: 1,
+    description:
+      'SaH p. 40 — Modificação para objetos elétricos. Em lanternas, celulares e notebooks, dobra a duração da bateria e o alcance da luz. Em taser, dobra os usos, aumenta o dano para 1d8 e a DT em +5.',
+    source: 'Sobrevivendo ao Horror',
+    appliesTo: ['utensilio', 'geral'],
   },
 ];
 
@@ -307,8 +318,16 @@ export function calculateCatalogItemStats(params: {
   let categoryDelta = 0;
   let spacesDelta = 0;
   let curseCount = 0;
+  const seenCounts = new Map<string, number>();
+  const hasFuncaoAdicional = mods.includes('mod_acc_funcao_adicional');
 
   for (const modId of mods) {
+    const prevCount = seenCounts.get(modId) || 0;
+    // Livro Base p. 74: Aprimorado pode ser aplicado até 2x quando Função Adicional estiver presente
+    const maxAllowed = modId === 'mod_acc_aprimorado' && hasFuncaoAdicional ? 2 : 1;
+    if (prevCount >= maxAllowed) continue;
+    seenCounts.set(modId, prevCount + 1);
+
     const def = OFFICIAL_ACCESSORY_MODS_MAP.get(modId);
     if (def) {
       if (def.isCurse) {
@@ -2831,7 +2850,6 @@ export const OFFICIAL_ITEM_TEMPLATES: OfficialItemTemplate[] = [
 ];
 
 const EXCLUDED_SUBCATEGORIES = new Set([
-  'aliado',
   'doença',
   'doenca',
   'doença / veneno',
@@ -2841,6 +2859,14 @@ const EXCLUDED_SUBCATEGORIES = new Set([
   'veiculo / regalia',
   'modificação de arma',
   'modificacao de arma',
+]);
+
+// Subcabeçalhos das regras gerais de Aliados (Livro Base p. 180-181) mal classificados como item/Aliado no seed
+const EXCLUDED_ALLY_SUBHEADER_IDS = new Set([
+  'item__livro_base__nex',
+  'item__livro_base__conjuracao_conjunta',
+  'item__livro_base__ataque_conjunto',
+  'item__livro_base__bolsa_de_remedios',
 ]);
 
 // Maldições que são encantamentos de arma/proteção/acessório (e não itens autônomos)
@@ -2936,7 +2962,8 @@ function classifySubCategoryGroup(
   tpl?: OfficialItemTemplate
 ): InventoryItemCategoryGroup {
   if (tpl) return tpl.subCategoryGroup;
-  const sub = (ent.subCategory || '').toLowerCase();
+  const sub = (ent.subCategory || '').trim().toLowerCase();
+  if (sub === 'aliado') return 'outro';
   const desc = `${ent.name} ${ent.description || ''}`.toLowerCase();
   if (sub.includes('amaldiçoado') || sub.includes('amaldicoado')) return 'amaldicoado';
   if (sub.includes('paranormal')) return 'paranormal';
@@ -3102,6 +3129,7 @@ export function getCuratedCompendiumItems(
     const nameLower = (ent.name || '').trim().toLowerCase();
 
     if (EXCLUDED_SUBCATEGORIES.has(subLower)) continue;
+    if (EXCLUDED_ALLY_SUBHEADER_IDS.has(ent.id)) continue;
     if (NON_ITEM_GLOSSARY_NAMES.has(nameLower)) continue;
     if (subLower.includes('maldição') || subLower.includes('maldicao')) {
       if (PURE_CURSE_MODIFICATION_NAMES.has(nameLower)) continue;
@@ -3117,17 +3145,18 @@ export function getCuratedCompendiumItems(
     }
 
     const parsedMeta = extractItemMetadataFromDescription(ent);
+    const isAllyEntity = subLower === 'aliado';
 
     const category = tpl
       ? tpl.category
       : ent.itemCategory
       ? normalizeItemCategory(ent.itemCategory)
-      : parsedMeta.category || (subLower.includes('amaldi') ? 'II' : 'I');
+      : parsedMeta.category || (isAllyEntity ? '0' : subLower.includes('amaldi') ? 'II' : 'I');
     const spaces = tpl
       ? tpl.spaces
       : ent.spaces !== undefined && ent.spaces !== null && String(ent.spaces).trim() !== ''
-      ? parseSpacesInput(ent.spaces, 1)
-      : parsedMeta.spaces ?? 1;
+      ? parseSpacesInput(ent.spaces, isAllyEntity ? 0 : 1)
+      : parsedMeta.spaces ?? (isAllyEntity ? 0 : 1);
     const itemType = tpl
       ? tpl.itemType
       : detectItemTypeFromText(ent.name, ent.subCategory || '', ent.description || ent.summary || '');
@@ -3465,6 +3494,283 @@ export function syncCharacterWithCatalogItem(
   };
 }
 
+function normalizeReductionText(raw?: string | null): string {
+  return (raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .trim();
+}
+
+export function isWeaponInventoryItem(item: CharacterInventoryItem): boolean {
+  if (
+    Boolean(item.customWeaponId) ||
+    Boolean(item.linkedAttackId) ||
+    Boolean(item.sourceEntityId && item.sourceEntityId.startsWith('weapon__'))
+  ) {
+    return true;
+  }
+  if (
+    !item.itemType &&
+    !item.isVestimenta &&
+    !item.isUtensilio &&
+    !item.subCategoryGroup
+  ) {
+    const trimmed = (item.name || '').trim();
+    if (
+      /^(?:fuzil|pistola|rev[oó]lver|espingarda|submetralhadora|metralhadora|rifle|carabina|arco|besta|katana|espada|machado|adaga|faca|lan[çc]a|martelo|clava|marreta|bast[ãa]o|machete|chicote|corrente|soqueira|punhal)\b/i.test(
+        trimmed
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isParanormalInventoryItem(item: CharacterInventoryItem): boolean {
+  if (item.element && item.element !== 'Nenhum') return true;
+  if (item.subCategoryGroup === 'paranormal' || item.subCategoryGroup === 'amaldicoado') {
+    return true;
+  }
+  if (
+    (item.modifications || []).some(
+      (m) => m.startsWith('curse_') || m.includes('maldicao')
+    )
+  ) {
+    return true;
+  }
+  return /(paranormal|amaldi[çc]oad|selo|amuleto)/i.test(
+    `${item.name || ''} ${item.details || ''}`
+  );
+}
+
+export function isExplosiveInventoryItem(item: CharacterInventoryItem): boolean {
+  if (item.subCategoryGroup === 'explosivo') return true;
+  return /(granada|explosiv|mina|dinamite|bomba|c4|coquetel|molotov)/i.test(
+    item.name || ''
+  );
+}
+
+export function isGeneralEquipmentInventoryItem(item: CharacterInventoryItem): boolean {
+  if (item.itemType === 'geral') return true;
+  if (
+    !item.itemType &&
+    !item.isVestimenta &&
+    !item.isUtensilio &&
+    !isWeaponInventoryItem(item) &&
+    !isProtectionInventoryEntry(item)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export interface CharacterInventoryReductionCapabilities {
+  hasEngenheiro: boolean;
+  hasMochilaUtilidades: boolean;
+  hasAniquilador: boolean;
+  aniquiladorSteps: 0 | 1 | 2 | 3;
+  hasFerramentasParanormais: boolean;
+  hasRemendao: boolean;
+  hasGranadeiroBlaster: boolean;
+  hasCriminoso: boolean;
+  hasPilotoDeDrone: boolean;
+}
+
+export function getCharacterInventoryReductionCapabilities(
+  character: CharacterSheet,
+  getEntityById?: (id: string) => CompendiumEntity | undefined
+): CharacterInventoryReductionCapabilities {
+  const originEnt =
+    character.originId && getEntityById ? getEntityById(character.originId) : undefined;
+  const trackEnt =
+    character.trackId && getEntityById ? getEntityById(character.trackId) : undefined;
+
+  const originStr = normalizeReductionText(
+    `${character.originId || ''} ${originEnt?.name || ''} ${originEnt?.powerName || ''}`
+  );
+  const trackStr = normalizeReductionText(
+    `${character.trackId || ''} ${trackEnt?.name || ''}`
+  );
+  const nex = character.nex ?? 5;
+
+  const abilityTexts = [
+    ...(character.abilities || []).map((ab) =>
+      normalizeReductionText(`${ab.name} ${ab.description || ''}`)
+    ),
+    ...(character.entityIds || []).map((id) => {
+      const ent = getEntityById ? getEntityById(id) : undefined;
+      return normalizeReductionText(`${id} ${ent?.name || ''} ${ent?.description || ''}`);
+    }),
+  ];
+
+  const hasText = (pattern: RegExp) => abilityTexts.some((t) => pattern.test(t));
+
+  const hasEngenheiro =
+    originStr.includes('engenheiro') || hasText(/ferramenta favorita/);
+  const hasMochilaUtilidades = hasText(/mochila de utilidades/);
+  const hasAniquilador = trackStr.includes('aniquilador') && nex >= 10;
+  const aniquiladorSteps: 0 | 1 | 2 | 3 = !hasAniquilador
+    ? 0
+    : nex >= 99
+    ? 3
+    : nex >= 40
+    ? 2
+    : 1;
+  const hasFerramentasParanormais = hasText(/ferramentas paranormais/);
+  const hasRemendao =
+    (trackStr.includes('tecnico') && nex >= 40) || hasText(/\bremendao\b/);
+  const hasGranadeiroBlaster =
+    (trackStr.includes('granadeiro blaster') && nex >= 10) || hasText(/meus bebes/);
+  const hasCriminoso =
+    originStr.includes('criminoso') || hasText(/o crime compensa/);
+  const hasPilotoDeDrone =
+    (trackStr.includes('piloto de drone') && nex >= 10) ||
+    hasText(/drone de combate/);
+
+  return {
+    hasEngenheiro,
+    hasMochilaUtilidades,
+    hasAniquilador,
+    aniquiladorSteps,
+    hasFerramentasParanormais,
+    hasRemendao,
+    hasGranadeiroBlaster,
+    hasCriminoso,
+    hasPilotoDeDrone,
+  };
+}
+
+export interface EffectiveItemCategoryAndLoad {
+  effectiveCategory: '0' | 'I' | 'II' | 'III' | 'IV';
+  effectiveSpaces: number;
+  reductionBadges: string[];
+  isPatentExempt: boolean;
+}
+
+/**
+ * Resolve a categoria efetiva, carga (espaços), selos de redução e isenção de patente
+ * de um item de inventário considerando origens, trilhas e poderes do agente.
+ */
+export function resolveEffectiveItemCategoryAndLoad(
+  item: CharacterInventoryItem,
+  character: CharacterSheet,
+  getEntityById?: (id: string) => CompendiumEntity | undefined
+): EffectiveItemCategoryAndLoad {
+  const baseCat = normalizeItemCategory(item.category);
+  let categoryDelta = 0;
+  let effectiveSpaces = item.spaces || 0;
+  let isPatentExempt = Boolean(item.isPatentExempt);
+  const reductionBadges: string[] = [];
+
+  const caps = getCharacterInventoryReductionCapabilities(character, getEntityById);
+  const inv = character.inventory || [];
+  const normItemName = normalizeReductionText(item.name);
+
+  // Fallback para habilidades que nomeiam o item na descrição (ex: "Ferramenta Favorita: Proteção Pesada")
+  const hasAbilityNamedItem = (keywordRegex: RegExp): boolean => {
+    if (!normItemName) return false;
+    return (character.abilities || []).some((ab) => {
+      const full = normalizeReductionText(`${ab.name} ${ab.description || ''}`);
+      return keywordRegex.test(full) && full.includes(normItemName);
+    });
+  };
+
+  // 1. Engenheiro — Ferramenta Favorita (-I em 1 item não-arma)
+  if (caps.hasEngenheiro && !isWeaponInventoryItem(item)) {
+    const anyTaggedEng = inv.some((it) => it.categoryReductionTag === 'engenheiro');
+    const matchesEng =
+      item.categoryReductionTag === 'engenheiro' ||
+      (!anyTaggedEng && hasAbilityNamedItem(/ferramenta favorita/));
+    if (matchesEng) {
+      categoryDelta -= 1;
+      reductionBadges.push('Ferramenta Favorita (-I)');
+    }
+  }
+
+  // 2. Mochila de Utilidades (-I categoria e -1 espaço em 1 item não-arma)
+  if (caps.hasMochilaUtilidades && !isWeaponInventoryItem(item)) {
+    const anyTaggedMochila = inv.some(
+      (it) => it.categoryReductionTag === 'mochila_utilidades'
+    );
+    const matchesMochila =
+      item.categoryReductionTag === 'mochila_utilidades' ||
+      (!anyTaggedMochila && hasAbilityNamedItem(/mochila de utilidades/));
+    if (matchesMochila) {
+      categoryDelta -= 1;
+      effectiveSpaces = roundSpaces(Math.max(0, effectiveSpaces - 1));
+      reductionBadges.push('Mochila de Utilidades (-I, -1 esp.)');
+    }
+  }
+
+  // 3. Aniquilador — A Favorita (-I em 10%, -II em 40%, -III em 99%)
+  if (caps.hasAniquilador && caps.aniquiladorSteps > 0) {
+    const anyTaggedAniq = inv.some(
+      (it) => it.categoryReductionTag === 'aniquilador_favorita'
+    );
+    const matchesAniq =
+      item.categoryReductionTag === 'aniquilador_favorita' ||
+      (!anyTaggedAniq && hasAbilityNamedItem(/a favorita/));
+    if (matchesAniq) {
+      categoryDelta -= caps.aniquiladorSteps;
+      const roman =
+        caps.aniquiladorSteps >= 3 ? '-III' : caps.aniquiladorSteps === 2 ? '-II' : '-I';
+      reductionBadges.push(`A Favorita (${roman})`);
+    }
+  }
+
+  // 4. Ferramentas Paranormais (-I em itens paranormais)
+  if (caps.hasFerramentasParanormais && isParanormalInventoryItem(item)) {
+    categoryDelta -= 1;
+    reductionBadges.push('Ferramentas Paranormais (-I)');
+  }
+
+  // 5. Técnico — Remendão (-I em todo equipamento geral)
+  if (caps.hasRemendao && isGeneralEquipmentInventoryItem(item)) {
+    categoryDelta -= 1;
+    reductionBadges.push('Remendão (-I)');
+  }
+
+  // 6. Granadeiro Blaster — Meus Bebês (-I e isento de patente para explosivos)
+  if (caps.hasGranadeiroBlaster && isExplosiveInventoryItem(item)) {
+    categoryDelta -= 1;
+    isPatentExempt = true;
+    reductionBadges.push('Meus Bebês (Isento)');
+  }
+
+  // 7. Piloto de Drone — Drone de Combate Tático isento do limite de patente
+  if (
+    caps.hasPilotoDeDrone &&
+    (item.sourceEntityId === 'item__arquivos_secretos_09__drone_de_combate_tatico' ||
+      normItemName.includes('drone de combate tatico'))
+  ) {
+    isPatentExempt = true;
+    reductionBadges.push('Piloto de Drone (Isento)');
+  }
+
+  // 8. Criminoso — O Crime Compensa (1 item isento de limite de patente)
+  if (
+    caps.hasCriminoso &&
+    (item.categoryReductionTag === 'criminoso_isento' || Boolean(item.isPatentExempt))
+  ) {
+    isPatentExempt = true;
+    reductionBadges.push('O Crime Compensa (Isento)');
+  } else if (isPatentExempt && !reductionBadges.some((b) => b.includes('Isento'))) {
+    reductionBadges.push('Isento de Patente');
+  }
+
+  const effectiveCategory = increaseItemCategory(baseCat, categoryDelta);
+
+  return {
+    effectiveCategory,
+    effectiveSpaces,
+    reductionBadges,
+    isPatentExempt,
+  };
+}
+
 export interface InventoryMechanicsSummary {
   totalSpacesUsed: number;
   totalLoadBonusFromItems: number;
@@ -3489,7 +3795,12 @@ export interface InventoryMechanicsSummary {
 
 export function calculateInventoryMechanicsSummary(
   inventory: CharacterInventoryItem[] = [],
-  options?: { hasInventarioOrganizado?: boolean }
+  options?: {
+    hasInventarioOrganizado?: boolean;
+    skills?: Record<string, CharacterSkillEntry>;
+    character?: CharacterSheet;
+    getEntityById?: (id: string) => CompendiumEntity | undefined;
+  }
 ): InventoryMechanicsSummary {
   let totalSpacesUsed = 0;
   let totalLoadBonusFromItems = 0;
@@ -3519,14 +3830,28 @@ export function calculateInventoryMechanicsSummary(
 
   for (const item of inventory) {
     const qty = item.quantity !== undefined ? Math.max(0, item.quantity) : 1;
-    const baseUnitSpaces = item.spaces || 0;
+    const resolvedEffective = options?.character
+      ? resolveEffectiveItemCategoryAndLoad(item, options.character, options.getEntityById)
+      : null;
+    const baseUnitSpaces = resolvedEffective
+      ? resolvedEffective.effectiveSpaces
+      : item.spaces || 0;
     const effectiveUnitSpaces =
       options?.hasInventarioOrganizado && baseUnitSpaces === 0.5 ? 0.25 : baseUnitSpaces;
     totalSpacesUsed += effectiveUnitSpaces * qty;
 
     if (qty > 0) {
-      const cat = normalizeItemCategory(item.category);
-      categoryCounts[cat] = (categoryCounts[cat] || 0) + qty;
+      if (resolvedEffective) {
+        if (resolvedEffective.effectiveCategory === '0') {
+          categoryCounts['0'] = (categoryCounts['0'] || 0) + qty;
+        } else if (!resolvedEffective.isPatentExempt) {
+          categoryCounts[resolvedEffective.effectiveCategory] =
+            (categoryCounts[resolvedEffective.effectiveCategory] || 0) + qty;
+        }
+      } else {
+        const cat = normalizeItemCategory(item.category);
+        categoryCounts[cat] = (categoryCounts[cat] || 0) + qty;
+      }
     }
 
     const isEquipped = item.equipped !== false;
@@ -3619,6 +3944,18 @@ export function calculateInventoryMechanicsSummary(
     ) {
       displacementBonusMetersFromItems += 9;
     }
+    const hasSkateTraining =
+      !options?.skills ||
+      (options.skills['Acrobacia']?.degree || 0) >= 5 ||
+      (options.skills['Atletismo']?.degree || 0) >= 5 ||
+      (options.skills['Pilotagem']?.degree || 0) >= 5;
+    if (
+      (sourceEntityId === 'item__arquivos_secretos_05__skate_caotico' ||
+        normItemName.includes('skate caotico')) &&
+      hasSkateTraining
+    ) {
+      displacementBonusMetersFromItems += 3;
+    }
     if (
       sourceEntityId === 'item__livro_base__jaqueta_de_verissimo' ||
       normItemName.includes('jaqueta de verissimo')
@@ -3658,6 +3995,30 @@ export function calculateInventoryMechanicsSummary(
         totalDefenseBonusFromItems += 2;
       }
     }
+    if (
+      sourceEntityId === 'item__arquivos_secretos_02__elmo_do_colosso' ||
+      normItemName.includes('elmo do colosso')
+    ) {
+      itemResistancesList.push('RD 5');
+    }
+    if (
+      sourceEntityId === 'item__arquivos_secretos_03__eloy' ||
+      normItemName === 'eloy'
+    ) {
+      itemResistancesList.push('RD 5');
+    }
+    if (
+      sourceEntityId === 'item__livro_base__casaco_de_lodo' ||
+      normItemName.includes('casaco de lodo')
+    ) {
+      itemResistancesList.push('Corte 5', 'Impacto 5', 'Perfuração 5', 'Morte 5');
+    }
+    if (
+      sourceEntityId === 'item__livro_base__mascara_das_pessoas_nas_sombras' ||
+      normItemName.includes('mascara das pessoas nas sombras')
+    ) {
+      itemResistancesList.push('Conhecimento 10');
+    }
 
     // Melhorias/Maldições personalizadas com bônus passivo de SAN / PV / PE / Defesa / Deslocamento
     for (const cm of item.customModifications || []) {
@@ -3690,8 +4051,38 @@ export function calculateInventoryMechanicsSummary(
     if (item.instrumentalSkill && item.instrumentalSkill.trim()) {
       ownedKitSet.add(item.instrumentalSkill.trim());
     }
-    if (item.name.toLowerCase().includes('kit de ') && item.targetSkill) {
-      ownedKitSet.add(item.targetSkill.trim());
+    const isKitItem = normItemName.includes('kit');
+    if (isKitItem) {
+      if (item.targetSkill && item.targetSkill.trim()) {
+        ownedKitSet.add(item.targetSkill.trim());
+      }
+      if (item.secondarySkill && item.secondarySkill.trim()) {
+        ownedKitSet.add(item.secondarySkill.trim());
+      }
+      const normDetails = (item.details || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      const kitSearchText = `${normItemName} ${normDetails}`;
+      const kitSkillKeywords: Array<{ skill: string; patterns: string[] }> = [
+        { skill: 'Crime', patterns: ['crime', 'arrombamento', 'sabotagem', 'gazua', 'ladinagem'] },
+        { skill: 'Enganação', patterns: ['enganacao', 'disfarce', 'falsificacao'] },
+        { skill: 'Medicina', patterns: ['medicina', 'kit medico', 'medico', 'medica', 'primeiros socorros', 'cirurgia'] },
+        { skill: 'Tecnologia', patterns: ['tecnologia', 'hacker', 'eletronica', 'informatica'] },
+        { skill: 'Artes', patterns: ['artes', 'desenho', 'pintura', 'musica'] },
+        { skill: 'Ciências', patterns: ['ciencias', 'laboratorio'] },
+        { skill: 'Investigação', patterns: ['investigacao', 'criminalistica', 'forense'] },
+        { skill: 'Ocultismo', patterns: ['ocultismo', 'ritualistico'] },
+        { skill: 'Pilotagem', patterns: ['pilotagem', 'mecanica'] },
+        { skill: 'Profissão', patterns: ['profissao', 'ferramentas'] },
+        { skill: 'Sobrevivência', patterns: ['sobrevivencia', 'acampamento'] },
+        { skill: 'Tática', patterns: ['tatica'] },
+      ];
+      for (const entry of kitSkillKeywords) {
+        if (entry.patterns.some((kw) => kitSearchText.includes(kw))) {
+          ownedKitSet.add(entry.skill);
+        }
+      }
     }
   }
 
@@ -3714,26 +4105,52 @@ export function calculateInventoryMechanicsSummary(
 
 /**
  * Calcula a DT de itens explosivos/operacionais (10 + limite de PE por rodada + atributo).
+ * Aplica +INT automaticamente quando o agente possui o poder Perito em Explosivos.
  */
 export function calculateItemSaveDt(
   character: CharacterSheet,
-  dtFormula?: string
+  dtFormula?: string,
+  getEntityById?: (id: string) => CompendiumEntity | undefined
 ): { dt: number; label: string } | null {
   if (!dtFormula) return null;
   const clean = dtFormula.trim().toUpperCase();
   const peRound = character.peRound || Math.max(1, Math.floor((character.nex || 5) / 5));
 
+  const normPower = (s?: string) =>
+    (s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/_/g, ' ');
+
+  const hasPeritoEmExplosivos =
+    (character.abilities || []).some((ab) =>
+      normPower(ab.name).includes('perito em explosivos')
+    ) ||
+    (character.entityIds || []).some((id) => {
+      const ent = getEntityById ? getEntityById(id) : undefined;
+      return normPower(ent?.name || id).includes('perito em explosivos');
+    });
+
+  const invSummary = calculateInventoryMechanicsSummary(character.inventory || []);
+  const effectiveInt =
+    (character.attributes?.INT ?? 0) + invSummary.attributeBonusesFromItems.INT;
+  const peritoBonus = hasPeritoEmExplosivos ? Math.max(0, effectiveInt) : 0;
+
   if (clean === 'AGI' || clean === 'INT' || clean === 'PRE' || clean === 'VIG' || clean === 'FOR') {
-    const attrVal = character.attributes?.[clean] ?? 0;
+    const attrVal =
+      (character.attributes?.[clean] ?? 0) + invSummary.attributeBonusesFromItems[clean];
+    const dt = 10 + peRound + attrVal + peritoBonus;
     return {
-      dt: 10 + peRound + attrVal,
-      label: `DT ${clean} ${10 + peRound + attrVal}`,
+      dt,
+      label: `DT ${clean} ${dt}`,
     };
   }
 
   const fixed = parseInt(clean, 10);
   if (Number.isFinite(fixed) && fixed > 0) {
-    return { dt: fixed, label: `DT ${fixed}` };
+    const dt = fixed + peritoBonus;
+    return { dt, label: `DT ${dt}` };
   }
 
   return null;

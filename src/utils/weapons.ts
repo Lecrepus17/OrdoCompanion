@@ -45,7 +45,7 @@ export function detectDefaultAmmo(
   ) {
     return { ammoType: 'Nenhuma', baseCategory: '0' };
   }
-  if (n.includes('fuzil') || n.includes('metralhadora')) {
+  if (n.includes('fuzil') || n.includes('metralhadora') || n.includes('dmr') || n.includes('atirador designado')) {
     return { ammoType: 'Balas longas', baseCategory: 'I' };
   }
   if (
@@ -327,10 +327,10 @@ export const OFFICIAL_WEAPON_MODS: WeaponModificationDef[] = [
     allowedAmmoTypes: ['Balas curtas', 'Balas longas'],
     requiresAmmo: true,
     specialRequirementText: 'Balas Curtas e Balas Longas',
-    criticalMultiplierIncrease: 2,
+    criticalMultiplierIncrease: 1,
     ...getSeedInfo('item__livro_base__dum_dum', {
       name: 'Dum Dum',
-      description: 'Munição expansiva que produz ferimentos terríveis. Só pode ser aplicada em balas curtas e longas e aumenta o multiplicador de crítico em +2 (ex.: x2 vira x4, x3 vira x5). Aumenta a categoria da munição em +1.',
+      description: 'Munição expansiva que produz ferimentos terríveis. Só pode ser aplicada em balas curtas e longas e aumenta o multiplicador de crítico em +1 (errata v1.2, ex.: x2 vira x3, x3 vira x4). Aumenta a categoria da munição em +1.',
       source: 'Livro Base',
     }),
   },
@@ -429,7 +429,6 @@ export const OFFICIAL_WEAPON_MODS: WeaponModificationDef[] = [
     appliesTo: 'all',
     allowedWeaponTypes: ['Corpo a corpo', 'Disparo', 'Fogo'],
     specialRequirementText: 'Qualquer Arma',
-    attackBonus: 5,
     element: 'Energia',
     ...getSeedInfo('item__livro_base__energetica', {
       name: 'Maldição: Energética',
@@ -650,12 +649,12 @@ export const OFFICIAL_WEAPON_MODS: WeaponModificationDef[] = [
     shortId: 'maldicao_ligeira',
     name: 'Maldição: Ligeira',
     categoryIncrease: 1,
-    description: 'O conhecimento sussurra as ações futuras dos inimigos, concedendo +5 em testes de Iniciativa.',
+    description: 'O conhecimento sussurra as ações futuras dos inimigos, concedendo +5 em testes de Iniciativa. [AVISO: Maldição ausente dos 10 livros oficiais — mantida apenas para compatibilidade retroativa]',
     appliesTo: 'all',
     allowedWeaponTypes: ['Corpo a corpo', 'Disparo', 'Fogo'],
     specialRequirementText: 'Qualquer Arma',
     element: 'Conhecimento',
-    source: 'Livro Base',
+    source: 'Homebrew',
   },
   {
     id: 'carregador_expandido',
@@ -1068,7 +1067,6 @@ export function calculateWeaponStats(
     const key = m.shortId || m.id;
     if (key === 'maldicao_hemofagica') extraDamageDiceText += ' + 1d6 Sangue';
     if (key === 'maldicao_lancinante' || m.id === 'item__livro_base__lancinante') extraDamageDiceText += ' + 1d8 Sangue';
-    if (key === 'maldicao_consumidora' || m.id === 'item__livro_base__consumidora') extraDamageDiceText += ' + 1d6 Morte';
     if (key === 'maldicao_erosiva' || m.id === 'item__livro_base__erosiva') extraDamageDiceText += ' + 1d8 Morte';
     if (key === 'maldicao_faisca') extraDamageDiceText += ' + 1d6 Energia';
     if (key === 'municao_explosiva' || m.id === 'item__livro_base__explosiva') extraDamageDiceText += ' + 2d6';
@@ -1685,6 +1683,40 @@ export function buildAttackFromCustomWeapon(
     proficiency: weapon.proficiency,
     criticalDamageMode: existingAttack?.criticalDamageMode,
   };
+}
+
+/**
+ * Verifica se um ataque / arma possui a modificação Compensador (anula penalidade de -1d20 em Rajada).
+ */
+export function hasWeaponCompensador(
+  attack?: Pick<CharacterAttack, 'special' | 'name'> | null,
+  customWeapon?: Pick<CustomWeapon, 'modifications' | 'specialRules'> | null
+): boolean {
+  const norm = (s?: string) =>
+    (s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  if (
+    customWeapon?.modifications?.some((m) => {
+      const n = norm(m);
+      return (
+        n === 'item__livro_base__compensador' ||
+        n === 'mod_compensador' ||
+        n === 'mod__compensador' ||
+        n.includes('compensador')
+      );
+    })
+  ) {
+    return true;
+  }
+  if (norm(customWeapon?.specialRules).includes('compensador')) {
+    return true;
+  }
+  if (norm(attack?.special).includes('compensador')) {
+    return true;
+  }
+  return false;
 }
 
 /**

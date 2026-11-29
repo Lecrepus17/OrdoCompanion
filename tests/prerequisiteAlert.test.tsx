@@ -132,6 +132,12 @@ describe('Validação permissiva de pré-requisitos (LevelUpModal / CreateAgentM
     await fireClick(getByText('Próximo')); // 6
 
     await changeInputText(getByPlaceholder(/Pesquisar rituais/i), circle2!.name);
+    assert.strictEqual(
+      queryByTestId(`ritual-card-${circle2!.id}`),
+      null,
+      'Rituais de 2º–4º círculo ficam ocultos por padrão na criação em NEX 5%'
+    );
+    await fireClick(getByTestId('btn-toggle-higher-circles'));
     await fireClick(getByTestId(`ritual-card-${circle2!.id}`));
 
     assert.ok(queryByText(/Pré-requisitos Não Atendidos/i), 'Alerta deve aparecer para ritual de 2º círculo');

@@ -2,6 +2,7 @@ import compendiumSeedRaw from '../data/seed/compendium_seed.json';
 import {
   AgentDamageProfile,
   CharacterAttack,
+  CharacterAttributes,
   CharacterSheet,
   CompendiumEntity,
   CustomWeapon,
@@ -12,6 +13,7 @@ import {
   SituationalDamageToggles,
   WeaponType,
 } from '../types/compendium';
+import { calculateInventoryMechanicsSummary } from './inventoryItems';
 import { getPeRoundLimit } from './progression';
 import { parseCritical } from './weapons';
 
@@ -95,12 +97,31 @@ export function getAtaqueEspecialBonus(peSpent: number): number {
  */
 export function detectAgentDamageModifiers(
   character: CharacterSheet,
-  getEntityById?: (id: string) => CompendiumEntity | undefined
+  getEntityById?: (id: string) => CompendiumEntity | undefined,
+  effectiveAttributesOverride?: Partial<CharacterAttributes>
 ): AgentDamageProfile {
   const resolveEntity = (id: string): CompendiumEntity | undefined =>
     getEntityById ? getEntityById(id) : SEED_ENTITY_MAP.get(id);
 
-  const attrs = character.attributes || { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 };
+  const invSummary = calculateInventoryMechanicsSummary(character.inventory || []);
+  const baseAttrs = character.attributes || { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 };
+  const attrs = {
+    AGI:
+      effectiveAttributesOverride?.AGI ??
+      (baseAttrs.AGI ?? 1) + invSummary.attributeBonusesFromItems.AGI,
+    FOR:
+      effectiveAttributesOverride?.FOR ??
+      (baseAttrs.FOR ?? 1) + invSummary.attributeBonusesFromItems.FOR,
+    INT:
+      effectiveAttributesOverride?.INT ??
+      (baseAttrs.INT ?? 1) + invSummary.attributeBonusesFromItems.INT,
+    PRE:
+      effectiveAttributesOverride?.PRE ??
+      (baseAttrs.PRE ?? 1) + invSummary.attributeBonusesFromItems.PRE,
+    VIG:
+      effectiveAttributesOverride?.VIG ??
+      (baseAttrs.VIG ?? 1) + invSummary.attributeBonusesFromItems.VIG,
+  };
   const nex = character.nex ?? 5;
 
   const classEnt = character.classId ? resolveEntity(character.classId) : undefined;
@@ -123,25 +144,82 @@ export function detectAgentDamageModifiers(
   let hasBalisticaAvancada = false;
   let hasMiraDeElite =
     trackStr.includes('atirador de elite') && nex >= 10;
+  let hasAtiradorDisparoLetal =
+    trackStr.includes('atirador de elite') && nex >= 40;
+  let hasAtiradorAtirarParaMatar =
+    trackStr.includes('atirador de elite') && nex >= 99;
+  let hasExDuraoDiscount = false;
+  let hasAssassinatoFurtivo = false;
+  let hasChuvaDeBalas = false;
   let hasAniquiladorMaquinaDeMatar =
     trackStr.includes('aniquilador') && nex >= 99;
   let hasAniquiladorDestruidor =
     trackStr.includes('aniquilador') && nex >= 40;
+  let hasGuerreiroTecnicaLetal =
+    trackStr.includes('guerreiro') && nex >= 10;
   let hasGuerreiroPotenciaMaxima =
     trackStr.includes('guerreiro') && nex >= 99;
+  let hasIncursorCqb =
+    trackStr.includes('incursor') && nex >= 10;
   let hasPunhosEnraivecidos = false;
   let hasInfiltrador = trackStr.includes('infiltrador') && nex >= 10;
   let hasInfiltradorAssassinar = trackStr.includes('infiltrador') && nex >= 65;
   let hasRitualPotente = false;
   let hasRitualIntenso = false;
+  let hasGraduadoRituaisEficientes =
+    trackStr.includes('graduado') && nex >= 65;
+  let hasIntuitivoPresencaPoderosa =
+    trackStr.includes('intuitivo') && nex >= 40;
+  let hasCriptologistaSeloSupremo =
+    trackStr.includes('criptologista') && nex >= 99;
+  let hasBibliotecarioForcaDoSaber =
+    trackStr.includes('bibliotecario') && nex >= 99;
   let hasCajadoCruzSangue = false;
+  let hasCajadoCruzSangueFull = false;
+  let hasAntena = false;
+  let hasPrimeiraAdaga = false;
+  let hasSoqueira = false;
+  let hasGolpeDeSorte = false;
+  let hasGolpeDeSorteAffinity = false;
+  let hasInstrumentoEletrico = false;
+  let hasTatuagemRitualistica = false;
+  let hasSangueFervente = false;
+  let hasSangueFerventeAffinity = false;
+  const especialistaElementoList: string[] = [];
+  const mestreElementoList: string[] = [];
+  const ritualPrediletoNames: string[] = [];
   let hasCatalisadorPotencializador = false;
   let hasCatalisadorPerturbador = false;
   let hasParareligiosidade = trackStr.includes('exorcista') && nex >= 65;
+  let hasAllyDalmo = false;
+  let hasAllyLabirinto = false;
+  let hasAllyTorvo = false;
 
   let hasAtaqueEspecial = classStr.includes('combatente');
 
-  const scanText = (rawName: string, rawDesc: string = '') => {
+  const PARANORMAL_ELEMENTS_NORM = ['sangue', 'morte', 'conhecimento', 'energia', 'medo'];
+  const extractChosenElements = (n: string, d: string): string[] => {
+    const found: string[] = [];
+    const parenMatch = n.match(/\(([^)]+)\)/);
+    if (parenMatch) {
+      for (const el of PARANORMAL_ELEMENTS_NORM) {
+        if (parenMatch[1].includes(el)) found.push(el);
+      }
+    }
+    for (const el of PARANORMAL_ELEMENTS_NORM) {
+      if (
+        new RegExp(`(?:rituais\\s+de|escolhido\\s*[:\\-]|elemento\\s*[:\\-])\\s*${el}`).test(
+          `${n} ${d}`
+        ) &&
+        !found.includes(el)
+      ) {
+        found.push(el);
+      }
+    }
+    return found;
+  };
+
+  const scanText = (rawName: string, rawDesc: string = '', sourceEntityId?: string) => {
     const n = normalizeStr(rawName);
     const d = normalizeStr(rawDesc);
 
@@ -153,18 +231,118 @@ export function detectAgentDamageModifiers(
     if (n.includes('ninja urbano')) hasNinjaUrbano = true;
     if (n.includes('balistica avancada')) hasBalisticaAvancada = true;
     if (n.includes('mira de elite')) hasMiraDeElite = true;
+    if (n.includes('disparo letal')) hasAtiradorDisparoLetal = true;
+    if (n.includes('atirar para matar')) hasAtiradorAtirarParaMatar = true;
+    const dDash = d.replace(/[–—−]/g, '-');
+    if (
+      sourceEntityId === 'power__sobrevivendo_ao_horror__treinamento_especial_durao' ||
+      n.includes('pancada forte') ||
+      (n.includes('treinamento especial') && n.includes('durao')) ||
+      /reduz(?:\s+em)?\s*-?1\s*pe\s+o\s+custo.*ataque especial|reduz\s+o\s+custo\s+de\s+ativacao\s+de\s+ataque\s+especial\s+em\s*-?1\s*pe/i.test(
+        dDash
+      )
+    ) {
+      hasExDuraoDiscount = true;
+    }
+    if (
+      sourceEntityId === 'power__arquivos_secretos_02__assassinato_furtivo' ||
+      n.includes('assassinato furtivo')
+    ) {
+      hasAssassinatoFurtivo = true;
+    }
+    if (
+      sourceEntityId === 'power__arquivos_secretos_04__chuva_de_balas' ||
+      n.includes('chuva de balas')
+    ) {
+      hasChuvaDeBalas = true;
+    }
     if (n.includes('maquina de matar')) hasAniquiladorMaquinaDeMatar = true;
     if (n.includes('destruidor') && (n.includes('aniquilador') || d.includes('multiplicador'))) {
       hasAniquiladorDestruidor = true;
     }
     if (n.includes('potencia maxima')) hasGuerreiroPotenciaMaxima = true;
+    if (n.includes('tecnica letal')) hasGuerreiroTecnicaLetal = true;
+    if (n.includes('close quarters battle')) hasIncursorCqb = true;
     if (n.includes('punhos enraivecidos')) hasPunhosEnraivecidos = true;
     if (n.includes('ataque especial')) hasAtaqueEspecial = true;
     if (n.includes('ataque furtivo')) hasInfiltrador = true;
     if (n.includes('assassinar')) hasInfiltradorAssassinar = true;
     if (n.includes('ritual potente')) hasRitualPotente = true;
     if (n.includes('ritual intenso')) hasRitualIntenso = true;
-    if (n.includes('cajado da cruz de sangue')) hasCajadoCruzSangue = true;
+    if (n.includes('rituais eficientes')) hasGraduadoRituaisEficientes = true;
+    if (n.includes('presenca poderosa')) hasIntuitivoPresencaPoderosa = true;
+    if (n.includes('selo supremo')) hasCriptologistaSeloSupremo = true;
+    if (n.includes('a forca do saber')) hasBibliotecarioForcaDoSaber = true;
+    if (
+      n.includes('cajado da cruz de sangue') ||
+      sourceEntityId === 'item__arquivos_secretos_07__cajado_da_cruz_de_sangue'
+    ) {
+      hasCajadoCruzSangue = true;
+      if (
+        sourceEntityId === 'item__arquivos_secretos_07__cajado_da_cruz_de_sangue' ||
+        d.includes('-1 pe') ||
+        d.includes('–1 pe') ||
+        !d.includes('+1 dado de sangue')
+      ) {
+        hasCajadoCruzSangueFull = true;
+      }
+    }
+    if (
+      n === 'a antena' ||
+      n.startsWith('a antena ') ||
+      sourceEntityId === 'item__arquivos_secretos_02__a_antena'
+    ) {
+      hasAntena = true;
+    }
+    if (
+      n.includes('primeira adaga') ||
+      sourceEntityId === 'item__sobrevivendo_ao_horror__a_primeira_adaga'
+    ) {
+      hasPrimeiraAdaga = true;
+    }
+    if (n.includes('soqueira') || sourceEntityId === 'item__livro_base__soqueira') {
+      hasSoqueira = true;
+    }
+    if (n.includes('golpe de sorte')) {
+      hasGolpeDeSorte = true;
+      if (n.includes('afinidade') || (character.affinity === 'Energia' && nex >= 50)) {
+        hasGolpeDeSorteAffinity = true;
+      }
+    }
+    if (n.includes('instrumento eletrico de combate')) {
+      hasInstrumentoEletrico = true;
+    }
+    if (n.includes('tatuagem ritualistica')) {
+      hasTatuagemRitualistica = true;
+    }
+    if (n.includes('sangue fervente')) {
+      hasSangueFervente = true;
+      if (n.includes('afinidade') || (character.affinity === 'Sangue' && nex >= 50)) {
+        hasSangueFerventeAffinity = true;
+      }
+    }
+    if (n.includes('especialista em elemento')) {
+      for (const el of extractChosenElements(n, d)) {
+        if (!especialistaElementoList.includes(el)) especialistaElementoList.push(el);
+      }
+    }
+    if (n.includes('mestre em elemento')) {
+      for (const el of extractChosenElements(n, d)) {
+        if (!mestreElementoList.includes(el)) mestreElementoList.push(el);
+      }
+    }
+    if (n.includes('ritual predileto')) {
+      const parenMatch = n.match(/\(([^)]+)\)/);
+      if (parenMatch && parenMatch[1].trim()) {
+        ritualPrediletoNames.push(parenMatch[1].trim());
+      }
+      const descMatch = d.match(
+        /(?:ritual\s+escolhido\s*[:\-]|reduz\s+o\s+custo\s+do\s+ritual)\s+([^.\n,;]+?)(?:\s+em\s*-?\d+|\s*$)/
+      );
+      if (descMatch && descMatch[1].trim()) {
+        ritualPrediletoNames.push(descMatch[1].trim());
+      }
+    }
     if (n.includes('catalisador potencializador')) hasCatalisadorPotencializador = true;
     if (n.includes('catalisador perturbador')) hasCatalisadorPerturbador = true;
     if (n.includes('parareligiosidade')) hasParareligiosidade = true;
@@ -186,14 +364,33 @@ export function detectAgentDamageModifiers(
   if (Array.isArray(character.entityIds)) {
     for (const eid of character.entityIds) {
       const ent = resolveEntity(eid);
-      scanText(ent?.name || eid, ent?.description || ent?.powerDescription || '');
+      scanText(ent?.name || eid, ent?.description || ent?.powerDescription || '', eid);
     }
   }
 
   if (Array.isArray(character.inventory)) {
     for (const item of character.inventory) {
-      if (item.equipped === false) continue;
-      scanText(item.name || '', item.details || '');
+      if (item.equipped === false || (item.quantity ?? 1) <= 0) continue;
+      scanText(item.name || '', item.details || '', item.sourceEntityId);
+      const itemNorm = normalizeStr(item.name);
+      if (
+        item.sourceEntityId === 'item__arquivos_secretos_02__dalmo_magno_como_aliado' ||
+        itemNorm.includes('dalmo')
+      ) {
+        hasAllyDalmo = true;
+      }
+      if (
+        item.sourceEntityId === 'item__arquivos_secretos_02__labirinto_como_aliado' ||
+        itemNorm.includes('labirinto')
+      ) {
+        hasAllyLabirinto = true;
+      }
+      if (
+        item.sourceEntityId === 'item__arquivos_secretos_03__torvo' ||
+        itemNorm === 'torvo'
+      ) {
+        hasAllyTorvo = true;
+      }
     }
   }
 
@@ -218,14 +415,26 @@ export function detectAgentDamageModifiers(
     else if (nex >= 5) ataqueEspecialMaxPe = 2;
   }
 
-  // Escala de Ataque Furtivo por NEX (Infiltrador)
+  // Escala de Ataque Furtivo por NEX (Infiltrador) + Assassinato Furtivo (+1d6)
   let ataqueFurtivoDice: string | undefined = undefined;
-  if (hasInfiltrador) {
-    if (nex >= 99) ataqueFurtivoDice = '4d6';
-    else if (nex >= 65) ataqueFurtivoDice = '3d6';
-    else if (nex >= 40) ataqueFurtivoDice = '2d6';
-    else ataqueFurtivoDice = '1d6';
+  if (hasInfiltrador || hasAssassinatoFurtivo) {
+    const baseFurtivoCount = nex >= 99 ? 4 : nex >= 65 ? 3 : nex >= 40 ? 2 : 1;
+    const totalFurtivoCount = baseFurtivoCount + (hasAssassinatoFurtivo ? 1 : 0);
+    ataqueFurtivoDice = `${totalFurtivoCount}d6`;
   }
+
+  if (!effectiveAttributesOverride?.INT && hasBibliotecarioForcaDoSaber) {
+    attrs.INT += 1;
+  }
+  const refPvMax = character.pvMax ?? 0;
+  const isMachucado =
+    refPvMax > 0 && (character.pvCurrent ?? refPvMax) <= Math.floor(refPvMax / 2);
+  if (!effectiveAttributesOverride?.FOR && hasSangueFervente && isMachucado) {
+    attrs.FOR += hasSangueFerventeAffinity ? 2 : 1;
+  }
+
+  const taticaEntry = character.skills?.['Tática'];
+  const incursorTaticaBonus = (taticaEntry?.degree || 0) + (taticaEntry?.bonus || 0);
 
   const maskCfg = character.maskConfig;
   const hasActiveSupremeMask = Boolean(maskCfg?.enabled && maskCfg?.isActive);
@@ -254,17 +463,39 @@ export function detectAgentDamageModifiers(
     hasBalisticaAvancada,
     hasMiraDeElite,
     hasAniquiladorMaquinaDeMatar,
+    hasGuerreiroTecnicaLetal,
     hasGuerreiroPotenciaMaxima,
+    hasIncursorCqb,
+    incursorTaticaBonus,
     hasPunhosEnraivecidos,
+    hasGolpeDeSorte,
+    hasGolpeDeSorteAffinity,
+    hasInstrumentoEletrico,
+    hasSoqueira,
 
     ataqueEspecialMaxPe,
+    hasExDuraoDiscount,
     ataqueFurtivoDice,
     hasInfiltradorAssassinar,
+    hasAssassinatoFurtivo,
+    hasChuvaDeBalas,
+    hasAtiradorDisparoLetal,
+    hasAtiradorAtirarParaMatar,
     hasAniquiladorDestruidor,
 
     hasRitualPotente,
     hasRitualIntenso,
+    hasGraduadoRituaisEficientes,
+    hasIntuitivoPresencaPoderosa,
+    hasCriptologistaSeloSupremo,
     hasCajadoCruzSangue,
+    hasCajadoCruzSangueFull,
+    hasAntena,
+    hasPrimeiraAdaga,
+    especialistaElementoList,
+    mestreElementoList,
+    ritualPrediletoNames,
+    hasTatuagemRitualistica,
     hasCatalisadorPotencializador,
     hasCatalisadorPerturbador,
     hasParareligiosidade,
@@ -273,6 +504,10 @@ export function detectAgentDamageModifiers(
     maskBonusTests,
     maskBonusDt,
     maskExtraDamageDice,
+
+    hasAllyDalmo,
+    hasAllyLabirinto,
+    hasAllyTorvo,
   };
 }
 
@@ -351,6 +586,7 @@ interface WeaponClassification {
   isAgile: boolean;
   isLightMelee: boolean;
   isArcoComposto: boolean;
+  isEstilingue: boolean;
   usesLongBullets: boolean;
 }
 
@@ -423,6 +659,7 @@ function classifyAttackWeapon(
   }
 
   const isArcoComposto = combinedName.includes('arco composto');
+  const isEstilingue = combinedName.includes('estilingue');
 
   const isAgile =
     weaponType === 'Corpo a corpo' &&
@@ -449,6 +686,7 @@ function classifyAttackWeapon(
     isAgile,
     isLightMelee,
     isArcoComposto,
+    isEstilingue,
     usesLongBullets,
   };
 }
@@ -479,9 +717,19 @@ export function resolveAgentAttackDamage(options: {
   const cls = classifyAttackWeapon(attack, customWeapon);
 
   const breakdown: DynamicDamageComponent[] = [];
-  const rawWeaponExpr = customWeapon
+  const rawWeaponExprFull = customWeapon
     ? customWeapon.baseDamage || attack.damage || '1d6'
     : attack.damage || '1d6';
+  const rawWeaponParts = rawWeaponExprFull.includes('/')
+    ? rawWeaponExprFull
+        .split('/')
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : [rawWeaponExprFull];
+  const rawWeaponExpr =
+    toggles.versatileMode === 1 && rawWeaponParts[1]
+      ? rawWeaponParts[1]
+      : rawWeaponParts[0] || rawWeaponExprFull;
   const parsed = parseDamageParts(rawWeaponExpr);
 
   // Passo 1: Base da Arma
@@ -529,7 +777,13 @@ export function resolveAgentAttackDamage(options: {
     });
   }
 
-  const isMeleeAttack = cls.weaponType === 'Corpo a corpo' && !cls.isUnarmed;
+  const isInstrumentoEletricoAttack =
+    Boolean(profile.hasInstrumentoEletrico) &&
+    (normalizeStr(attack.name).includes('instrumento eletrico') ||
+      normalizeStr(customWeapon?.baseWeaponName).includes('instrumento eletrico') ||
+      normalizeStr(attack.skillName) === 'artes');
+
+  const isMeleeAttack = cls.weaponType === 'Corpo a corpo' && !cls.isUnarmed && !isInstrumentoEletricoAttack;
   if (isMeleeAttack && profile.hasGolpePesado) {
     totalMultiplicativeBaseCount += 1;
     breakdown.push({
@@ -554,6 +808,25 @@ export function resolveAgentAttackDamage(options: {
     totalMultiplicativeBaseCount += 1;
     breakdown.push({
       source: 'Rajada',
+      type: 'base_dice',
+      expression: `+1d${baseFaces}`,
+      multipliesOnCrit: true,
+    });
+    if (profile.hasChuvaDeBalas) {
+      totalMultiplicativeBaseCount += 2;
+      breakdown.push({
+        source: 'Chuva de Balas',
+        type: 'base_dice',
+        expression: `+2d${baseFaces}`,
+        multipliesOnCrit: true,
+      });
+    }
+  }
+
+  if (toggles.empuxoActive) {
+    totalMultiplicativeBaseCount += 1;
+    breakdown.push({
+      source: 'Empuxo (Arremesso)',
       type: 'base_dice',
       expression: `+1d${baseFaces}`,
       multipliesOnCrit: true,
@@ -642,16 +915,6 @@ export function resolveAgentAttackDamage(options: {
         element: 'Sangue',
       });
     }
-    if (modsList.some((m) => m.includes('consumidora'))) {
-      extraDiceGroups.push({ count: 1, faces: 6, tag: 'Morte', multipliesOnCrit: false });
-      breakdown.push({
-        source: 'Consumidora',
-        type: 'extra_dice',
-        expression: '+1d6 Morte',
-        multipliesOnCrit: false,
-        element: 'Morte',
-      });
-    }
     if (modsList.some((m) => m.includes('erosiva'))) {
       extraDiceGroups.push({ count: 1, faces: 8, tag: 'Morte', multipliesOnCrit: false });
       breakdown.push({
@@ -695,6 +958,18 @@ export function resolveAgentAttackDamage(options: {
     });
   }
 
+  // Aliado Dalmo Magno: +1d10 pontos de dano de Energia em ataques
+  if (profile.hasAllyDalmo) {
+    extraDiceGroups.push({ count: 1, faces: 10, tag: 'Energia', multipliesOnCrit: false });
+    breakdown.push({
+      source: 'Dalmo Magno (Aliado)',
+      type: 'extra_dice',
+      expression: '+1d10 Energia',
+      multipliesOnCrit: false,
+      element: 'Energia',
+    });
+  }
+
   // Passo 4: Bônus Numéricos Fixos da Arma
   let totalFlatBonus = 0;
 
@@ -732,11 +1007,35 @@ export function resolveAgentAttackDamage(options: {
     }
   }
 
+  // Soqueira equipada soma +1 em ataques desarmados
+  if (cls.isUnarmed && profile.hasSoqueira && !normalizeStr(attack.name).includes('soqueira')) {
+    totalFlatBonus += 1;
+    breakdown.push({
+      source: 'Soqueira',
+      type: 'flat_bonus',
+      expression: '+1',
+      numericValue: 1,
+      multipliesOnCrit: false,
+    });
+  }
+
   // Passo 5: Resolução de Atributo do Agente (NUNCA multiplica no crítico)
-  let attributeApplied: 'FOR' | 'AGI' | 'INT' | undefined = undefined;
+  let attributeApplied: 'FOR' | 'AGI' | 'INT' | 'PRE' | undefined = undefined;
   const effectiveAgile = cls.isAgile || (cls.isUnarmed && profile.hasArtistaMarcial);
 
-  if (cls.weaponType === 'Corpo a corpo' || cls.isThrown || cls.isUnarmed) {
+  if (isInstrumentoEletricoAttack) {
+    attributeApplied = 'PRE';
+    if (profile.preValue !== 0) {
+      totalFlatBonus += profile.preValue;
+      breakdown.push({
+        source: 'Presença (Instrumento Elétrico)',
+        type: 'flat_bonus',
+        expression: profile.preValue >= 0 ? `+${profile.preValue}` : `${profile.preValue}`,
+        numericValue: profile.preValue,
+        multipliesOnCrit: false,
+      });
+    }
+  } else if (cls.weaponType === 'Corpo a corpo' || cls.isThrown || cls.isUnarmed) {
     if (effectiveAgile && profile.agiValue > profile.forValue) {
       attributeApplied = 'AGI';
       if (profile.agiValue !== 0) {
@@ -763,13 +1062,13 @@ export function resolveAgentAttackDamage(options: {
       }
     }
   } else if (cls.weaponType === 'Disparo') {
-    if (cls.isArcoComposto && profile.forValue !== 0) {
+    if ((cls.isArcoComposto || cls.isEstilingue) && profile.forValue !== 0) {
       attributeApplied = 'FOR';
       totalFlatBonus += profile.forValue;
       breakdown.push({
-        source: 'Força (Arco Composto)',
+        source: cls.isEstilingue ? 'Força (Estilingue)' : 'Força (Arco Composto)',
         type: 'flat_bonus',
-        expression: `+${profile.forValue}`,
+        expression: profile.forValue >= 0 ? `+${profile.forValue}` : `${profile.forValue}`,
         numericValue: profile.forValue,
         multipliesOnCrit: false,
       });
@@ -833,7 +1132,22 @@ export function resolveAgentAttackDamage(options: {
     });
   }
 
-  if (profile.hasNinjaUrbano && (cls.isLightMelee || cls.weaponType === 'Disparo')) {
+  if (profile.hasIncursorCqb && cls.weaponType === 'Fogo' && (profile.incursorTaticaBonus || 0) !== 0) {
+    const taticaBonus = profile.incursorTaticaBonus || 0;
+    totalFlatBonus += taticaBonus;
+    breakdown.push({
+      source: 'Incursor (Tática)',
+      type: 'flat_bonus',
+      expression: taticaBonus >= 0 ? `+${taticaBonus}` : `${taticaBonus}`,
+      numericValue: taticaBonus,
+      multipliesOnCrit: false,
+    });
+  }
+
+  if (
+    profile.hasNinjaUrbano &&
+    ((cls.weaponType === 'Corpo a corpo' && !cls.isUnarmed) || cls.weaponType === 'Disparo')
+  ) {
     totalFlatBonus += 2;
     breakdown.push({
       source: 'Ninja Urbano',
@@ -844,6 +1158,7 @@ export function resolveAgentAttackDamage(options: {
     });
   }
 
+  let isOperarioToolMatch = false;
   if (profile.operarioWeaponName) {
     const toolNorm = normalizeStr(profile.operarioWeaponName);
     const atkNameNorm = normalizeStr(attack.name);
@@ -852,6 +1167,7 @@ export function resolveAgentAttackDamage(options: {
       toolNorm &&
       (atkNameNorm.includes(toolNorm) || (baseWeaponNorm && baseWeaponNorm.includes(toolNorm)))
     ) {
+      isOperarioToolMatch = true;
       totalFlatBonus += 1;
       breakdown.push({
         source: 'Ferramenta de Trabalho',
@@ -867,8 +1183,16 @@ export function resolveAgentAttackDamage(options: {
   let totalPeCost = 0;
   let attackBonusFromToggles = 0;
 
+  if (toggles.energeticaActive) {
+    totalPeCost += 2;
+    attackBonusFromToggles += 5;
+  }
+
   if (toggles.ataqueEspecialPeSpent && toggles.ataqueEspecialPeSpent >= 2) {
-    totalPeCost += toggles.ataqueEspecialPeSpent;
+    const effectiveSpecialPeCost = profile.hasExDuraoDiscount
+      ? Math.max(1, toggles.ataqueEspecialPeSpent - 1)
+      : toggles.ataqueEspecialPeSpent;
+    totalPeCost += effectiveSpecialPeCost;
     let specialBonus = getAtaqueEspecialBonus(toggles.ataqueEspecialPeSpent);
     if (profile.hasGuerreiroPotenciaMaxima && (cls.weaponType === 'Corpo a corpo' || cls.isUnarmed)) {
       specialBonus *= 2;
@@ -920,7 +1244,11 @@ export function resolveAgentAttackDamage(options: {
     const sneakMatch = sneakFormula.match(/(\d+)d(\d+)/i);
     if (sneakMatch) {
       let sneakCount = parseInt(sneakMatch[1], 10);
-      const sneakFaces = parseInt(sneakMatch[2], 10);
+      let sneakFaces = parseInt(sneakMatch[2], 10);
+      if (toggles.assassinatoFurtivoD8Active && profile.hasAssassinatoFurtivo) {
+        totalPeCost += 2;
+        sneakFaces = 8;
+      }
       if (toggles.assassinarActive && profile.hasInfiltradorAssassinar) {
         totalPeCost += 3;
         sneakCount *= 2;
@@ -931,15 +1259,52 @@ export function resolveAgentAttackDamage(options: {
         tag: 'Furtivo',
         multipliesOnCrit: false,
       });
+      const sneakSourceParts = ['Ataque Furtivo'];
+      if (toggles.assassinatoFurtivoD8Active && profile.hasAssassinatoFurtivo) {
+        sneakSourceParts.push('d8');
+      }
+      if (toggles.assassinarActive && profile.hasInfiltradorAssassinar) {
+        sneakSourceParts.push('Assassinar');
+      }
       breakdown.push({
-        source: toggles.assassinarActive && profile.hasInfiltradorAssassinar
-          ? 'Ataque Furtivo + Assassinar'
-          : 'Ataque Furtivo',
+        source: sneakSourceParts.join(' + '),
         type: 'extra_dice',
         expression: `+${sneakCount}d${sneakFaces}`,
         multipliesOnCrit: false,
       });
     }
+  }
+
+  if (toggles.antielementoActive) {
+    totalPeCost += 2;
+    extraDiceGroups.push({
+      count: 4,
+      faces: 8,
+      multipliesOnCrit: false,
+    });
+    breakdown.push({
+      source: 'Antielemento',
+      type: 'extra_dice',
+      expression: '+4d8',
+      multipliesOnCrit: false,
+    });
+  }
+
+  if (toggles.erosivaActive) {
+    totalPeCost += 2;
+    extraDiceGroups.push({
+      count: 2,
+      faces: 4,
+      tag: 'Morte',
+      multipliesOnCrit: false,
+    });
+    breakdown.push({
+      source: 'Erosiva (2 PE)',
+      type: 'extra_dice',
+      expression: '+2d4 Morte',
+      multipliesOnCrit: false,
+      element: 'Morte',
+    });
   }
 
   if (toggles.amaldicoarArmaBuff) {
@@ -994,13 +1359,49 @@ export function resolveAgentAttackDamage(options: {
   // Passo 8: Crítico e Montagem das Fórmulas
   const critRaw = customWeapon?.finalCritical || attack.critical || '20/x2';
   const parsedCrit = parseCritical(critRaw);
-  const criticalThreat = parsedCrit.threat;
+  let criticalThreat = parsedCrit.threat;
   let criticalMultiplier = parsedCrit.mult;
+
+  if (profile.hasGuerreiroTecnicaLetal && cls.weaponType === 'Corpo a corpo' && !cls.isThrown) {
+    criticalThreat = Math.max(1, criticalThreat - 2);
+  }
+  if (profile.hasAniquiladorMaquinaDeMatar) {
+    criticalThreat = Math.max(1, criticalThreat - 2);
+  }
+  if (profile.hasGolpeDeSorte) {
+    criticalThreat = Math.max(1, criticalThreat - 1);
+    if (profile.hasGolpeDeSorteAffinity) {
+      criticalMultiplier += 1;
+    }
+  }
+  if (isOperarioToolMatch) {
+    criticalThreat = Math.max(1, criticalThreat - 1);
+  }
 
   if (toggles.destruidorActive && profile.hasAniquiladorDestruidor) {
     totalPeCost += 2;
     criticalMultiplier += 1;
   }
+
+  if (toggles.disparoLetalActive && profile.hasAtiradorDisparoLetal) {
+    totalPeCost += 2;
+    criticalThreat = Math.max(1, criticalThreat - 2);
+  }
+
+  const trackEntForEnsaio = character.trackId
+    ? (getEntityById ? getEntityById(character.trackId) : undefined) ||
+      SEED_ENTITY_MAP.get(character.trackId)
+    : undefined;
+  const isPerformaticoForEnsaio =
+    normalizeStr(character.trackId).includes('performatico') ||
+    normalizeStr(trackEntForEnsaio?.name).includes('performatico');
+  if (character.performaticoEnsaioActive && isPerformaticoForEnsaio && (character.nex ?? 5) >= 10) {
+    const nexVal = character.nex ?? 5;
+    const ensaioMargin = nexVal >= 99 ? 4 : nexVal >= 65 ? 3 : nexVal >= 40 ? 2 : 1;
+    criticalThreat = Math.max(1, criticalThreat - ensaioMargin);
+  }
+
+  const isMaxCritDamage = Boolean(toggles.atirarParaMatarActive && profile.hasAtiradorAtirarParaMatar);
 
   const formattedCritical =
     criticalThreat >= 20 && criticalMultiplier <= 2
@@ -1042,6 +1443,10 @@ export function resolveAgentAttackDamage(options: {
     displayDamage = `${baseNormalTerm}${flatSuffix}${displayExtraParts.join('')}`;
   }
 
+  if (toggles.energeticaActive) {
+    displayDamage = `${displayDamage} (Energia • ignora RD)`;
+  }
+
   const peRound = character.peRound || getPeRoundLimit(character.nex ?? 5);
   const currentEffort = character.useDeterminationPoints
     ? (character.pdCurrent ?? 0) + (character.pdTemp ?? 0)
@@ -1062,6 +1467,7 @@ export function resolveAgentAttackDamage(options: {
     peCostExceedsCurrent,
     attributeApplied,
     attackBonusFromToggles,
+    isMaxCritDamage,
   };
 }
 
@@ -1144,26 +1550,86 @@ export function resolveAgentRitualDamage(options: {
   const profile = options.profile || detectAgentDamageModifiers(character, getEntityById);
 
   const peRound = character.peRound || getPeRoundLimit(character.nex ?? 5);
+  const ritualNameNorm = normalizeStr(ritual.name);
+  const hasEquippedSeloForRitual =
+    Boolean(profile.hasCriptologistaSeloSupremo) &&
+    (character.inventory || []).some((item) => {
+      if (item.equipped === false || (item.quantity ?? 1) <= 0) return false;
+      const itemNorm = normalizeStr(item.name);
+      if (!itemNorm.includes('selo')) return false;
+      if (ritualNameNorm && itemNorm.includes(ritualNameNorm)) return true;
+      if (itemNorm.includes('selo paranormal') && !/\([^)]+\)/.test(itemNorm)) return true;
+      return false;
+    });
+
+  const ritualElemNorm = normalizeStr(ritual.element);
   const dtCatalystBonus =
     toggles.catalisadorPerturbadorActive || profile.hasCatalisadorPerturbador ? 2 : 0;
   const maskDtBonus = profile.maskBonusDt || 0;
-  const dtResistance = 10 + peRound + profile.preValue + dtCatalystBonus + maskDtBonus;
+  const invDtBonus = calculateInventoryMechanicsSummary(character.inventory || []).totalDtBonusFromItems;
+  const graduadoDtBonus = profile.hasGraduadoRituaisEficientes ? 5 : 0;
+  const seloSupremoDtBonus = hasEquippedSeloForRitual ? 5 : 0;
+  const especialistaDtBonus =
+    ritualElemNorm && (profile.especialistaElementoList || []).includes(ritualElemNorm) ? 2 : 0;
+  const cajadoDtBonus = profile.hasCajadoCruzSangueFull && ritualElemNorm === 'sangue' ? 1 : 0;
+  const antenaDtBonus = profile.hasAntena ? 3 : 0;
+  const primeiraAdagaDtBonus = profile.hasPrimeiraAdaga ? 2 : 0;
+  const labirintoDtBonus = profile.hasAllyLabirinto ? 3 : 0;
+  const dtResistance =
+    10 +
+    peRound +
+    profile.preValue +
+    dtCatalystBonus +
+    invDtBonus +
+    maskDtBonus +
+    graduadoDtBonus +
+    seloSupremoDtBonus +
+    especialistaDtBonus +
+    cajadoDtBonus +
+    antenaDtBonus +
+    primeiraAdagaDtBonus +
+    labirintoDtBonus;
 
   const { formula: baseFormula, peCost: extractedPeCost } = extractRitualDiceFormula(ritual, tier);
   const useFreeAdvanced = Boolean(
-    character.maskConfig?.enabled &&
+    (character.maskConfig?.enabled &&
       character.maskConfig?.isActive &&
       character.maskConfig?.freeAdvancedRituals &&
-      tier !== 'padrao'
+      tier !== 'padrao') ||
+      (hasEquippedSeloForRitual && tier !== 'padrao')
   );
-  const peCost = useFreeAdvanced
+  let peCostReduction = 0;
+  if (ritualElemNorm && (profile.mestreElementoList || []).includes(ritualElemNorm)) {
+    peCostReduction += 1;
+  }
+  if (
+    ritualNameNorm &&
+    (profile.ritualPrediletoNames || []).some(
+      (pred) => ritualNameNorm.includes(pred) || pred.includes(ritualNameNorm)
+    )
+  ) {
+    peCostReduction += 1;
+  }
+  if (profile.hasTatuagemRitualistica && normalizeStr(ritual.range).includes('pessoal')) {
+    peCostReduction += 1;
+  }
+  if (profile.hasCajadoCruzSangueFull && ritualElemNorm === 'sangue') {
+    peCostReduction += 1;
+  }
+  if (profile.hasAllyTorvo && ritualElemNorm === 'sangue') {
+    peCostReduction += 1;
+  }
+  const rawPeCost = useFreeAdvanced
     ? extractRitualDiceFormula(ritual, 'padrao').peCost
     : extractedPeCost;
+  const peCost = Math.max(1, rawPeCost - peCostReduction);
   const totalPeCost = peCost + (toggles.parareligiosidadeActive ? 2 : 0);
   const currentEffort = character.useDeterminationPoints
     ? (character.pdCurrent ?? 0) + (character.pdTemp ?? 0)
     : (character.peCurrent ?? 0) + (character.peTemp ?? 0);
-  const peCostExceedsLimit = totalPeCost > peRound;
+  const ritualPeLimit =
+    peRound + (profile.hasIntuitivoPresencaPoderosa ? Math.max(0, profile.preValue) : 0);
+  const peCostExceedsLimit = totalPeCost > ritualPeLimit;
   const peCostExceedsCurrent = totalPeCost > currentEffort;
 
   if (!baseFormula) {
@@ -1215,7 +1681,6 @@ export function resolveAgentRitualDamage(options: {
     });
   }
 
-  const ritualElemNorm = normalizeStr(ritual.element);
   if (profile.hasCajadoCruzSangue && ritualElemNorm === 'sangue') {
     totalCount += 1;
     breakdown.push({
@@ -1227,6 +1692,16 @@ export function resolveAgentRitualDamage(options: {
     });
   }
 
+  if (profile.hasPrimeiraAdaga) {
+    totalCount += 1;
+    breakdown.push({
+      source: 'A Primeira Adaga',
+      type: 'extra_dice',
+      expression: `+1d${faces}`,
+      multipliesOnCrit: false,
+    });
+  }
+
   if (profile.hasActiveSupremeMask && (profile.maskExtraDamageDice ?? 0) > 0) {
     const maskDice = profile.maskExtraDamageDice || 2;
     totalCount += maskDice;
@@ -1234,6 +1709,16 @@ export function resolveAgentRitualDamage(options: {
       source: 'Forma Suprema: Máscara',
       type: 'extra_dice',
       expression: `+${maskDice}d${faces}`,
+      multipliesOnCrit: false,
+    });
+  }
+
+  if (hasEquippedSeloForRitual) {
+    totalCount += 3;
+    breakdown.push({
+      source: 'Selo Supremo',
+      type: 'extra_dice',
+      expression: `+3d${faces}`,
       multipliesOnCrit: false,
     });
   }

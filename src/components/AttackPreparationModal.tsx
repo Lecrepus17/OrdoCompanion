@@ -22,6 +22,7 @@ import {
 } from '../types/compendium';
 import { getAtaqueEspecialBonus, resolveAgentAttackDamage } from '../utils/damageModifiers';
 import { getPeRoundLimit } from '../utils/progression';
+import { hasWeaponCompensador } from '../utils/weapons';
 
 export interface AttackPreparationModalProps {
   visible: boolean;
@@ -29,6 +30,7 @@ export interface AttackPreparationModalProps {
   character: CharacterSheet | null;
   customWeapon?: CustomWeapon;
   profile: AgentDamageProfile;
+  versatileMode?: 0 | 1;
   onClose: () => void;
   onConfirmRoll: (params: {
     mode: 'attack' | 'damage' | 'crit';
@@ -45,6 +47,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
   character,
   customWeapon,
   profile,
+  versatileMode,
   onClose,
   onConfirmRoll,
 }) => {
@@ -55,9 +58,9 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
 
   useEffect(() => {
     if (visible) {
-      setToggles({});
+      setToggles(versatileMode === 1 ? { versatileMode: 1 } : {});
     }
-  }, [visible, attack?.id]);
+  }, [visible, attack?.id, versatileMode]);
 
   // Intercepta botão físico de retorno no Android APK
   useEffect(() => {
@@ -89,10 +92,10 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
       attack,
       character,
       customWeapon,
-      toggles: {},
+      toggles: toggles.versatileMode === 1 ? { versatileMode: 1 } : {},
       profile,
     });
-  }, [attack, character, customWeapon, profile]);
+  }, [attack, character, customWeapon, profile, toggles.versatileMode]);
 
   if (!visible || !attack || !character || !resolved || !passiveResolved) {
     return null;
@@ -113,6 +116,31 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
     (attack.name || '').toLowerCase().includes('submetralhadora') ||
     (attack.name || '').toLowerCase().includes('fuzil') ||
     (attack.name || '').toLowerCase().includes('metralhadora');
+  const hasCompensador = hasWeaponCompensador(attack, customWeapon);
+  const weaponModTextNorm = [
+    ...(customWeapon?.modifications || []),
+    attack.special || '',
+    customWeapon?.specialRules || '',
+  ]
+    .join(' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const hasEnergetica = weaponModTextNorm.includes('energetica') || weaponModTextNorm.includes('energetic');
+  const hasEmpuxo = weaponModTextNorm.includes('empuxo');
+  const hasAntielemento = weaponModTextNorm.includes('antielemento');
+  const hasErosiva = weaponModTextNorm.includes('erosiva');
+
+  const rawWeaponDmgExpr = customWeapon?.baseDamage || attack.damage || '';
+  const versatileParts = rawWeaponDmgExpr.includes('/')
+    ? rawWeaponDmgExpr
+        .split('/')
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : [];
+  const isDoubleBarrel =
+    (attack.name || '').toLowerCase().includes('cano duplo') ||
+    (attack.name || '').toLowerCase().includes('espingarda');
 
   const specialPeOptions = [0, 2, 3, 4, 5];
   const currentSpecialPe = toggles.ataqueEspecialPeSpent || 0;
@@ -182,18 +210,64 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
             <View style={styles.sectionBox}>
               <Text style={styles.sectionHeader}>2. MODIFICADORES SITUACIONAIS & GASTO DE PE</Text>
 
+              {/* Modo Versátil / Duplo */}
+              {versatileParts.length >= 2 && (
+                <View style={styles.subGroup}>
+                  <Text style={styles.subGroupTitle}>Modo de Ataque (Versátil)</Text>
+                  <View style={styles.chipsRow}>
+                    {([0, 1] as const).map((modeIdx) => {
+                      const active = (toggles.versatileMode ?? 0) === modeIdx;
+                      const partLabel =
+                        modeIdx === 0
+                          ? isDoubleBarrel
+                            ? `1 Cano (${versatileParts[0]})`
+                            : `1 Mão (${versatileParts[0]})`
+                          : isDoubleBarrel
+                          ? `Ambos os Canos (${versatileParts[1]})`
+                          : `2 Mãos (${versatileParts[1]})`;
+                      return (
+                        <TouchableOpacity
+                          key={modeIdx}
+                          style={[styles.chipBtn, active && styles.chipBtnActive]}
+                          onPress={() =>
+                            setToggles((prev) => ({
+                              ...prev,
+                              versatileMode: modeIdx,
+                            }))
+                          }
+                          testID={`prep-versatile-mode-${modeIdx}`}
+                        >
+                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                            {partLabel}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
+
               {/* Ataque Especial (Combatente) */}
               {profile.ataqueEspecialMaxPe > 0 && (
                 <View style={styles.subGroup}>
-                  <Text style={styles.subGroupTitle}>
-                    Ataque Especial (Máx {profile.ataqueEspecialMaxPe} PE / +{getAtaqueEspecialBonus(profile.ataqueEspecialMaxPe)})
-                  </Text>
+                  <View style={styles.subGroupHeaderRow}>
+                    <Text style={styles.subGroupTitle}>
+                      Ataque Especial (Máx {profile.ataqueEspecialMaxPe} PE / +{getAtaqueEspecialBonus(profile.ataqueEspecialMaxPe)})
+                    </Text>
+                    {profile.hasExDuraoDiscount && (
+                      <View style={styles.exDuraoBadge} testID="prep-ex-durao-badge">
+                        <Text style={styles.exDuraoBadgeText}>-1 PE (ex-Durão)</Text>
+                      </View>
+                    )}
+                  </View>
                   <View style={styles.chipsRow}>
                     {specialPeOptions.map((pe) => {
                       const disabled = pe > 0 && pe > profile.ataqueEspecialMaxPe;
                       const active = currentSpecialPe === pe;
                       const rawBonus = pe > 0 ? getAtaqueEspecialBonus(pe) : 0;
-                      const label = pe === 0 ? '0 PE' : `${pe} PE (+${rawBonus})`;
+                      const displayPe =
+                        pe === 0 ? 0 : profile.hasExDuraoDiscount ? Math.max(1, pe - 1) : pe;
+                      const label = pe === 0 ? '0 PE' : `${displayPe} PE (+${rawBonus})`;
                       return (
                         <TouchableOpacity
                           key={pe}
@@ -264,6 +338,9 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                       setToggles((prev) => ({
                         ...prev,
                         ataqueFurtivoActive: !prev.ataqueFurtivoActive,
+                        assassinatoFurtivoD8Active: !prev.ataqueFurtivoActive
+                          ? prev.assassinatoFurtivoD8Active
+                          : false,
                         assassinarActive: !prev.ataqueFurtivoActive ? prev.assassinarActive : false,
                       }))
                     }
@@ -278,6 +355,33 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                       Ataque Furtivo (+{profile.ataqueFurtivoDice} • 1 PE)
                     </Text>
                   </TouchableOpacity>
+
+                  {profile.hasAssassinatoFurtivo && toggles.ataqueFurtivoActive && (
+                    <TouchableOpacity
+                      style={[
+                        styles.toggleRow,
+                        toggles.assassinatoFurtivoD8Active && styles.toggleRowActive,
+                      ]}
+                      onPress={() =>
+                        setToggles((prev) => ({
+                          ...prev,
+                          assassinatoFurtivoD8Active: !prev.assassinatoFurtivoD8Active,
+                        }))
+                      }
+                      testID="prep-toggle-assassinato-furtivo-d8"
+                    >
+                      <Ionicons
+                        name={toggles.assassinatoFurtivoD8Active ? 'checkbox' : 'square-outline'}
+                        size={20}
+                        color={
+                          toggles.assassinatoFurtivoD8Active ? colors.primary : colors.textSecondary
+                        }
+                      />
+                      <Text style={styles.toggleText}>
+                        Assassinato Furtivo — Converter para d8 (+2 {effortLabel})
+                      </Text>
+                    </TouchableOpacity>
+                  )}
 
                   {profile.hasInfiltradorAssassinar && toggles.ataqueFurtivoActive && (
                     <TouchableOpacity
@@ -339,7 +443,60 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                     size={20}
                     color={toggles.rajadaActive ? colors.primary : colors.textSecondary}
                   />
-                  <Text style={styles.toggleText}>Rajada (-1d20 no ataque, +1 dado de dano)</Text>
+                  <Text style={styles.toggleText}>
+                    {profile.hasChuvaDeBalas
+                      ? hasCompensador
+                        ? 'Rajada (+3 dados • Chuva de Balas • Compensador anula -1d20)'
+                        : 'Rajada (-1d20 no ataque, +3 dados • Chuva de Balas)'
+                      : hasCompensador
+                      ? 'Rajada (+1 dado de dano • Compensador anula -1d20)'
+                      : 'Rajada (-1d20 no ataque, +1 dado de dano)'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {/* Atirador de Elite: Disparo Letal (40%) e Atirar para Matar (99%) */}
+              {profile.hasAtiradorDisparoLetal && (
+                <TouchableOpacity
+                  style={[styles.toggleRow, toggles.disparoLetalActive && styles.toggleRowActive]}
+                  onPress={() =>
+                    setToggles((prev) => ({
+                      ...prev,
+                      disparoLetalActive: !prev.disparoLetalActive,
+                    }))
+                  }
+                  testID="prep-toggle-disparo-letal"
+                >
+                  <Ionicons
+                    name={toggles.disparoLetalActive ? 'checkbox' : 'square-outline'}
+                    size={20}
+                    color={toggles.disparoLetalActive ? colors.primary : colors.textSecondary}
+                  />
+                  <Text style={styles.toggleText}>
+                    Disparo Letal (2 {effortLabel} • +2 margem)
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {profile.hasAtiradorAtirarParaMatar && (
+                <TouchableOpacity
+                  style={[styles.toggleRow, toggles.atirarParaMatarActive && styles.toggleRowActive]}
+                  onPress={() =>
+                    setToggles((prev) => ({
+                      ...prev,
+                      atirarParaMatarActive: !prev.atirarParaMatarActive,
+                    }))
+                  }
+                  testID="prep-toggle-atirar-para-matar"
+                >
+                  <Ionicons
+                    name={toggles.atirarParaMatarActive ? 'checkbox' : 'square-outline'}
+                    size={20}
+                    color={toggles.atirarParaMatarActive ? colors.primary : colors.textSecondary}
+                  />
+                  <Text style={styles.toggleText}>
+                    Atirar para Matar (dano máximo no crítico)
+                  </Text>
                 </TouchableOpacity>
               )}
 
@@ -459,6 +616,96 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                   </Text>
                 </TouchableOpacity>
 
+                {/* Maldição: Energética (2 PE -> +5 ataque, dano Energia e ignora RD) */}
+                {hasEnergetica && (
+                  <TouchableOpacity
+                    style={[styles.toggleRow, toggles.energeticaActive && styles.toggleRowActive]}
+                    onPress={() =>
+                      setToggles((prev) => ({
+                        ...prev,
+                        energeticaActive: !prev.energeticaActive,
+                      }))
+                    }
+                    testID="prep-toggle-energetica"
+                  >
+                    <Ionicons
+                      name={toggles.energeticaActive ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={toggles.energeticaActive ? colors.primary : colors.textSecondary}
+                    />
+                    <Text style={styles.toggleText}>
+                      Energética (2 {effortLabel} • +5 ataque, dano Energia, ignora RD)
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* Maldição: Empuxo (+1 passo / arremesso) */}
+                {hasEmpuxo && (
+                  <TouchableOpacity
+                    style={[styles.toggleRow, toggles.empuxoActive && styles.toggleRowActive]}
+                    onPress={() =>
+                      setToggles((prev) => ({
+                        ...prev,
+                        empuxoActive: !prev.empuxoActive,
+                      }))
+                    }
+                    testID="prep-toggle-empuxo"
+                  >
+                    <Ionicons
+                      name={toggles.empuxoActive ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={toggles.empuxoActive ? colors.primary : colors.textSecondary}
+                    />
+                    <Text style={styles.toggleText}>Empuxo (+1 passo / arremesso)</Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* Maldição: Antielemento (+4d8 / 2 PE) */}
+                {hasAntielemento && (
+                  <TouchableOpacity
+                    style={[styles.toggleRow, toggles.antielementoActive && styles.toggleRowActive]}
+                    onPress={() =>
+                      setToggles((prev) => ({
+                        ...prev,
+                        antielementoActive: !prev.antielementoActive,
+                      }))
+                    }
+                    testID="prep-toggle-antielemento"
+                  >
+                    <Ionicons
+                      name={toggles.antielementoActive ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={toggles.antielementoActive ? colors.primary : colors.textSecondary}
+                    />
+                    <Text style={styles.toggleText}>
+                      Antielemento (+4d8 / 2 {effortLabel})
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* Maldição: Erosiva (+2d4 Morte / 2 PE) */}
+                {hasErosiva && (
+                  <TouchableOpacity
+                    style={[styles.toggleRow, toggles.erosivaActive && styles.toggleRowActive]}
+                    onPress={() =>
+                      setToggles((prev) => ({
+                        ...prev,
+                        erosivaActive: !prev.erosivaActive,
+                      }))
+                    }
+                    testID="prep-toggle-erosiva"
+                  >
+                    <Ionicons
+                      name={toggles.erosivaActive ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={toggles.erosivaActive ? colors.primary : colors.textSecondary}
+                    />
+                    <Text style={styles.toggleText}>
+                      Erosiva (+2d4 Morte / 2 {effortLabel})
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
                 {/* Chamas do Caos */}
                 <TouchableOpacity
                   style={[styles.toggleRow, toggles.chamasDoCaosBuff && styles.toggleRowActive]}
@@ -521,6 +768,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                 <Text style={styles.projLabel}>Dano Crítico ({resolved.formattedCritical}):</Text>
                 <Text style={[styles.projValue, { color: '#EF4444' }]} testID="prep-projected-crit">
                   {resolved.criticalFormula}
+                  {resolved.isMaxCritDamage ? ' (Dano Máximo)' : ''}
                 </Text>
               </View>
 
@@ -529,6 +777,21 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                   <Text style={styles.projLabel}>Bônus de Ataque (PE):</Text>
                   <Text style={[styles.projValue, { color: colors.success }]}>
                     +{resolved.attackBonusFromToggles}
+                  </Text>
+                </View>
+              )}
+
+              {toggles.rajadaActive && (
+                <View style={styles.projStatRow}>
+                  <Text style={styles.projLabel}>Rajada (Ataque):</Text>
+                  <Text
+                    style={[
+                      styles.projValue,
+                      { color: hasCompensador ? colors.success : '#EF4444' },
+                    ]}
+                    testID="prep-projected-rajada"
+                  >
+                    {hasCompensador ? 'Sem penalidade (Compensador)' : '-1d20'}
                   </Text>
                 </View>
               )}
@@ -691,10 +954,29 @@ const createStyles = (colors: ThemeColors) =>
       gap: 8,
       marginTop: 4,
     },
+    subGroupHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 6,
+    },
     subGroupTitle: {
       fontSize: 12,
       fontWeight: '700',
       color: colors.text,
+    },
+    exDuraoBadge: {
+      backgroundColor: colors.primarySoft,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      borderRadius: 6,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+    },
+    exDuraoBadgeText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.primary,
     },
     chipsRow: {
       flexDirection: 'row',

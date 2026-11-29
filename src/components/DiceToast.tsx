@@ -90,6 +90,15 @@ export const DiceToast: React.FC = () => {
               {latestRoll.formulaText} → Dados: [{latestRoll.diceResults.join(', ')}]
               {latestRoll.chosenDie !== undefined ? ` (Escolhido: ${latestRoll.chosenDie})` : ''}
             </Text>
+            {latestRoll.appliedPenalties && latestRoll.appliedPenalties.length > 0 ? (
+              <View style={styles.penaltiesRow} testID="dice-toast-penalties">
+                {latestRoll.appliedPenalties.map((penTag, idx) => (
+                  <View key={`${penTag}_${idx}`} style={styles.penaltyChip}>
+                    <Text style={styles.penaltyChipText}>{penTag}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.right}>
@@ -280,6 +289,25 @@ const createStyles = (colors: ThemeColors) =>
     formulaText: {
       color: colors.textSecondary,
       fontSize: 12,
+    },
+    penaltiesRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 4,
+      marginTop: 5,
+    },
+    penaltyChip: {
+      backgroundColor: 'rgba(239, 68, 68, 0.16)',
+      borderWidth: 1,
+      borderColor: colors.danger,
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+    },
+    penaltyChipText: {
+      color: colors.danger,
+      fontSize: 10,
+      fontWeight: '800',
     },
     right: {
       flexDirection: 'row',

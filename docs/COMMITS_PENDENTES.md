@@ -6,7 +6,43 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-*(Nenhum commit pendente nesta fila — todos os commits recentes foram executados.)*
+### 1. Revisão Completa de Sobreviventes e Ocultistas (`SOL-ERR-001..004` / `SOL-MEL-001..002`):
+- **Título**: `feat(rules,characters): revisa criacao e evolucao completa de sobreviventes e ocultistas`
+- **Descrição**:
+  - Implementa progressão fiel dos 5 Estágios de Sobrevivente (*Durão*, *Esperto*, *Esotérico*, atributo máx 3, *Cicatrizado*, `1 PE/rodada` fixo e patente `Civil`) + *Treinamento Especial* para ingressar na Ordem em NEX 5% (*Sobrevivendo ao Horror* p. 31–33)
+  - Habilita aprendizado de novo ritual em todos os avanços de NEX do Ocultista (*Escolhido pelo Outro Lado*) e cota dupla nos marcos de *Graduado* (*Saber Ampliado* — *Livro Base* p. 42, 45)
+  - Corrige Sanidade inicial de *Cultista Arrependido* para `-Math.floor(baseSan / 2)` (`-10` Ocultista, `-8` Especialista, `-6` Combatente, `-4` Sobrevivente — *Livro Base* p. 28)
+  - Adiciona kit inicial automático/opcional de *Componentes Ritualísticos* (Cat. 0) na criação do Ocultista, filtros por Elemento, trava de 1º Círculo na busca da criação, bloqueio de rituais já conhecidos no `LevelUpModal` e destaque de *Cultista Arrependido*
+  - Amplia cobertura automatizada (`1.018/1.018` testes aprovados em `npm run test:all`) e atualiza governança
+- **Comando Git Pronto**:
+```bash
+git add src/types/compendium.ts src/utils/progression.ts src/components/CreateAgentModal.tsx src/components/LevelUpModal.tsx "src/app/(tabs)/characters.tsx" tests/progression.test.ts tests/createAgentModal.test.tsx tests/levelUpModal.test.tsx tests/prerequisiteAlert.test.tsx docs/SOLICITACOES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "feat(rules,characters): revisa criacao e evolucao completa de sobreviventes e ocultistas" \
+  -m "- Implementa os 5 Estagios de Sobrevivente, trilhas Durao/Esperto/Esoterico, patente Civil, limite fixo de 1 PE/rodada e Treinamento Especial para NEX 5% (SH p. 31-33)" \
+  -m "- Habilita novo ritual em todos os avancos de NEX do Ocultista (Escolhido pelo Outro Lado) e ritual extra de Graduado (Saber Ampliado)" \
+  -m "- Corrige desconto de Sanidade inicial de Cultista Arrependido para metade da classe (-10 Ocultista, -4 Sobrevivente)" \
+  -m "- Adiciona kit opcional de Componentes Ritualisticos (Cat. 0) na criacao, filtros por Elemento, bloqueio de rituais repetidos e banner de Cultista Arrependido" \
+  -m "- Amplia testes unitarios e de interface (1.018/1.018 aprovados) e registra governanca"
+```
+
+### 2. Auditoria e Implementação de Modificadores da Ficha (Fases 1–5):
+- **Título**: `feat(rules,characters): aplica modificadores de itens, origens, poderes e trilhas na ficha ao vivo`
+- **Descrição**:
+  - Liga ao cálculo vivo da ficha (`characterEffectiveStats.ts`) o que antes só existia no PDF e adiciona toggles de penalidade pré-rolagem (Proteção Pesada, Sobrecarga, falta de Kit) e Rajada/Compensador
+  - Corrige regras canônicas (Universitário, Sangue de Ferro com Afinidade, Ninja Urbano, Energética, Consumidora, Dum Dum `+1x`, Hell Hunters, Meus Bebês/Laboratório de Campo)
+  - Corrige 6 entidades OCR no `compendium_seed.json` e sinaliza `maldicao_ligeira` como ausente dos livros oficiais
+  - Implementa passivos de origens/classes/trilhas/poderes/itens, seletores estruturais, reduções de categoria `-I`, Aliados, Monstruoso/Possuído, armas versáteis e toggles situacionais
+  - Valida com `test:all` (1.035/1.035), E2E Fases 1–5 (93/93) e `test:db`; tiers E2E 2–4 ainda com 27 falhas pendentes de triagem
+- **Comando Git Pronto** (revisar `git status` antes: parte do diff pode ser anterior à tarefa):
+```bash
+git add src tests data docs/REGISTRO_AUDITORIA_MODIFICADORES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "feat(rules,characters): aplica modificadores de itens, origens, poderes e trilhas na ficha ao vivo" \
+  -m "- Liga bonus de itens e passivos ao calculo vivo da ficha e adiciona toggles de penalidade pre-rolagem (Protecao Pesada, Sobrecarga, Kit) e Rajada/Compensador" \
+  -m "- Corrige regras canonicas: Universitario, Sangue de Ferro com Afinidade, Ninja Urbano, Energetica, Consumidora, Dum Dum +1x, Hell Hunters e Profissao +5" \
+  -m "- Corrige 6 entidades OCR no seed e sinaliza maldicao_ligeira como ausente dos livros oficiais" \
+  -m "- Implementa seletores estruturais, reducoes de categoria -I, Aliados, Monstruoso/Possuido, armas versateis e toggles situacionais" \
+  -m "- Valida com test:all (1.035/1.035) e E2E Fases 1-5 (93/93)"
+```
 
 ---
 

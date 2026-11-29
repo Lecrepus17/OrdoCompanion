@@ -18,7 +18,8 @@ export function rollOrdemTest(
   bonus: number = 0,
   label: string = 'Teste de Perícia',
   criticalThreat: number = 20,
-  attackContext?: WeaponAttackContext
+  attackContext?: WeaponAttackContext,
+  appliedPenalties?: string[]
 ): DiceRollResult {
   const isPenaltyPool = attributeDice <= 0;
   const poolCount = isPenaltyPool ? 2 + Math.abs(attributeDice) : attributeDice;
@@ -55,6 +56,7 @@ export function rollOrdemTest(
     total,
     isCritical,
     isFumble,
+    ...(appliedPenalties && appliedPenalties.length > 0 ? { appliedPenalties } : {}),
     attackContext,
     timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
   };

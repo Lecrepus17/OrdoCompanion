@@ -184,7 +184,10 @@ export function checkWeaponProficiency(
       return { isProficient: true };
     }
 
-    if (weapon.weaponType === 'Corpo a corpo' && proficiencies.tacticalMelee) {
+    if (
+      (weapon.weaponType === 'Corpo a corpo' || weapon.weaponType === 'Disparo') &&
+      proficiencies.tacticalMelee
+    ) {
       return { isProficient: true };
     }
 

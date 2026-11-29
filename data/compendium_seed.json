@@ -2,19 +2,19 @@
   "version": "1.1.0",
   "generatedAt": "2026-10-24",
   "stats": {
-    "totalEntities": 1708,
+    "totalEntities": 1711,
     "byCategory": {
       "ritual": 107,
       "origin": 59,
       "class": 4,
       "track": 35,
-      "power": 239,
-      "weapon": 59,
+      "power": 240,
+      "weapon": 60,
       "item": 346,
       "skill": 28,
       "condition": 39,
       "creature": 186,
-      "rule": 606
+      "rule": 607
     },
     "totalBooks": 10,
     "totalPages": 1271
@@ -8982,13 +8982,9 @@
       "pageNumber": 39,
       "element": "Nenhum",
       "prerequisite": "Nenhum",
-      "diceFormulas": [
-        "1d8",
-        "1d10",
-        "1d12"
-      ],
-      "summary": "Você recebe proficiência com armas táticas de ataque corpo a corpo e de disparo 15% Poder de especialista 20% Aumento de atributo 25% Perito (3 PE, +1d8) 30% Poder de especialista 35% Grau de treinamento 40% Engenhosidade (veterano), habilidade de trilha 45% Poder de especialista 50% Aumento de atributo, versatilidade 55% Perito (4 PE, +1d10) 60% Poder de especialista 65% Habilidade de trilha 70% Grau de treinamento 75% Engenhosidade (expert), poder de especialista 80% Aumento de atributo 85% Perito (5 PE, +1d12) 90% Poder de especialista 95% Aumento de atributo 99% Habilidade de trilha (exceto de fogo) e +2 em rolagens de dano com armas de corpo a corpo e de disparo.",
-      "description": "Você recebe proficiência com armas táticas de ataque corpo a corpo e de disparo 15% Poder de especialista 20% Aumento de atributo 25% Perito (3 PE, +1d8) 30% Poder de especialista 35% Grau de treinamento 40% Engenhosidade (veterano), habilidade de trilha 45% Poder de especialista 50% Aumento de atributo, versatilidade 55% Perito (4 PE, +1d10) 60% Poder de especialista 65% Habilidade de trilha 70% Grau de treinamento 75% Engenhosidade (expert), poder de especialista 80% Aumento de atributo 85% Perito (5 PE, +1d12) 90% Poder de especialista 95% Aumento de atributo 99% Habilidade de trilha (exceto de fogo) e +2 em rolagens de dano com armas de corpo a corpo e de disparo.",
+      "diceFormulas": [],
+      "summary": "Você recebe proficiência com armas táticas de ataque corpo a corpo e de disparo e +2 em rolagens de dano com armas de corpo a corpo e de disparo.",
+      "description": "Você recebe proficiência com armas táticas de ataque corpo a corpo e de disparo e +2 em rolagens de dano com armas de corpo a corpo e de disparo.",
       "tags": [
         "Poder de Especialista",
         "Livro Base",
@@ -12041,25 +12037,6 @@
       ]
     },
     {
-      "id": "power__arquivos_secretos_03__o_mais_poderes",
-      "category": "power",
-      "subCategory": "Poder Geral",
-      "name": "O Mais Poderes",
-      "bookId": "arquivos_secretos_03",
-      "bookTitle": "Arquivos Secretos #03",
-      "pageNumber": 108,
-      "element": "Nenhum",
-      "prerequisite": "Nenhum",
-      "diceFormulas": [],
-      "summary": "PODERES DE COMBATENTE PODERES DE OCULTISTA.",
-      "description": "PODERES DE COMBATENTE PODERES DE OCULTISTA",
-      "tags": [
-        "Poder Geral",
-        "Arquivos Secretos #03",
-        "Poder"
-      ]
-    },
-    {
       "id": "power__arquivos_secretos_03__guardiao_da_tropa",
       "category": "power",
       "subCategory": "Poder Geral",
@@ -12594,7 +12571,26 @@
       "prerequisite": "Nenhum",
       "diceFormulas": [],
       "summary": "Você recebe +5 em testes de Tecnologia para lidar com aparelhos eletrônicos anteriores aos anos 2000.",
-      "description": "Você recebe +5 em testes de Tecnologia para lidar com aparelhos eletrônicos anteriores aos anos 2000. Além disso, consegue fazer bizarrices tecnológicas e gambiarras para que eles funcionem com os aparelhos digitais do novo milênio. Treinado nas Telas O tempo gasto à frente dos videogames te proporcionou olhos treinados e uma melhora significativa em seu tempo de reação. Quando faz um teste de Iniciativa ou de Reflexos, pode gastar 2 PE para usar Intelecto em vez de Agilidade nesse teste.",
+      "description": "Você recebe +5 em testes de Tecnologia para lidar com aparelhos eletrônicos anteriores aos anos 2000. Além disso, consegue fazer bizarrices tecnológicas e gambiarras para que eles funcionem com os aparelhos digitais do novo milênio.",
+      "tags": [
+        "Poder de Especialista",
+        "Arquivos Secretos #05",
+        "Poder"
+      ]
+    },
+    {
+      "id": "power__arquivos_secretos_05__treinado_nas_telas",
+      "category": "power",
+      "subCategory": "Poder de Especialista",
+      "name": "Treinado nas Telas",
+      "bookId": "arquivos_secretos_05",
+      "bookTitle": "Arquivos Secretos #05",
+      "pageNumber": 55,
+      "element": "Nenhum",
+      "prerequisite": "Nenhum",
+      "diceFormulas": [],
+      "summary": "O tempo gasto à frente dos videogames te proporcionou olhos treinados e uma melhora significativa em seu tempo de reação.",
+      "description": "O tempo gasto à frente dos videogames te proporcionou olhos treinados e uma melhora significativa em seu tempo de reação. Quando faz um teste de Iniciativa ou de Reflexos, pode gastar 2 PE para usar Intelecto em vez de Agilidade nesse teste.",
       "tags": [
         "Poder de Especialista",
         "Arquivos Secretos #05",
@@ -12984,12 +12980,31 @@
       "pageNumber": 69,
       "element": "Nenhum",
       "prerequisite": "Especialista em Elemento no elemento escolhido, NEX 30%",
+      "diceFormulas": [],
+      "summary": "Buscando sobreviver, você aprendeu a se proteger através da conexão com uma entidade.",
+      "description": "Buscando sobreviver, você aprendeu a se proteger através da conexão com uma entidade. Escolha um elemento. Quando conjura um ritual do elemento escolhido, você pode gastar PE para receber bônus na Defesa, na proporção de 1 PE para cada +2 na Defesa, até seu limite de PE. O bônus dura por 1 rodada. Pré-requisitos: Especialista em Elemento no elemento escolhido, NEX 30%.",
+      "tags": [
+        "Poder de Ocultista",
+        "Arquivos Secretos #06",
+        "Poder"
+      ]
+    },
+    {
+      "id": "power__arquivos_secretos_06__grao_mestre_em_elemento",
+      "category": "power",
+      "subCategory": "Poder de Ocultista",
+      "name": "Grão-Mestre em Elemento",
+      "bookId": "arquivos_secretos_06",
+      "bookTitle": "Arquivos Secretos #06",
+      "pageNumber": 69,
+      "element": "Nenhum",
+      "prerequisite": "Mestre em Elemento no elemento escolhido, NEX 60%",
       "diceFormulas": [
         "2d4",
         "3d8+3"
       ],
-      "summary": "Buscando sobreviver, você aprendeu a se proteger através da conexão com uma entidade.",
-      "description": "Buscando sobreviver, você aprendeu a se proteger através da conexão com uma entidade. Escolha um elemento. Quando conjura um ritual do elemento escolhido, você pode gastar PE para receber bônus na Defesa, na proporção de 1 PE para cada +2 na Defesa, até seu limite de PE. O bônus dura por 1 rodada. Pré-requisitos: Especialista em Elemento no elemento escolhido, NEX 30%. Você se tornou mestre em causar efeitos adicionais quando conjura seus rituais. Escolha um elemento. Quando conjura um ritual do elemento escolhido, você pode gastar 1 PE para causar um dos efeitos a seguir, de acordo com o elemento. o Sangue: se o alvo for um aliado, ele recebe +2d4 pontos de dano extra de Sangue em suas rolagens de dano; se o alvo for um inimigo, ele fica debilitado por 1 rodada. o Morte: se o alvo for um aliado, ele recebe 3d8+3 pontos de vida temporários; se o alvo for um inimigo, ele fica enjoado por 1 rodada. o Conhecimento: se o alvo for um aliado, ele recebe +2 em testes de perícia; se o alvo for um inimigo, ele fica esmorecido por 1 rodada. o Energia: se o alvo for um aliado, ele recebe +6m em todas as suas formas de deslocamento; se o alvo for um inimigo, ele fica desprevenido por 1 rodada. Os efeitos desta habilidade afetam apenas 1 alvo (podendo ser você) e duram até o fim da cena (salvo descrição contrária), mesmo que o ritual afete vários e tenha duração diferente. Além disso, as condições causadas por esta habilidade ignoram imunidades. Pré-requisitos: Mestre em Elemento no elemento escolhido, NEX 60%.",
+      "summary": "Você se tornou mestre em causar efeitos adicionais quando conjura seus rituais.",
+      "description": "Você se tornou mestre em causar efeitos adicionais quando conjura seus rituais. Escolha um elemento. Quando conjura um ritual do elemento escolhido, você pode gastar 1 PE para causar um dos efeitos a seguir, de acordo com o elemento. o Sangue: se o alvo for um aliado, ele recebe +2d4 pontos de dano extra de Sangue em suas rolagens de dano; se o alvo for um inimigo, ele fica debilitado por 1 rodada. o Morte: se o alvo for um aliado, ele recebe 3d8+3 pontos de vida temporários; se o alvo for um inimigo, ele fica enjoado por 1 rodada. o Conhecimento: se o alvo for um aliado, ele recebe +2 em testes de perícia; se o alvo for um inimigo, ele fica esmorecido por 1 rodada. o Energia: se o alvo for um aliado, ele recebe +6m em todas as suas formas de deslocamento; se o alvo for um inimigo, ele fica desprevenido por 1 rodada. Os efeitos desta habilidade afetam apenas 1 alvo (podendo ser você) e duram até o fim da cena (salvo descrição contrária), mesmo que o ritual afete vários e tenha duração diferente. Além disso, as condições causadas por esta habilidade ignoram imunidades. Pré-requisitos: Mestre em Elemento no elemento escolhido, NEX 60%.",
       "tags": [
         "Poder de Ocultista",
         "Arquivos Secretos #06",
@@ -14798,17 +14813,17 @@
       "pageNumber": 51,
       "element": "Nenhum",
       "itemCategory": "I",
-      "damage": "Variável",
+      "damage": "3d6",
       "critical": "20/x3",
-      "range": "Médio",
-      "damageType": "Variável",
+      "range": "Curto",
+      "damageType": "Balístico",
       "spaces": "1",
       "proficiency": "Tática",
       "handedness": "Uma Mão",
       "diceFormulas": [
         "3d6"
       ],
-      "summary": "Cat I | Dano: Variável (Variável) | Crítico: 20/x3 | Espaços: 1",
+      "summary": "Cat I | Dano: 3d6 (Balístico) | Crítico: 20/x3 | Alcance: Curto | Espaços: 1",
       "description": "CATEGORIA I | 1 ESPAÇO Um modelo portátil de escopeta, muito usado em arrombamentos. Seu nome vem de uma prática antiga de serrar o cano de uma espingarda. Apesar de mais leve e compacta, ela não tem muito alcance e faz menos estrago. A espingarda serrada é uma arma de fogo tática, de uma mão, com alcance curto, que causa 3d6 pontos de dano balístico e tem crítico 20/x3. Ela causa apenas metade do dano em alcance médio ou maior. A espingarda serrada usa cartuchos como munição (OPRPG, p. 59).",
       "tags": [
         "Arma",
@@ -20138,9 +20153,11 @@
       "bookTitle": "Arquivos Secretos #05",
       "pageNumber": 61,
       "element": "Energia",
-      "diceFormulas": [],
+      "diceFormulas": [
+        "1d12"
+      ],
       "summary": "ITEM AMALDIÇOADO ENERGIA — CATEGORIA II | 2 ESPAÇOS Um skate com sigilos e raios verdes em sua parte inferior.",
-      "description": "ITEM AMALDIÇOADO ENERGIA — CATEGORIA II | 2 ESPAÇOS Um skate com sigilos e raios verdes em sua parte inferior. Este item tem diversas utilidades. A primeira delas é como meio de transporte. Um personagem que saiba andar em um desses (treinado em Acrobacia, Atletismo ou Pilotagem), pode usá-lo nos pés para receber +3m de deslocamento.",
+      "description": "ITEM AMALDIÇOADO ENERGIA — CATEGORIA II | 2 ESPAÇOS Um skate com sigilos e raios verdes em sua parte inferior. Este item tem diversas utilidades. A primeira delas é como meio de transporte. Um personagem que saiba andar em um desses (treinado em Acrobacia, Atletismo ou Pilotagem), pode usá-lo nos pés para receber +3m de deslocamento. A segunda é como uma arma improvisada (OPRPG, p. 57), corpo a corpo, de duas mãos (Dano 1d12 impacto; Crítico x2). A terceira é como um escudo com uma espécie de \"consciência caótica\" dentro dele que fornece +5 na Defesa do usuário. Para modificações e maldições, considere ele apenas como uma proteção.",
       "tags": [
         "Item Amaldiçoado / Maldição",
         "Energia",
@@ -20159,11 +20176,9 @@
       "bookTitle": "Arquivos Secretos #05",
       "pageNumber": 61,
       "element": "Energia",
-      "diceFormulas": [
-        "1d12"
-      ],
+      "diceFormulas": [],
       "summary": "ITEM AMALDIÇOADO ENERGIA — CATEGORIA III | 1 ESPAÇO Um par de tênis próprios para andar de skate com partes queimadas e cabos neon passando ao seu redor.",
-      "description": "ITEM AMALDIÇOADO ENERGIA — CATEGORIA III | 1 ESPAÇO Um par de tênis próprios para andar de skate com partes queimadas e cabos neon passando ao seu redor. Esta vestimenta fornece +12 em testes de Atletismo e +3m de deslocamento. Você pode gastar 2 PE para se mover de forma sobrenatural. Até o final do turno, você ignora terreno difícil, recebe deslocamento de escalada igual a seu deslocamento terrestre e fica imune a dano por queda de até 9m. A segunda é como uma arma improvisada (OPRPG, p. 57), corpo a corpo, de duas mãos (Dano 1d12 impacto; Crítico x2). A terceira é como um escudo com uma espécie de \"consciência caótica\" dentro dele que fornece +5 na Defesa do usuário. Para modificações e maldições, considere ele apenas como uma proteção.",
+      "description": "ITEM AMALDIÇOADO ENERGIA — CATEGORIA III | 1 ESPAÇO Um par de tênis próprios para andar de skate com partes queimadas e cabos neon passando ao seu redor. Esta vestimenta fornece +12 em testes de Atletismo e +3m de deslocamento. Você pode gastar 2 PE para se mover de forma sobrenatural. Até o final do turno, você ignora terreno difícil, recebe deslocamento de escalada igual a seu deslocamento terrestre e fica imune a dano por queda de até 9m.",
       "tags": [
         "Item Amaldiçoado / Maldição",
         "Energia",
@@ -20828,12 +20843,9 @@
       "bookTitle": "Arquivos Secretos #09",
       "pageNumber": 43,
       "element": "Nenhum",
-      "diceFormulas": [
-        "2d10",
-        "1d20"
-      ],
+      "diceFormulas": [],
       "summary": "ITEM OPERACIONAL — CATEGORIA I | 1 ESPAÇO Um visor e uma câmera instalada na ponta de um cabo flexível, usada para observar através de frestas.",
-      "description": "ITEM OPERACIONAL — CATEGORIA I | 1 ESPAÇO Um visor e uma câmera instalada na ponta de um cabo flexível, usada para observar através de frestas. Empunhar esse item operacional exige as duas mãos. Seu uso gasta uma ação completa e garante a visualização de ambientes sem adentrá-los, permitindo inclusive testes de Investigação e Percepção através da câmera que conta com visão no escuro. O cabo flexível tem alcance de 3m. Também conhecido como Designated Marksman Rifle, a DMR foi projetada para permitir uma maior precisão em confrontos de médio alcance, mas mantendo algum nível de combatividade em confrontos próximos. A DMR é uma arma de fogo tática, de duas mãos, com alcance médio, que causa 2d10 pontos de dano balístico e tem crítico 19/x3. A DMR permite que a habilidade Ataque Furtivo seja usada até alcance médio. Você pode atacar até o dobro do alcance, mas sofre –5 no teste de ataque (em vez de –1d20). Se for veterano em Pontaria e mirar com uma DMR (OPRPG, p. 87), você recebe +5 na margem de ameaça de seu ataque. A DMR usa balas longas como munição (OPRPG, p. 59).",
+      "description": "ITEM OPERACIONAL — CATEGORIA I | 1 ESPAÇO Um visor e uma câmera instalada na ponta de um cabo flexível, usada para observar através de frestas. Empunhar esse item operacional exige as duas mãos. Seu uso gasta uma ação completa e garante a visualização de ambientes sem adentrá-los, permitindo inclusive testes de Investigação e Percepção através da câmera que conta com visão no escuro. O cabo flexível tem alcance de 3m.",
       "tags": [
         "Equipamento Geral",
         "Arquivos Secretos #09",
@@ -20841,6 +20853,35 @@
       ],
       "itemCategory": "I",
       "spaces": "1"
+    },
+    {
+      "id": "weapon__arquivos_secretos_09__dmr",
+      "category": "weapon",
+      "subCategory": "Arma (Arquivos Secretos #09)",
+      "name": "DMR",
+      "bookId": "arquivos_secretos_09",
+      "bookTitle": "Arquivos Secretos #09",
+      "pageNumber": 43,
+      "element": "Nenhum",
+      "itemCategory": "III",
+      "damage": "2d10",
+      "critical": "19/x3",
+      "range": "Médio",
+      "damageType": "Balístico",
+      "spaces": "3",
+      "proficiency": "Tática",
+      "handedness": "Duas Mãos",
+      "diceFormulas": [
+        "2d10",
+        "1d20"
+      ],
+      "summary": "Cat III | Dano: 2d10 (Balístico) | Crítico: 19/x3 | Alcance: Médio | Espaços: 3",
+      "description": "CATEGORIA III | 3 ESPAÇOS Também conhecido como Designated Marksman Rifle, a DMR foi projetada para permitir uma maior precisão em confrontos de médio alcance, mas mantendo algum nível de combatividade em confrontos próximos. A DMR é uma arma de fogo tática, de duas mãos, com alcance médio, que causa 2d10 pontos de dano balístico e tem crítico 19/x3. A DMR permite que a habilidade Ataque Furtivo seja usada até alcance médio. Você pode atacar até o dobro do alcance, mas sofre –5 no teste de ataque (em vez de –1d20). Se for veterano em Pontaria e mirar com uma DMR (OPRPG, p. 87), você recebe +5 na margem de ameaça de seu ataque. A DMR usa balas longas como munição (OPRPG, p. 59).",
+      "tags": [
+        "Arma",
+        "Categoria III",
+        "Arquivos Secretos #09"
+      ]
     },
     {
       "id": "item__arquivos_secretos_09__capacete_tatico",
@@ -21099,7 +21140,7 @@
       "element": "Nenhum",
       "diceFormulas": [],
       "summary": "PROTEÇÃO — CATEGORIA II | 2 ESPAÇOS Escudos largos e reforçados, feitos para cobrir a maior parte do corpo do operador contra projéteis, além de ter uma lanterna frontal.",
-      "description": "PROTEÇÃO — CATEGORIA II | 2 ESPAÇOS Escudos largos e reforçados, feitos para cobrir a maior parte do corpo do operador contra projéteis, além de ter uma lanterna frontal. Esse escudo especial conta como proteção pesada. Precisa ser empunhado em uma mão e fornece +2 na Defesa e resistência a balístico 10. Além disso, você pode gastar uma ação de movimento para fornecer cobertura leve para si e qualquer ser Médio ou menor atrás de você, mas você anula esse efeito quando se deslocar. Finalmente, o escudo conta com uma lanterna tática ativada por um gatilho na empunhadura. Ela ilumina um cone de 9m e você pode gastar uma ação de movimento para mirar a luz nos olhos de um ser em alcance curto. Ele fica ofuscado por 1 rodada, mas imune à lanterna pelo resto da cena. Entretanto, existem alguns limites. O drone dessa trilha nunca pode ter mais do que: y 15m de deslocamento padrão com rodinhas. y 18m de deslocamento de voo. y Defesa 40. y Resistência a dano 20. y 200 pontos de vida. y Finalmente, o piloto de drone também recebe benefícios adicionais: NEX 40% - Drone em Combate. Além do normal, seu drone dessa trilha pode ajudar personagens que estejam em alcance médio dele (em vez de alcance curto). NEX 65% - Drone em Interlúdio. Além do normal, o drone dessa trilha pode ajudar personagens que estejam em alcance longo dele (em vez de alcance médio).",
+      "description": "PROTEÇÃO — CATEGORIA II | 2 ESPAÇOS Escudos largos e reforçados, feitos para cobrir a maior parte do corpo do operador contra projéteis, além de ter uma lanterna frontal. Esse escudo especial conta como proteção pesada. Precisa ser empunhado em uma mão e fornece +2 na Defesa e resistência a balístico 10. Além disso, você pode gastar uma ação de movimento para fornecer cobertura leve para si e qualquer ser Médio ou menor atrás de você, mas você anula esse efeito quando se deslocar. Finalmente, o escudo conta com uma lanterna tática ativada por um gatilho na empunhadura. Ela ilumina um cone de 9m e você pode gastar uma ação de movimento para mirar a luz nos olhos de um ser em alcance curto. Ele fica ofuscado por 1 rodada, mas imune à lanterna pelo resto da cena.",
       "tags": [
         "Proteção",
         "Arquivos Secretos #09",
@@ -21107,6 +21148,22 @@
       ],
       "itemCategory": "II",
       "spaces": "2"
+    },
+    {
+      "id": "rule__arquivos_secretos_09__piloto_de_drones_complexos",
+      "category": "rule",
+      "subCategory": "Regra Opcional (Arquivos Secretos #09)",
+      "name": "Piloto de Drones Complexos",
+      "bookId": "arquivos_secretos_09",
+      "bookTitle": "Arquivos Secretos #09",
+      "pageNumber": 50,
+      "element": "Nenhum",
+      "summary": "A trilha piloto de drone (p. 41) também precisa de alguns esclarecimentos com a regra opcional de Drones Complexos.",
+      "description": "A trilha piloto de drone (p. 41) também precisa de alguns esclarecimentos com essa regra opcional. Como a trilha pode acumular até 7 modificações nas estatísticas do drone, isso significa que ela pode ter um drone com muito deslocamento, Defesa, RD e PV. Isso é intencional, uma vez que a trilha é completamente pautada no uso de drone e, sem ele, ela sofre um bocado. Entretanto, existem alguns limites. O drone dessa trilha nunca pode ter mais do que:\n• 15m de deslocamento padrão com rodinhas.\n• 18m de deslocamento de voo.\n• Defesa 40.\n• Resistência a dano 20.\n• 200 pontos de vida.\nFinalmente, o piloto de drone também recebe benefícios adicionais:\nNEX 40% - Drone em Combate. Além do normal, seu drone dessa trilha pode ajudar personagens que estejam em alcance médio dele (em vez de alcance curto).\nNEX 65% - Drone em Interlúdio. Além do normal, seu drone dessa trilha pode ajudar personagens que estejam em alcance longo dele (em vez de alcance médio).",
+      "tags": [
+        "Regra Opcional",
+        "Arquivos Secretos #09"
+      ]
     },
     {
       "id": "item__livro_base__coracao_pulsante",

@@ -85,14 +85,14 @@ test('Pontos de Determinação (SH p. 105): fórmulas iniciais e por avanço par
 test('Pontos de Determinação (SH p. 105): poderes de PE aplicam em PD; Vítima e Cultista Arrependido não alteram PD', () => {
   const attrs = { AGI: 1, FOR: 1, INT: 1, PRE: 2, VIG: 1 };
 
-  // Universitário (+1 PD por 5% NEX) + Potencial Aprimorado (+1 PD por 5% NEX) em NEX 20% (4 passos)
+  // Universitário (+1 PD inicial +1 em NEX ímpares = +2 em 20%) + Potencial Aprimorado (+1 PD por 5% NEX = +4) em NEX 20% (4 passos)
   const withPePowers = calculateMaxStats('Especialista', 20, attrs, {
     useDeterminationPoints: true,
     hasUniversitario: true,
     hasPotencialAprimorado: true,
   });
-  // Base Especialista NEX 20% com PRE 2 = 28; +4 (Universitário) +4 (Potencial) = 36
-  assert.equal(withPePowers.pdMax, 36);
+  // Base Especialista NEX 20% com PRE 2 = 28; +2 (Universitário) +4 (Potencial) = 34
+  assert.equal(withPePowers.pdMax, 34);
   assert.equal(withPePowers.peRound, 5); // 4 + 1 de Universitário
 
   // Vítima (Cicatrizes Psicológicas) e Cultista Arrependido NÃO alteram PD

@@ -11,6 +11,7 @@ import {
   formatSpacesLabel,
   getCuratedCompendiumItems,
   parseSpacesInput,
+  resolveEffectiveItemCategoryAndLoad,
   syncCharacterWithCatalogItem,
 } from '../src/utils/inventoryItems';
 import { calculateActiveItemSkillBonuses } from '../src/utils/inventorySkills';
@@ -230,5 +231,122 @@ describe('Catálogo Curado, Modificações e Mecânicas de Itens (inventoryItems
     // Maldições puras de armas/proteções continuam filtradas do catálogo de itens
     assert.ok(!curated.some((i) => i.name === 'Antielemento'));
     assert.ok(!curated.some((i) => i.name === 'Lancinante'));
+  });
+
+  it('resolveEffectiveItemCategoryAndLoad aplica reduções -I/-II/-III, -1 espaço e isenções de patente corretamente', () => {
+    const engKit: CharacterInventoryItem = {
+      id: 'i_eng',
+      name: 'Kit Médico',
+      category: 'II',
+      spaces: 2,
+      itemType: 'utensilio',
+      categoryReductionTag: 'engenheiro',
+    };
+    const engAgent = makeDummyAgent({
+      originId: 'origin__livro_base__engenheiro',
+      inventory: [engKit],
+    });
+    const engRes = resolveEffectiveItemCategoryAndLoad(engKit, engAgent);
+    assert.strictEqual(engRes.effectiveCategory, 'I');
+    assert.strictEqual(engRes.effectiveSpaces, 2);
+    assert.ok(engRes.reductionBadges.includes('Ferramenta Favorita (-I)'));
+
+    const mochilaItem: CharacterInventoryItem = {
+      id: 'i_moch',
+      name: 'Cicatrizante',
+      category: 'I',
+      spaces: 1,
+      itemType: 'geral',
+      categoryReductionTag: 'mochila_utilidades',
+    };
+    const mochilaAgent = makeDummyAgent({
+      entityIds: ['power__livro_base__mochila_de_utilidades'],
+      inventory: [mochilaItem],
+    });
+    const mochilaRes = resolveEffectiveItemCategoryAndLoad(mochilaItem, mochilaAgent);
+    assert.strictEqual(mochilaRes.effectiveCategory, '0');
+    assert.strictEqual(mochilaRes.effectiveSpaces, 0);
+    assert.ok(mochilaRes.reductionBadges.includes('Mochila de Utilidades (-I, -1 esp.)'));
+
+    const favWeapon: CharacterInventoryItem = {
+      id: 'i_anq',
+      name: 'Fuzil Tático',
+      category: 'III',
+      spaces: 2,
+      categoryReductionTag: 'aniquilador_favorita',
+    };
+    assert.strictEqual(
+      resolveEffectiveItemCategoryAndLoad(
+        favWeapon,
+        makeDummyAgent({ trackId: 'track__livro_base__combatente_aniquilador', nex: 10 })
+      ).effectiveCategory,
+      'II'
+    );
+    assert.strictEqual(
+      resolveEffectiveItemCategoryAndLoad(
+        favWeapon,
+        makeDummyAgent({ trackId: 'track__livro_base__combatente_aniquilador', nex: 40 })
+      ).effectiveCategory,
+      'I'
+    );
+    assert.strictEqual(
+      resolveEffectiveItemCategoryAndLoad(
+        favWeapon,
+        makeDummyAgent({ trackId: 'track__livro_base__combatente_aniquilador', nex: 99 })
+      ).effectiveCategory,
+      '0'
+    );
+
+    const paraItem: CharacterInventoryItem = {
+      id: 'i_para',
+      name: 'Amuleto',
+      category: 'II',
+      spaces: 1,
+      element: 'Morte',
+    };
+    const paraAgent = makeDummyAgent({
+      entityIds: ['power__livro_base__ferramentas_paranormais'],
+      inventory: [paraItem],
+    });
+    assert.strictEqual(
+      resolveEffectiveItemCategoryAndLoad(paraItem, paraAgent).effectiveCategory,
+      'I'
+    );
+
+    const granada: CharacterInventoryItem = {
+      id: 'i_gran',
+      name: 'Granada Incendiária',
+      category: 'II',
+      spaces: 1,
+      itemType: 'geral',
+    };
+    const granAgent = makeDummyAgent({
+      trackId: 'track__arquivos_secretos_04__especialista_granadeiro_blaster',
+      nex: 10,
+      inventory: [granada],
+    });
+    const granRes = resolveEffectiveItemCategoryAndLoad(granada, granAgent);
+    assert.strictEqual(granRes.effectiveCategory, 'I');
+    assert.strictEqual(granRes.isPatentExempt, true);
+    const granSummary = calculateInventoryMechanicsSummary([granada], { character: granAgent });
+    assert.strictEqual(granSummary.categoryCounts['I'], 0);
+
+    const crimItem: CharacterInventoryItem = {
+      id: 'i_crim',
+      name: 'Submetralhadora',
+      category: 'II',
+      spaces: 1,
+      categoryReductionTag: 'criminoso_isento',
+    };
+    const crimAgent = makeDummyAgent({
+      originId: 'origin__livro_base__criminoso',
+      inventory: [crimItem],
+    });
+    const crimRes = resolveEffectiveItemCategoryAndLoad(crimItem, crimAgent);
+    assert.strictEqual(crimRes.isPatentExempt, true);
+    assert.strictEqual(
+      calculateInventoryMechanicsSummary([crimItem], { character: crimAgent }).categoryCounts['II'],
+      0
+    );
   });
 });

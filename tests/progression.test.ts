@@ -12,8 +12,14 @@ import {
   getRitualDt,
   getRecommendedRank,
   parseTrackAbilities,
+  parseSurvivorTrackAbilities,
   getTrackDescription,
   getNexMilestone,
+  getMaxRitualCircleForNex,
+  isSurvivorClass,
+  getSurvivorStage,
+  getSurvivorStageMilestone,
+  getSpecialTrainingBenefits,
   getClassSkillRules,
   getOriginSkillsInfo,
   calculateInitialSkillBudget,
@@ -391,7 +397,10 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
 
       for (const orig of origins) {
         const info = getOriginSkillsInfo(orig.trainedSkills);
-        const total = info.originGrantedSkills.length + info.extraOriginChoices;
+        const total =
+          info.originGrantedSkills.length +
+          info.extraOriginChoices +
+          (info.originChoicePairs?.[0]?.length || 0);
         assert.strictEqual(
           total,
           2,
@@ -625,23 +634,23 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         assert.strictEqual(sf50.skillBonuses['Fortitude'], undefined);
       });
 
-      it('com bônus de afinidade: concede +3 PV por 5% de NEX e +5 em Fortitude', () => {
+      it('com bônus de afinidade: mantém +2 PV por 5% de NEX e concede +5 em Fortitude', () => {
         const base50 = calculateMaxStats('Combatente', 50, testAttrs);
         const sfAfinidade50 = calculateMaxStats('Combatente', 50, testAttrs, {
           hasSangueDeFerro: true,
           hasSangueDeFerroAffinity: true,
         });
-        // 10 passos * 3 = +30 PV
-        assert.strictEqual(sfAfinidade50.pvMax, base50.pvMax + 30);
+        // 10 passos * 2 = +20 PV
+        assert.strictEqual(sfAfinidade50.pvMax, base50.pvMax + 20);
         assert.strictEqual(sfAfinidade50.skillBonuses['Fortitude'], 5);
 
-        // NEX 99% (20 passos * 3 = +60 PV)
+        // NEX 99% (20 passos * 2 = +40 PV)
         const base99 = calculateMaxStats('Combatente', 99, testAttrs);
         const sfAfinidade99 = calculateMaxStats('Combatente', 99, testAttrs, {
           hasSangueDeFerro: true,
           hasSangueDeFerroAffinity: true,
         });
-        assert.strictEqual(sfAfinidade99.pvMax, base99.pvMax + 60);
+        assert.strictEqual(sfAfinidade99.pvMax, base99.pvMax + 40);
         assert.strictEqual(sfAfinidade99.skillBonuses['Fortitude'], 5);
       });
     });
@@ -729,7 +738,7 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         assert.strictEqual(dg50.pvMax, base50.pvMax + 10);
       });
 
-      it('Universitário (Dedicação): +1 PE/5% NEX e +1 limite de PE por turno', () => {
+      it('Universitário (Dedicação): +1 PE inicial e +1 em NEX ímpares (15%, 25%...), além de +1 limite de PE por turno', () => {
         // NEX 5%: +1 PE, peRound aumenta para 2 (base é 1), DT aumenta em +1
         const uni5 = calculateMaxStats('Especialista', 5, testAttrs, { origin: 'Universitário' });
         const base5 = calculateMaxStats('Especialista', 5, testAttrs);
@@ -737,10 +746,10 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         assert.strictEqual(uni5.peRound, 2); // 1 + 1
         assert.strictEqual(uni5.dtRituals, 10 + 2 + testAttrs.PRE);
 
-        // NEX 50%: +10 PE, peRound 11 (10 + 1)
+        // NEX 50% (10 passos: 5, 15, 25, 35, 45 -> +5 PE), peRound 11 (10 + 1)
         const uni50 = calculateMaxStats('Especialista', 50, testAttrs, { origin: 'Universitário' });
         const base50 = calculateMaxStats('Especialista', 50, testAttrs);
-        assert.strictEqual(uni50.peMax, base50.peMax + 10);
+        assert.strictEqual(uni50.peMax, base50.peMax + 5);
         assert.strictEqual(uni50.peRound, 11);
       });
 
@@ -756,17 +765,17 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         assert.strictEqual(vit50.sanMax, base50.sanMax + 10);
       });
 
-      it('Cultista Arrependido (Traços do Outro Lado): -5 SAN fixa', () => {
+      it('Cultista Arrependido (Traços do Outro Lado): metade da Sanidade inicial (-10 SAN para Ocultista)', () => {
         const cult5 = calculateMaxStats('Ocultista', 5, testAttrs, { origin: 'Cultista Arrependido' });
         const base5 = calculateMaxStats('Ocultista', 5, testAttrs);
-        // Base Ocultista SAN = 20, com -5 fica 15
-        assert.strictEqual(cult5.sanMax, base5.sanMax - 5);
-        assert.strictEqual(cult5.sanMax, 15);
+        // Base Ocultista SAN = 20, metade = 10 -> penalidade fixa -10
+        assert.strictEqual(cult5.sanMax, base5.sanMax - 10);
+        assert.strictEqual(cult5.sanMax, 10);
 
-        // No NEX 50%: penalidade permanece exatamente -5 fixa
+        // No NEX 50%: penalidade permanece exatamente -10 fixa
         const cult50 = calculateMaxStats('Ocultista', 50, testAttrs, { origin: 'Cultista Arrependido' });
         const base50 = calculateMaxStats('Ocultista', 50, testAttrs);
-        assert.strictEqual(cult50.sanMax, base50.sanMax - 5);
+        assert.strictEqual(cult50.sanMax, base50.sanMax - 10);
       });
     });
 
@@ -784,9 +793,9 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         // 9 avanços: 9 * (4 + 3) = 63 -> Base total = 86 PV
         // + Desgarrado: 10 * 1 = 10 PV
         // + Vitalidade Reforçada: 10 * 1 = 10 PV
-        // + Sangue de Ferro (Afinidade): 10 * 3 = 30 PV
-        // Total esperado: 86 + 10 + 10 + 30 = 136 PV
-        assert.strictEqual(combo.pvMax, 136);
+        // + Sangue de Ferro (Afinidade): 10 * 2 = 20 PV
+        // Total esperado: 86 + 10 + 10 + 20 = 126 PV
+        assert.strictEqual(combo.pvMax, 126);
 
         // Fortitude: +2 (Vitalidade Reforçada) + 5 (Sangue de Ferro Afinidade) = +7
         assert.strictEqual(combo.skillBonuses['Fortitude'], 7);
@@ -803,11 +812,11 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         // Base Ocultista PRE 2 no NEX 50%:
         // 5% base: 4 + 2 = 6
         // 9 avanços: 9 * (4 + 2) = 54 -> Base total = 60 PE
-        // + Universitário: 10 * 1 = 10 PE
+        // + Universitário: 1 + floor(9/2) = 5 PE
         // + Potencial Aprimorado (Afinidade): 10 * 2 = 20 PE
         // + Vontade Inabalável: 5 * 1 = 5 PE
-        // Total esperado: 60 + 10 + 20 + 5 = 95 PE
-        assert.strictEqual(combo.peMax, 95);
+        // Total esperado: 60 + 5 + 20 + 5 = 90 PE
+        assert.strictEqual(combo.peMax, 90);
 
         // Vontade: +2 (Vontade Inabalável)
         assert.strictEqual(combo.skillBonuses['Vontade'], 2);
@@ -872,7 +881,7 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         assert.strictEqual(detected.hasSangueDeFerroAffinity, true); // Sangue affinity + NEX 50%
 
         const vitals = calculateCharacterVitals(sheet, getEntityById);
-        assert.strictEqual(vitals.pvMax, 136);
+        assert.strictEqual(vitals.pvMax, 126);
         assert.strictEqual(vitals.skillBonuses['Fortitude'], 7);
       });
     });
@@ -963,12 +972,12 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         assert.strictEqual(stats.pvMax, 96);
       });
 
-      it('Sangue de Ferro com Afinidade: +3 PV/5% NEX (total +30) e +5 Fortitude', () => {
+      it('Sangue de Ferro com Afinidade: mantém +2 PV/5% NEX (total +20) e concede +5 Fortitude', () => {
         const stats = calculateMaxStats('Combatente', 50, canonicalAttrs, {
           hasSangueDeFerro: true,
           hasSangueDeFerroAffinity: true,
         });
-        assert.strictEqual(stats.pvMax, 106);
+        assert.strictEqual(stats.pvMax, 96);
         assert.strictEqual(stats.skillBonuses['Fortitude'], 5);
       });
 
@@ -1001,9 +1010,9 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         assert.strictEqual(stats.pvMax, 86);
       });
 
-      it('Universitário: +1 PE/5% NEX e +1 limite de PE por turno', () => {
+      it('Universitário: +1 PE inicial e +1 em NEX ímpares (total +5 em 50%) e +1 limite de PE por turno', () => {
         const stats = calculateMaxStats('Combatente', 50, canonicalAttrs, { hasUniversitario: true });
-        assert.strictEqual(stats.peMax, 60);
+        assert.strictEqual(stats.peMax, 55);
         assert.strictEqual(stats.peRound, 11);
       });
 
@@ -1012,11 +1021,11 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         assert.strictEqual(stats.sanMax, 49);
       });
 
-      it('Cultista Arrependido: penalidade fixa de -5 SAN', () => {
+      it('Cultista Arrependido: penalidade fixa de metade da SAN inicial (-6 para Combatente)', () => {
         const s5 = calculateMaxStats('Combatente', 5, canonicalAttrs, { hasCultistaArrependido: true });
-        assert.strictEqual(s5.sanMax, 7);
+        assert.strictEqual(s5.sanMax, 6);
         const s50 = calculateMaxStats('Combatente', 50, canonicalAttrs, { hasCultistaArrependido: true });
-        assert.strictEqual(s50.sanMax, 34);
+        assert.strictEqual(s50.sanMax, 33);
       });
 
       it('Mergulhador: bônus fixo de +5 PV', () => {
@@ -1043,8 +1052,8 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
           hasSangueDeFerroAffinity: true,
           hasMergulhador: true,
         });
-        // 76 base/nex + 10 (Desg) + 10 (VR) + 30 (SdF) + 5 (Merg) = 131 PV
-        assert.strictEqual(stats.pvMax, 131);
+        // 76 base/nex + 10 (Desg) + 10 (VR) + 20 (SdF) + 5 (Merg) = 121 PV
+        assert.strictEqual(stats.pvMax, 121);
         // Fortitude: +2 (VR) + +5 (SdF Afim) = +7
         assert.strictEqual(stats.skillBonuses['Fortitude'], 7);
       });
@@ -1059,9 +1068,9 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
           hasPersonalidadeEsoterica: true,
         });
         // Base PE: 3 + 4 = 7; avanço: 3 + 4 = 7; 9 avanços = 63; Base + NEX = 70 PE
-        // Bônus: 10 (Uni) + 20 (PA Afim) + 5 (VI) + 3 (PEsot) = 38
-        // Total esperado = 70 + 38 = 108 PE
-        assert.strictEqual(stats.peMax, 108);
+        // Bônus: 5 (Uni) + 20 (PA Afim) + 5 (VI) + 3 (PEsot) = 33
+        // Total esperado = 70 + 33 = 103 PE
+        assert.strictEqual(stats.peMax, 103);
         assert.strictEqual(stats.peRound, 11);
         assert.strictEqual(stats.dtRituals, 25); // 10 + 11 + 4
         assert.strictEqual(stats.skillBonuses['Vontade'], 2);
@@ -1074,9 +1083,9 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
           hasVitima: true,
         });
         // Base Ocultista: 20 SAN. 9 avanços × 5 = 45. Com 4 transcendências: 45 - 20 = 25 SAN de NEX.
-        // Vítima: 10 × 1 = +10 SAN. Cultista: -5 SAN.
-        // Total: 20 + 25 + 10 - 5 = 50 SAN
-        assert.strictEqual(stats.sanMax, 50);
+        // Vítima: 10 × 1 = +10 SAN. Cultista: -10 SAN.
+        // Total: 20 + 25 + 10 - 10 = 45 SAN
+        assert.strictEqual(stats.sanMax, 45);
       });
     });
 
@@ -1508,5 +1517,192 @@ describe('10. Extração de Concessões Canônicas de Perícias (extractCanonica
       skills
     );
     assert.deepStrictEqual(r, ['Tecnologia']);
+  });
+});
+
+describe('11. Cultista Arrependido (SOL-ERR-003), Sobrevivente Estágios 1–5 (SOL-ERR-001) e Ocultista/Graduado (SOL-ERR-002)', () => {
+  const attrs: CharacterAttributes = { AGI: 1, FOR: 1, INT: 2, PRE: 2, VIG: 2 };
+
+  it('Cultista Arrependido reduz metade da SAN inicial nas 4 classes (6, 8, 10 e 4 SAN)', () => {
+    assert.strictEqual(
+      calculateMaxStats('Combatente', 5, attrs, { origin: 'Cultista Arrependido' }).sanMax,
+      6
+    );
+    assert.strictEqual(
+      calculateMaxStats('Especialista', 5, attrs, { origin: 'Cultista Arrependido' }).sanMax,
+      8
+    );
+    assert.strictEqual(
+      calculateMaxStats('Ocultista', 5, attrs, { origin: 'Cultista Arrependido' }).sanMax,
+      10
+    );
+    assert.strictEqual(
+      calculateMaxStats('Sobrevivente', 0, attrs, { origin: 'Cultista Arrependido', survivorStage: 1 }).sanMax,
+      4
+    );
+  });
+
+  it('Sobrevivente Estágios 1 a 5: escalonamento, trilha Durão (+4/+6 PV) e peRound sempre 1', () => {
+    assert.strictEqual(isSurvivorClass('Sobrevivente'), true);
+    assert.strictEqual(isSurvivorClass('Combatente'), false);
+    assert.strictEqual(getSurvivorStage({ survivorStage: 4, nex: 0 }), 4);
+    assert.strictEqual(getSurvivorStage({ nex: 0 }), 1);
+
+    // Base (VIG 2, PRE 2): PV=10, PE=4, SAN=8, PD=6
+    const s1 = calculateMaxStats('Sobrevivente', 0, attrs, { survivorStage: 1 });
+    assert.strictEqual(s1.pvMax, 10);
+    assert.strictEqual(s1.peMax, 4);
+    assert.strictEqual(s1.sanMax, 8);
+    assert.strictEqual(s1.pdMax, 6);
+    assert.strictEqual(s1.peRound, 1);
+
+    const s2 = calculateMaxStats('Sobrevivente', 0, attrs, { survivorStage: 2 });
+    assert.strictEqual(s2.pvMax, 12);
+    assert.strictEqual(s2.peMax, 5);
+    assert.strictEqual(s2.sanMax, 10);
+    assert.strictEqual(s2.pdMax, 8);
+    assert.strictEqual(s2.peRound, 1);
+
+    const s5 = calculateMaxStats('Sobrevivente', 0, attrs, { survivorStage: 5 });
+    assert.strictEqual(s5.pvMax, 18);
+    assert.strictEqual(s5.peMax, 8);
+    assert.strictEqual(s5.sanMax, 16);
+    assert.strictEqual(s5.pdMax, 14);
+    assert.strictEqual(s5.peRound, 1);
+
+    // Durão: +4 PV no estágio 2, +6 PV no estágio 3+
+    const d1 = calculateMaxStats('Sobrevivente', 0, attrs, { survivorStage: 1, hasSurvivorDurao: true });
+    assert.strictEqual(d1.pvMax, 10);
+
+    const d2 = calculateMaxStats('Sobrevivente', 0, attrs, { survivorStage: 2, hasSurvivorDurao: true });
+    assert.strictEqual(d2.pvMax, 12 + 4);
+
+    const d3 = calculateMaxStats('Sobrevivente', 0, attrs, { survivorStage: 3, hasSurvivorDurao: true });
+    assert.strictEqual(d3.pvMax, 14 + 6);
+
+    const d5 = calculateMaxStats('Sobrevivente', 0, attrs, { survivorStage: 5, hasSurvivorDurao: true });
+    assert.strictEqual(d5.pvMax, 18 + 6);
+
+    // Ex-sobrevivente após Treinamento Especial preserva Durão
+    const exSurv = calculateMaxStats('Combatente', 5, attrs, { hasSurvivorDurao: true });
+    assert.strictEqual(exSurv.pvMax, 22 + 6);
+
+    // Universitário adiciona +1 no limite de PE/rodada mesmo para Sobrevivente
+    const uniSurv = calculateMaxStats('Sobrevivente', 0, attrs, { survivorStage: 5, hasUniversitario: true });
+    assert.strictEqual(uniSurv.peRound, 2);
+
+    // detectVitalsModifiers detecta hasSurvivorDurao e survivorStage
+    const survSheet: Partial<CharacterSheet> = {
+      classId: 'Sobrevivente',
+      trackId: 'track__sobrevivendo_ao_horror__sobrevivente_durao',
+      survivorStage: 3,
+      nex: 0,
+      attributes: attrs,
+      abilities: [],
+      entityIds: [],
+    };
+    const detected = detectVitalsModifiers(survSheet as CharacterSheet);
+    assert.strictEqual(detected.hasSurvivorDurao, true);
+    assert.strictEqual(detected.survivorStage, 3);
+  });
+
+  it('parseSurvivorTrackAbilities, getTrackDescription, getSurvivorStageMilestone e getSpecialTrainingBenefits', () => {
+    const duraoDesc =
+      'Você é um indivíduo resistente.\n\nEstágio 2 – Durão. Você recebe +4 PV. Quando subir para o 3º estágio, recebe +2 PV.\n\nEstágio 4 – Pancada Forte. Gaste 1 PE para +1d20.';
+    const espertoDesc =
+      'Você é equipado com conhecimento.\n\nEstágio 2 – Esperto. +1 perícia.\n\nEstágio 4 – Entendido. Escolha duas perícias.';
+    const esotericoDesc =
+      'Você possui um sexto sentido.\n\nEstágio 2 – Esotérico. Sente energias.\n\nEstágio 4 – Iniciado. Aprende 1 ritual de 1º círculo.';
+
+    const parsedDurao = parseSurvivorTrackAbilities(duraoDesc);
+    assert.strictEqual(parsedDurao[2]?.title, 'Durão');
+    assert.strictEqual(parsedDurao[4]?.title, 'Pancada Forte');
+
+    const intro = getTrackDescription({
+      id: 't1',
+      category: 'track',
+      subCategory: '',
+      name: 'Durão',
+      bookId: 'sh',
+      bookTitle: 'SH',
+      pageNumber: 32,
+      element: 'Nenhum',
+      summary: '',
+      description: duraoDesc,
+      tags: [],
+    });
+    assert.strictEqual(intro, 'Você é um indivíduo resistente.');
+
+    const espertoEntity: any = { id: 'track_esperto', name: 'Esperto (Sobrevivente)', description: espertoDesc };
+    const esotericoEntity: any = { id: 'track_esoterico', name: 'Esotérico (Sobrevivente)', description: esotericoDesc };
+
+    const m2Esperto = getSurvivorStageMilestone(2, espertoEntity);
+    assert.strictEqual(m2Esperto.needsTrackChoice, true);
+    assert.strictEqual(m2Esperto.needsExtraSkillChoice, true);
+    assert.strictEqual(m2Esperto.trackAbility?.title, 'Esperto');
+
+    const m3 = getSurvivorStageMilestone(3);
+    assert.strictEqual(m3.needsAttributeIncrease, true);
+    assert.strictEqual(m3.maxAttributeCap, 3);
+
+    const m4Esperto = getSurvivorStageMilestone(4, espertoEntity);
+    assert.strictEqual(m4Esperto.needsEntendidoChoices, true);
+    assert.strictEqual(m4Esperto.trackAbility?.title, 'Entendido');
+
+    const m4Esoterico = getSurvivorStageMilestone(4, esotericoEntity);
+    assert.strictEqual(m4Esoterico.needsRitualChoice, true);
+
+    const m5 = getSurvivorStageMilestone(5);
+    assert.strictEqual(m5.grantsCicatrizado, true);
+
+    const combTrain = getSpecialTrainingBenefits('Combatente', 'Durão');
+    assert.strictEqual(combTrain.pvBonus, 8);
+    assert.strictEqual(combTrain.replacesAbilityName, 'Pancada Forte');
+
+    const espTrain = getSpecialTrainingBenefits('Especialista', 'Esperto');
+    assert.strictEqual(espTrain.pvBonus, 4);
+    assert.strictEqual(espTrain.peBonus, 1);
+    assert.strictEqual(espTrain.sanBonus, 4);
+    assert.strictEqual(espTrain.pdBonus, 3);
+    assert.strictEqual(espTrain.freeChoicesCount, 6);
+    assert.strictEqual(espTrain.needsPeritoSkills, true);
+    assert.strictEqual(espTrain.replacesAbilityName, 'Entendido');
+
+    const ocuTrain = getSpecialTrainingBenefits('Ocultista', 'Esotérico');
+    assert.strictEqual(ocuTrain.peBonus, 2);
+    assert.strictEqual(ocuTrain.sanBonus, 8);
+    assert.strictEqual(ocuTrain.pdBonus, 5);
+    assert.deepStrictEqual(ocuTrain.mandatorySkills, ['Ocultismo', 'Vontade']);
+    assert.strictEqual(ocuTrain.freeChoicesCount, 2);
+    assert.strictEqual(ocuTrain.ritualsToChoose, 3);
+    assert.strictEqual(ocuTrain.keepsIniciadoRitualBonus, true);
+  });
+
+  it('Ocultista aprende ritual em TODOS os avanços de NEX (10% a 99%) e Graduado recebe +1 em 10%, 25%, 55% e 85%', () => {
+    assert.strictEqual(getMaxRitualCircleForNex(5), 1);
+    assert.strictEqual(getMaxRitualCircleForNex(20), 1);
+    assert.strictEqual(getMaxRitualCircleForNex(25), 2);
+    assert.strictEqual(getMaxRitualCircleForNex(55), 3);
+    assert.strictEqual(getMaxRitualCircleForNex(85), 4);
+    assert.strictEqual(getMaxRitualCircleForNex(99), 4);
+
+    const allAdvances = [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 99];
+    const graduadoBonusNex = [10, 25, 55, 85];
+    const graduadoTrack: any = { id: 'track__livro_base__ocultista_graduado', name: 'Graduado (Ocultista)', description: '' };
+
+    for (const nex of allAdvances) {
+      const mStandard = getNexMilestone('Ocultista', nex);
+      assert.strictEqual(mStandard.needsRitualChoice, true, `Ocultista em NEX ${nex}% deve escolher ritual`);
+      assert.strictEqual(mStandard.ritualChoicesCount, 1, `Ocultista padrão em NEX ${nex}% deve escolher 1 ritual`);
+      assert.strictEqual(mStandard.maxRitualCircle, getMaxRitualCircleForNex(nex));
+
+      const mGraduado = getNexMilestone('Ocultista', nex, graduadoTrack);
+      assert.strictEqual(mGraduado.needsRitualChoice, true);
+      assert.strictEqual(
+        mGraduado.ritualChoicesCount,
+        graduadoBonusNex.includes(nex) ? 2 : 1,
+        `Graduado em NEX ${nex}%`
+      );
+    }
   });
 });

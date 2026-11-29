@@ -1,7 +1,7 @@
 import './setup';
 import test, { describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import React from 'react';
+import React, { act } from 'react';
 import CreateAgentModal from '../src/components/CreateAgentModal';
 import {
   renderWithProviders,
@@ -56,7 +56,10 @@ describe('Auditoria Completa da Criação Assistida de Agente', () => {
 
         // Toda origem deve conceder exatamente 2 perícias oficiais no total
         const info = getOriginSkillsInfo(orig.trainedSkills);
-        const total = info.originGrantedSkills.length + info.extraOriginChoices;
+        const total =
+          info.originGrantedSkills.length +
+          info.extraOriginChoices +
+          (info.originChoicePairs?.[0]?.length || 0);
         assert.strictEqual(
           total,
           2,
@@ -481,7 +484,7 @@ describe('Auditoria Completa da Criação Assistida de Agente', () => {
 
       // 6. Etapa 6: Habilidade de Estágio 1 - Empenho
       assert.ok(queryByText(/Empenho \(1º Estágio\)/i));
-      assert.ok(queryByText(/NEX 0% \(Estágio 1\)/i));
+      assert.ok(queryByText(/NEX 0% \(Estágio 1\) • Sem Patente \(Civil • 1 item Cat\. I\)/i));
 
       // Finalizar criação
       await fireClick(getByText('Criar Agente Agora'));
@@ -489,12 +492,213 @@ describe('Auditoria Completa da Criação Assistida de Agente', () => {
       assert.ok(createdSheet !== null);
       const sheet = createdSheet as unknown as CharacterSheet;
       assert.strictEqual(sheet.nex, 0, 'Sobrevivente deve iniciar com NEX 0%');
+      assert.strictEqual(sheet.survivorStage, 1, 'Sobrevivente deve iniciar no Estágio 1');
+      assert.strictEqual(sheet.rank, 'Civil', 'Sobrevivente deve ter patente Civil (sem patente da Ordem)');
       assert.strictEqual(sheet.peRound, 1, 'Sobrevivente tem limite 1 de PE por rodada');
       assert.strictEqual(sheet.itemLimits?.cat1, 1, 'Sobrevivente tem limite de 1 item Cat I');
 
       const empenho = sheet.abilities?.find((a) => a.name.includes('Empenho'));
       assert.ok(empenho, 'Deve possuir habilidade Empenho');
       assert.strictEqual(empenho?.cost, '1 PE');
+    });
+
+    test('Ocultista: deve filtrar estritamente 1º círculo na busca, filtrar por elemento e gerar/desativar kit de Componentes Ritualísticos', async () => {
+      let createdWithComponents: CharacterSheet | null = null;
+      const render1 = await renderWithProviders(
+        <CreateAgentModal
+          visible={true}
+          onClose={() => {}}
+          onFinish={(sheet) => {
+            createdWithComponents = sheet;
+          }}
+          originsList={originsList}
+          classesList={classesList}
+          ritualsList={ritualsList}
+        />
+      );
+
+      // Avançar até Etapa 6 como Ocultista
+      await fireClick(render1.getByText('Próximo')); // 2
+      await fireClick(render1.getByText('Próximo')); // 3
+      await fireClick(render1.getByText('Ocultista'));
+      await fireClick(render1.getByText('Próximo')); // 4
+      await fireClick(render1.getByText('Modo Livre'));
+      await fireClick(render1.getByText('Próximo')); // 5
+
+      for (const sk of ['Diplomacia', 'Iniciativa', 'Medicina', 'Percepção']) {
+        await fireClick(render1.getByText(sk));
+      }
+      await fireClick(render1.getByText('Próximo')); // 6
+
+      // 1. Busca por texto NÃO deve exibir ritual de 4º círculo (Alterar Destino) por padrão
+      const ritualSearchInput = render1.getByPlaceholder(/Pesquisar rituais de 1º círculo/i);
+      await changeInputText(ritualSearchInput, 'Alterar Destino');
+      assert.strictEqual(
+        render1.queryByTestId('ritual-card-ritual__livro_base__alterar_destino'),
+        null,
+        'Ritual de 4º círculo deve ficar oculto mesmo durante busca por texto'
+      );
+
+      // Ao ativar "Mostrar outros círculos", deve exibir Alterar Destino
+      await fireClick(render1.getByTestId('btn-toggle-higher-circles'));
+      assert.ok(
+        render1.queryByTestId('ritual-card-ritual__livro_base__alterar_destino'),
+        'Ritual de 4º círculo deve aparecer quando showHigherCircles estiver ativo'
+      );
+
+      // Ocultar outros círculos novamente e limpar busca
+      await fireClick(render1.getByTestId('btn-toggle-higher-circles'));
+      await changeInputText(ritualSearchInput, '');
+      assert.strictEqual(
+        render1.queryByTestId('ritual-card-ritual__livro_base__alterar_destino'),
+        null
+      );
+
+      // 2. Filtro por pílula de Elemento
+      await fireClick(render1.getByTestId('ritual-element-filter-Morte'));
+      assert.ok(render1.queryByTestId('ritual-card-ritual__livro_base__cicatrizacao'));
+      assert.strictEqual(
+        render1.queryByTestId('ritual-card-ritual__livro_base__armadura_de_sangue'),
+        null,
+        'Ritual de Sangue não deve aparecer no filtro Morte'
+      );
+
+      await fireClick(render1.getByTestId('ritual-element-filter-all'));
+
+      // 3. Selecionar Medo (Cinerária) primeiro não gera componente de Medo
+      await fireClick(render1.getByTestId('ritual-card-ritual__livro_base__cineraria'));
+      assert.ok(render1.queryByText(/exceto Medo/i));
+
+      // Selecionar 3 rituais (2 de Morte + 1 de Sangue -> substitui Cinerária pela rotação de 3)
+      await fireClick(render1.getByTestId('ritual-card-ritual__livro_base__cicatrizacao'));
+      await fireClick(render1.getByTestId('ritual-card-ritual__livro_base__decadencia'));
+      await fireClick(render1.getByTestId('ritual-card-ritual__livro_base__armadura_de_sangue'));
+
+      assert.ok(render1.queryByText(/Componentes de: Morte, Sangue/i));
+      await fireClick(render1.getByText('Criar Agente Agora'));
+
+      assert.ok(createdWithComponents !== null);
+      const sheetOn = createdWithComponents as unknown as CharacterSheet;
+      assert.strictEqual(sheetOn.inventory?.length, 2, 'Deve gerar 1 item por elemento único (Morte e Sangue)');
+      const morteComp = sheetOn.inventory?.find((i) => i.name === 'Componentes Ritualísticos de Morte');
+      const sangueComp = sheetOn.inventory?.find((i) => i.name === 'Componentes Ritualísticos de Sangue');
+      assert.ok(morteComp);
+      assert.ok(sangueComp);
+      assert.strictEqual(morteComp?.category, '0');
+      assert.strictEqual(morteComp?.spaces, 1);
+      assert.strictEqual(sangueComp?.category, '0');
+      assert.strictEqual(sangueComp?.spaces, 1);
+
+      render1.unmount();
+
+      // 4. Deve permitir desativar geração de componentes pelo Switch
+      let createdWithoutComponents: CharacterSheet | null = null;
+      const render2 = await renderWithProviders(
+        <CreateAgentModal
+          visible={true}
+          onClose={() => {}}
+          onFinish={(sheet) => {
+            createdWithoutComponents = sheet;
+          }}
+          originsList={originsList}
+          classesList={classesList}
+          ritualsList={ritualsList}
+        />
+      );
+
+      await fireClick(render2.getByText('Próximo')); // 2
+      await fireClick(render2.getByText('Próximo')); // 3
+      await fireClick(render2.getByText('Ocultista'));
+      await fireClick(render2.getByText('Próximo')); // 4
+      await fireClick(render2.getByText('Modo Livre'));
+      await fireClick(render2.getByText('Próximo')); // 5
+
+      for (const sk of ['Diplomacia', 'Iniciativa', 'Medicina', 'Percepção']) {
+        await fireClick(render2.getByText(sk));
+      }
+      await fireClick(render2.getByText('Próximo')); // 6
+
+      await fireClick(render2.getByTestId('ritual-card-ritual__livro_base__cicatrizacao'));
+      await fireClick(render2.getByTestId('ritual-card-ritual__livro_base__decadencia'));
+      await fireClick(render2.getByTestId('ritual-card-ritual__livro_base__armadura_de_sangue'));
+
+      const compSwitch = render2.getByTestId('switch-include-ritual-components');
+      const compCheckbox = (
+        compSwitch.tagName === 'INPUT' ? compSwitch : compSwitch.querySelector('input[type="checkbox"]')
+      ) as HTMLInputElement | null;
+      assert.ok(compCheckbox, 'Switch de componentes ritualísticos deve conter input checkbox');
+      await act(async () => {
+        compCheckbox!.click();
+      });
+
+      await fireClick(render2.getByText('Criar Agente Agora'));
+      assert.ok(createdWithoutComponents !== null);
+      const sheetOff = createdWithoutComponents as unknown as CharacterSheet;
+      assert.strictEqual(sheetOff.inventory?.length, 0, 'Com switch desativado, inventário não recebe componentes');
+    });
+
+    test('Ocultista com Cultista Arrependido: inicia com 10 SAN, exibe aviso de Traços do Outro Lado e lista poderes paranormais imediatamente', async () => {
+      let createdSheet: CharacterSheet | null = null;
+      const { getByText, queryByText, getByPlaceholder, getByTestId, queryByTestId } = await renderWithProviders(
+        <CreateAgentModal
+          visible={true}
+          onClose={() => {}}
+          onFinish={(sheet) => {
+            createdSheet = sheet;
+          }}
+          originsList={originsList}
+          classesList={classesList}
+          ritualsList={ritualsList}
+        />
+      );
+
+      // 1. Identidade -> 2. Origem
+      await fireClick(getByText('Próximo'));
+      const originSearch = getByPlaceholder(/Pesquisar entre as 59 origens/i);
+      await changeInputText(originSearch, 'Cultista Arrependido');
+      await fireClick(getByTestId('origin-card-origin__livro_base__cultista_arrependido'));
+      await fireClick(getByText('Próximo'));
+
+      // 3. Classe Ocultista
+      await fireClick(getByText('Ocultista'));
+      await fireClick(getByText('Próximo'));
+
+      // 4. Atributos
+      await fireClick(getByText('Modo Livre'));
+      await fireClick(getByText('Próximo'));
+
+      // 5. Perícias (Ocultista INT 1 + Ocultismo duplicado = 5 escolhas livres)
+      for (const sk of ['Atletismo', 'Diplomacia', 'Iniciativa', 'Medicina', 'Percepção']) {
+        await fireClick(getByText(sk));
+      }
+      await fireClick(getByText('Próximo'));
+
+      // 6. Etapa 6: deve exibir banner de Traços do Outro Lado com 10 SAN e listar Poderes Paranormais sem busca
+      const cultistaBanner = getByTestId('cultista-arrependido-banner');
+      assert.ok(cultistaBanner);
+      assert.ok(queryByText(/Traços do Outro Lado \(Cultista Arrependido\)/i));
+      assert.ok(queryByText(/10 SAN/i));
+      assert.ok(
+        queryByTestId('create-power-card-power__livro_base__aprender_ritual'),
+        'Poderes Paranormais devem ser listados automaticamente para Cultista Arrependido'
+      );
+
+      // Selecionar Poder Paranormal inicial e 3 rituais
+      await fireClick(getByTestId('create-power-card-power__livro_base__aprender_ritual'));
+      await fireClick(getByTestId('ritual-card-ritual__livro_base__cicatrizacao'));
+      await fireClick(getByTestId('ritual-card-ritual__livro_base__armadura_de_sangue'));
+      await fireClick(getByTestId('ritual-card-ritual__livro_base__decadencia'));
+
+      await fireClick(getByText('Criar Agente Agora'));
+
+      assert.ok(createdSheet !== null);
+      const sheet = createdSheet as unknown as CharacterSheet;
+      assert.strictEqual(sheet.sanMax, 10, 'Ocultista com Cultista Arrependido deve iniciar com metade de 20 = 10 SAN');
+      assert.strictEqual(sheet.sanCurrent, 10);
+      assert.ok(
+        sheet.entityIds.includes('power__livro_base__aprender_ritual'),
+        'Deve incluir o poder paranormal escolhido na criação'
+      );
     });
   });
 });

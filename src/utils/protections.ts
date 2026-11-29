@@ -43,6 +43,7 @@ export interface ProtectionCurse {
   name: string;
   element: 'Conhecimento' | 'Energia' | 'Morte' | 'Sangue';
   defenseBonus?: number;
+  displacementBonusMeters?: number;
   rdGeneralLightOrShield?: number;
   rdGeneralHeavy?: number;
   rdElement?: { element: string; value: number };
@@ -194,6 +195,7 @@ export const OFFICIAL_PROTECTION_CURSES: ProtectionCurse[] = [
     id: 'curse__prot_lepida',
     name: 'Lépida',
     element: 'Energia',
+    displacementBonusMeters: 3,
     description:
       '+10 em Atletismo e +3m de deslocamento. Gastando 2 PE até o fim do turno, ignora terreno difícil, ganha escalada igual ao deslocamento e imunidade a queda de até 9m.',
   },
@@ -330,6 +332,7 @@ export interface EquippedProtectionsResult {
   protectionText: string;
   totalSpaces: number;
   armorPenalty: number;
+  displacementBonusMeters?: number;
   appliedCurses?: string[];
   bodyArmorCount?: number;
   shieldCount?: number;
@@ -341,6 +344,7 @@ interface ProtectionContribution {
   protectionParts: string[];
   totalSpaces: number;
   armorPenalty: number;
+  displacementBonusMeters: number;
   appliedCurses: string[];
 }
 
@@ -349,11 +353,13 @@ function computeProtectionContribution(
   shield?: ProtectionItem | null,
   modifications: string[] = [],
   curses: string[] = [],
-  shieldCurses: string[] = []
+  shieldCurses: string[] = [],
+  options?: { hasTanqueDeGuerra?: boolean }
 ): ProtectionContribution {
   let totalDefenseEquip = 0;
   let totalSpaces = 0;
   let armorPenalty = 0;
+  let displacementBonusMeters = 0;
   const resistances: Record<string, number> = {};
   const protectionParts: string[] = [];
 
@@ -404,6 +410,9 @@ function computeProtectionContribution(
       if (c.defenseBonus) {
         bodyDef += c.defenseBonus;
       }
+      if (c.displacementBonusMeters) {
+        displacementBonusMeters = Math.max(displacementBonusMeters, c.displacementBonusMeters);
+      }
       if (c.rdGeneralLightOrShield || c.rdGeneralHeavy) {
         const val = bodyArmor.type === 'Pesada' ? (c.rdGeneralHeavy || 5) : (c.rdGeneralLightOrShield || 2);
         resistances['Geral'] = (resistances['Geral'] || 0) + val;
@@ -425,7 +434,10 @@ function computeProtectionContribution(
 
     // RD da Proteção Corporal
     const basePhys = bodyArmor.damageReduction?.physical || 0;
-    const effectivePhysicalRd = isBlindada && bodyArmor.type === 'Pesada' ? 5 : basePhys;
+    const tanqueRdBonus =
+      options?.hasTanqueDeGuerra && bodyArmor.type === 'Pesada' ? 2 : 0;
+    const effectivePhysicalRd =
+      (isBlindada && bodyArmor.type === 'Pesada' ? 5 : basePhys) + tanqueRdBonus;
 
     if (effectivePhysicalRd > 0) {
       resistances['Balístico'] = Math.max(resistances['Balístico'] || 0, effectivePhysicalRd);
@@ -472,6 +484,9 @@ function computeProtectionContribution(
     for (const c of resolvedShieldCurses) {
       if (c.defenseBonus) {
         shieldDef += c.defenseBonus;
+      }
+      if (c.displacementBonusMeters) {
+        displacementBonusMeters = Math.max(displacementBonusMeters, c.displacementBonusMeters);
       }
       if (c.rdGeneralLightOrShield) {
         resistances['Geral'] = (resistances['Geral'] || 0) + c.rdGeneralLightOrShield;
@@ -528,6 +543,7 @@ function computeProtectionContribution(
     protectionParts,
     totalSpaces,
     armorPenalty,
+    displacementBonusMeters,
     appliedCurses,
   };
 }
@@ -556,6 +572,7 @@ export function calculateEquippedProtections(
     protectionText: contrib.protectionParts.join(' • '),
     totalSpaces: contrib.totalSpaces,
     armorPenalty: contrib.armorPenalty,
+    displacementBonusMeters: contrib.displacementBonusMeters,
     appliedCurses: contrib.appliedCurses,
   };
 }
@@ -564,11 +581,13 @@ export function calculateEquippedProtections(
  * Calcula os atributos combinados de múltiplas proteções corporais e/ou escudos equipados simultaneamente.
  */
 export function calculateMultipleEquippedProtections(
-  entries: EquippedProtectionEntry[]
+  entries: EquippedProtectionEntry[],
+  options?: { hasTanqueDeGuerra?: boolean }
 ): EquippedProtectionsResult {
   let totalDefenseEquip = 0;
   let totalSpaces = 0;
   let armorPenalty = 0;
+  let displacementBonusMeters = 0;
   let bodyArmorCount = 0;
   let shieldCount = 0;
   const resistances: Record<string, number> = {};
@@ -585,12 +604,13 @@ export function calculateMultipleEquippedProtections(
     else bodyArmorCount += 1;
 
     const contrib = isShield
-      ? computeProtectionContribution(null, entry.prot, mods, curses, curses)
-      : computeProtectionContribution(entry.prot, null, mods, curses);
+      ? computeProtectionContribution(null, entry.prot, mods, curses, curses, options)
+      : computeProtectionContribution(entry.prot, null, mods, curses, undefined, options);
 
     totalDefenseEquip += contrib.totalDefenseEquip;
     totalSpaces += contrib.totalSpaces;
     armorPenalty = Math.min(armorPenalty, contrib.armorPenalty);
+    displacementBonusMeters = Math.max(displacementBonusMeters, contrib.displacementBonusMeters);
 
     for (const [k, val] of Object.entries(contrib.resistances)) {
       if (k === 'Geral') {
@@ -612,6 +632,7 @@ export function calculateMultipleEquippedProtections(
     protectionText: protectionParts.join(' • '),
     totalSpaces,
     armorPenalty,
+    displacementBonusMeters,
     appliedCurses: Array.from(cursesSet),
     bodyArmorCount,
     shieldCount,
@@ -695,6 +716,25 @@ export function resolveProtectionInventoryEntry(it: {
     baseName.toLowerCase().includes('escudo');
   if (found) {
     return { prot: found, mods, curses, isShield };
+  }
+
+  // Elmo do Colosso é vestimenta amaldiçoada que fornece RD 5 (não +5 Defesa do fallback)
+  if (baseName.toLowerCase().includes('elmo do colosso')) {
+    return {
+      prot: {
+        id: 'item__arquivos_secretos_02__elmo_do_colosso',
+        name: baseName || rawName,
+        type: 'Leve',
+        defenseBonus: 0,
+        damageReduction: { physical: 5, description: 'RD 5' },
+        spaces: it.spaces ?? 2,
+        category: it.category || 'III',
+        requiredProficiency: 'Proteções Leves',
+      },
+      mods,
+      curses,
+      isShield: false,
+    };
   }
 
   const details = it.details || '';

@@ -28,10 +28,17 @@ export interface VitalsModifierBreakdown {
 export interface CharacterVitalsOptions {
   className?: string;
   nex?: number;
+  survivorStage?: number;
+  hasSurvivorDurao?: boolean;
   attributes?: CharacterAttributes;
   origin?: string;
   useDeterminationPoints?: boolean;
   hasVitalidadeReforcada?: boolean;
+  hasVitalidadeSofrida?: boolean;
+  hasRacionalidadeInflexivel?: boolean;
+  hasTanqueDeGuerra?: boolean;
+  hasEncararAMorte?: boolean;
+  hasEncararAMorteAffinity?: boolean;
   hasSangueDeFerro?: boolean;
   hasSangueDeFerroAffinity?: boolean;
   hasPotencialAprimorado?: boolean;
@@ -55,7 +62,16 @@ export interface CharacterVitalsOptions {
   hasPolicial?: boolean;
   hasEspecialistaProtecaoLeve?: boolean;
   hasMuitoSorrateiro?: boolean;
+  hasBibliotecarioForcaDoSaber?: boolean;
+  bibliotecarioIntAlreadyApplied?: boolean;
   transcendedCount?: number;
+  monstruosoVariant?: 'combatente' | 'especialista' | 'ocultista' | null;
+  monstruosoAffinity?: ParanormalElement;
+  hasMonstruosoPeSwap?: boolean;
+  monstruosoPeAttrKey?: keyof CharacterAttributes;
+  hasMonstruosoDtSwap?: boolean;
+  isMonstruoso99?: boolean;
+  monstruosoMortePvBonus?: boolean;
 }
 
 export interface CharacterVitalsResult {
@@ -125,11 +141,21 @@ export type AgentRank =
   | 'Oficial de Operações'
   | 'Agente de Elite';
 
+export const RANK_ITEM_LIMITS = {
+  Civil: { cat1: 1, cat2: 0, cat3: 0, cat4: 0, credit: 'Baixo' as const },
+  Recruta: { cat1: 2, cat2: 0, cat3: 0, cat4: 0, credit: 'Baixo' as const },
+  Operador: { cat1: 3, cat2: 1, cat3: 0, cat4: 0, credit: 'Médio' as const },
+  'Agente Especial': { cat1: 3, cat2: 2, cat3: 1, cat4: 0, credit: 'Médio' as const },
+  'Oficial de Operações': { cat1: 3, cat2: 3, cat3: 2, cat4: 1, credit: 'Alto' as const },
+  'Agente de Elite': { cat1: 3, cat2: 3, cat3: 3, cat4: 2, credit: 'Ilimitado' as const },
+} as const;
+
 export interface SkillDefinition {
   name: string;
   attr: keyof CharacterAttributes;
   trainedOnly?: boolean;
   armorPenalty?: boolean;
+  requiresKit?: boolean;
 }
 
 export const OFFICIAL_SKILLS_LIST: SkillDefinition[] = [
@@ -139,9 +165,9 @@ export const OFFICIAL_SKILLS_LIST: SkillDefinition[] = [
   { name: 'Atletismo', attr: 'FOR' },
   { name: 'Atualidades', attr: 'INT' },
   { name: 'Ciências', attr: 'INT', trainedOnly: true },
-  { name: 'Crime', attr: 'AGI', trainedOnly: true, armorPenalty: true },
+  { name: 'Crime', attr: 'AGI', trainedOnly: true, armorPenalty: true, requiresKit: true },
   { name: 'Diplomacia', attr: 'PRE' },
-  { name: 'Enganação', attr: 'PRE' },
+  { name: 'Enganação', attr: 'PRE', requiresKit: true },
   { name: 'Fortitude', attr: 'VIG' },
   { name: 'Furtividade', attr: 'AGI', armorPenalty: true },
   { name: 'Iniciativa', attr: 'AGI' },
@@ -149,7 +175,7 @@ export const OFFICIAL_SKILLS_LIST: SkillDefinition[] = [
   { name: 'Intuição', attr: 'PRE' },
   { name: 'Investigação', attr: 'INT' },
   { name: 'Luta', attr: 'FOR' },
-  { name: 'Medicina', attr: 'INT' },
+  { name: 'Medicina', attr: 'INT', requiresKit: true },
   { name: 'Ocultismo', attr: 'INT', trainedOnly: true },
   { name: 'Percepção', attr: 'PRE' },
   { name: 'Pilotagem', attr: 'AGI', trainedOnly: true },
@@ -159,7 +185,7 @@ export const OFFICIAL_SKILLS_LIST: SkillDefinition[] = [
   { name: 'Religião', attr: 'PRE', trainedOnly: true },
   { name: 'Sobrevivência', attr: 'INT' },
   { name: 'Tática', attr: 'INT', trainedOnly: true },
-  { name: 'Tecnologia', attr: 'INT', trainedOnly: true },
+  { name: 'Tecnologia', attr: 'INT', trainedOnly: true, requiresKit: true },
   { name: 'Vontade', attr: 'PRE' },
 ];
 
@@ -179,6 +205,7 @@ export interface NexMilestone {
   skillTrainingQuota?: number;
   needsAffinityChoice?: boolean;
   needsRitualChoice?: boolean;
+  ritualChoicesCount?: number;
   maxRitualCircle?: number;
   trackAbility?: { title: string; description: string };
   classAbilityUpgrade?: string;
@@ -208,6 +235,100 @@ export function getTenPercentStepCount(nex: number): number {
   return Math.floor(nex / 10);
 }
 
+export function isSurvivorClass(className?: string | null): boolean {
+  return Boolean((className || '').toLowerCase().includes('sobrevivente'));
+}
+
+export function getSurvivorStage(
+  character?: Pick<CharacterSheet, 'survivorStage' | 'nex'> | null
+): number {
+  if (character?.survivorStage && character.survivorStage >= 1) {
+    return Math.min(5, Math.max(1, Math.floor(character.survivorStage)));
+  }
+  return 1;
+}
+
+export function isPossuidoTrack(trackIdOrName?: string | null): boolean {
+  const norm = (trackIdOrName || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  return norm.includes('possuido');
+}
+
+/**
+ * Calcula a reserva máxima de Pontos de Possessão (PP) para a trilha Possuído (SaH p. 29):
+ * PP = 3 + 2 * quantidade de vezes que possui o poder Transcender.
+ */
+export function getPossuidoMaxPp(
+  character?: Pick<CharacterSheet, 'trackId' | 'entityIds' | 'abilities' | 'transcendedCount'> | null,
+  trackName?: string
+): number {
+  if (!character) return 0;
+  if (!isPossuidoTrack(character.trackId) && !isPossuidoTrack(trackName)) {
+    return 0;
+  }
+  const entityTranscenderCount = (character.entityIds || []).filter((id) =>
+    id.toLowerCase().includes('transcender')
+  ).length;
+  const abilityTranscenderCount = (character.abilities || []).filter((ab) =>
+    (ab.name || '').toLowerCase().includes('transcender')
+  ).length;
+  const transcenderCount = Math.max(
+    entityTranscenderCount,
+    abilityTranscenderCount,
+    character.transcendedCount || 0
+  );
+  return 3 + 2 * transcenderCount;
+}
+
+/**
+ * Verifica se o personagem possui Lâmina Maldita (Lâmina Paranormal NEX >= 10% ou habilidade explícita).
+ */
+export function hasLaminaMaldita(
+  character?: Pick<CharacterSheet, 'trackId' | 'nex' | 'abilities' | 'entityIds'> | null,
+  trackName?: string,
+  getEntityById?: (id: string) => CompendiumEntity | undefined
+): boolean {
+  if (!character) return false;
+  const norm = (s?: string | null) =>
+    (s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/_/g, ' ');
+  const nex = character.nex ?? 5;
+  const trackText = norm(`${character.trackId || ''} ${trackName || ''}`);
+  if (trackText.includes('lamina paranormal') && nex >= 10) {
+    return true;
+  }
+  if (
+    (character.abilities || []).some((ab) =>
+      norm(`${ab.name} ${ab.description || ''}`).includes('lamina maldita')
+    )
+  ) {
+    return true;
+  }
+  return (character.entityIds || []).some((id) => {
+    const ent = getEntityById ? getEntityById(id) : undefined;
+    const text = norm(`${id} ${ent?.name || ''} ${ent?.description || ''}`);
+    return text.includes('lamina maldita') || (text.includes('lamina paranormal') && nex >= 10);
+  });
+}
+
+function resolvePeAttrValue(
+  attrs: CharacterAttributes,
+  options?: Partial<CharacterVitalsOptions>
+): number {
+  if (options?.hasRacionalidadeInflexivel && options?.monstruosoPeAttrKey) {
+    return Math.max(attrs.INT, attrs[options.monstruosoPeAttrKey]);
+  }
+  if (options?.monstruosoPeAttrKey) {
+    return attrs[options.monstruosoPeAttrKey];
+  }
+  return options?.hasRacionalidadeInflexivel ? attrs.INT : attrs.PRE;
+}
+
 /**
  * Calcula os ganhos de PV, PE e SAN para um avanço de 5% de NEX.
  * Suporta modificadores opcionais por patamar (Desgarrado, Universitário, Vítima, etc.).
@@ -218,14 +339,15 @@ export function calculateStatIncreases(
   options?: Partial<CharacterVitalsOptions>
 ): StatIncreases {
   const norm = (className || '').toLowerCase();
+  const peAttr = resolvePeAttrValue(attrs, options);
   let basePv = 3;
   let basePe = 3;
   let baseSan = 4;
   let basePd = 4;
   let pvGain = Math.max(1, 3 + attrs.VIG);
-  let peGain = Math.max(1, 3 + attrs.PRE);
+  let peGain = Math.max(1, 3 + peAttr);
   let sanGain = 4;
-  let pdGain = Math.max(1, 4 + attrs.PRE);
+  let pdGain = Math.max(1, 4 + peAttr);
 
   if (norm.includes('combatente')) {
     basePv = 4;
@@ -233,18 +355,18 @@ export function calculateStatIncreases(
     baseSan = 3;
     basePd = 3;
     pvGain = Math.max(1, 4 + attrs.VIG);
-    peGain = Math.max(1, 2 + attrs.PRE);
+    peGain = Math.max(1, 2 + peAttr);
     sanGain = 3;
-    pdGain = Math.max(1, 3 + attrs.PRE);
+    pdGain = Math.max(1, 3 + peAttr);
   } else if (norm.includes('ocultista')) {
     basePv = 2;
     basePe = 4;
     baseSan = 5;
     basePd = 5;
     pvGain = Math.max(1, 2 + attrs.VIG);
-    peGain = Math.max(1, 4 + attrs.PRE);
+    peGain = Math.max(1, 4 + peAttr);
     sanGain = 5;
-    pdGain = Math.max(1, 5 + attrs.PRE);
+    pdGain = Math.max(1, 5 + peAttr);
   } else if (norm.includes('sobrevivente')) {
     basePv = 2;
     basePe = 1;
@@ -257,13 +379,24 @@ export function calculateStatIncreases(
   }
 
   if (options) {
+    if (options.hasVitalidadeSofrida) {
+      basePv = 6;
+      pvGain = Math.max(1, 6 + attrs.VIG);
+    }
     if (options.hasDesgarrado) pvGain += 1;
     if (options.hasCascaGrossa) pvGain += 1;
     if (options.hasVitalidadeReforcada) pvGain += 1;
-    if (options.hasSangueDeFerro) pvGain += options.hasSangueDeFerroAffinity ? 3 : 2;
+    if (options.hasSangueDeFerro) pvGain += 2;
     if (options.hasUniversitario) {
-      peGain += 1;
-      pdGain += 1;
+      const targetNex = (options as { targetNex?: number }).targetNex;
+      const grantsOddNexPe =
+        targetNex === undefined
+          ? true
+          : targetNex >= 15 && targetNex <= 95 && targetNex % 10 === 5;
+      if (grantsOddNexPe) {
+        peGain += 1;
+        pdGain += 1;
+      }
     }
     if (options.hasCombatenteEsforcado) {
       peGain += 1;
@@ -299,7 +432,7 @@ export function calculateStatIncreases(
  * - Desgarrado (Calejado): +1 PV para cada 5% de NEX.
  * - Universitário (Dedicação): +1 PE para cada 5% de NEX e +1 limite de PE por turno.
  * - Vítima (Cicatrizes Psicológicas): +1 SAN para cada 5% de NEX.
- * - Cultista Arrependido: -5 SAN fixa.
+ * - Cultista Arrependido: metade da SAN inicial (-Math.floor(baseSan / 2)).
  */
 export function calculateMaxStats(
   className: string,
@@ -320,46 +453,56 @@ export function calculateMaxStats(
   const totalLevels = nex <= 0 ? 1 : nex >= 99 ? 20 : Math.max(1, Math.floor(nex / 5));
   const extraAdvances = Math.max(0, totalLevels - 1);
 
+  const peAttr = resolvePeAttrValue(attrs, options);
+
   let basePv = 16 + attrs.VIG;
   let pvPerLevel = Math.max(1, 3 + attrs.VIG);
-  let basePe = 3 + attrs.PRE;
-  let pePerLevel = Math.max(1, 3 + attrs.PRE);
+  let basePe = 3 + peAttr;
+  let pePerLevel = Math.max(1, 3 + peAttr);
   let baseSan = 16;
   let sanPerLevel = 4;
-  let basePd = 8 + attrs.PRE;
-  let pdPerLevel = Math.max(1, 4 + attrs.PRE);
+  let basePd = 8 + peAttr;
+  let pdPerLevel = Math.max(1, 4 + peAttr);
+  let survivorStage = 1;
 
   if (isCombatente) {
     basePv = 20 + attrs.VIG;
     pvPerLevel = Math.max(1, 4 + attrs.VIG);
-    basePe = 2 + attrs.PRE;
-    pePerLevel = Math.max(1, 2 + attrs.PRE);
+    basePe = 2 + peAttr;
+    pePerLevel = Math.max(1, 2 + peAttr);
     baseSan = 12;
     sanPerLevel = 3;
-    basePd = 6 + attrs.PRE;
-    pdPerLevel = Math.max(1, 3 + attrs.PRE);
+    basePd = 6 + peAttr;
+    pdPerLevel = Math.max(1, 3 + peAttr);
   } else if (isOcultista) {
     basePv = 12 + attrs.VIG;
     pvPerLevel = Math.max(1, 2 + attrs.VIG);
-    basePe = 4 + attrs.PRE;
-    pePerLevel = Math.max(1, 4 + attrs.PRE);
+    basePe = 4 + peAttr;
+    pePerLevel = Math.max(1, 4 + peAttr);
     baseSan = 20;
     sanPerLevel = 5;
-    basePd = 10 + attrs.PRE;
-    pdPerLevel = Math.max(1, 5 + attrs.PRE);
+    basePd = 10 + peAttr;
+    pdPerLevel = Math.max(1, 5 + peAttr);
   } else if (isSobrevivente) {
-    const stage = nex <= 0 ? 1 : Math.min(5, Math.max(1, Math.floor(nex / 5)));
+    survivorStage = options?.survivorStage
+      ? Math.min(5, Math.max(1, Math.floor(options.survivorStage)))
+      : 1;
     basePv = 8 + attrs.VIG;
     pvPerLevel = 2;
-    basePe = 2 + attrs.PRE;
+    basePe = 2 + peAttr;
     pePerLevel = 1;
     baseSan = 8;
     sanPerLevel = 2;
-    basePd = 4 + attrs.PRE;
+    basePd = 4 + peAttr;
     pdPerLevel = 2;
   }
 
-  const actualExtraAdvances = isSobrevivente && nex <= 0 ? 0 : extraAdvances;
+  if (options?.hasVitalidadeSofrida) {
+    basePv = 24 + attrs.VIG;
+    pvPerLevel = Math.max(1, 6 + attrs.VIG);
+  }
+
+  const actualExtraAdvances = isSobrevivente ? Math.max(0, survivorStage - 1) : extraAdvances;
 
   const pvFromNex = actualExtraAdvances * pvPerLevel;
   const peFromNex = actualExtraAdvances * pePerLevel;
@@ -414,6 +557,7 @@ export function calculateMaxStats(
   const hasSensitivo = Boolean(options?.hasSensitivo);
   const hasEspecialistaProtecaoLeve = Boolean(options?.hasEspecialistaProtecaoLeve);
   const hasMuitoSorrateiro = Boolean(options?.hasMuitoSorrateiro);
+  const hasBibliotecarioForcaDoSaber = Boolean(options?.hasBibliotecarioForcaDoSaber);
 
   const pvBonuses: VitalsModifierBreakdown[] = [];
   const peBonuses: VitalsModifierBreakdown[] = [];
@@ -430,10 +574,9 @@ export function calculateMaxStats(
     skillBonuses['Fortitude'] = (skillBonuses['Fortitude'] || 0) + 2;
   }
 
-  // 2. Sangue de Ferro: +2 PV por 5% de NEX (com afinidade: +3 PV por 5% de NEX e +5 em Fortitude)
+  // 2. Sangue de Ferro: +2 PV por 5% de NEX (com afinidade: mantém +2 PV/NEX, +5 em Fortitude e imune a venenos/doenças)
   if (hasSangueDeFerro) {
-    const perStep = hasSangueDeFerroAffinity ? 3 : 2;
-    const val = nexSteps * perStep;
+    const val = nexSteps * 2;
     pvBonuses.push({
       name: hasSangueDeFerroAffinity ? 'Sangue de Ferro (Afinidade)' : 'Sangue de Ferro',
       value: val,
@@ -461,6 +604,17 @@ export function calculateMaxStats(
     pvBonuses.push({ name: 'Mergulhador', value: 5 });
   }
 
+  // 5.1. Durão (Trilha de Sobrevivente - SH p. 32): +4 PV no 2º estágio e +2 PV adicionais no 3º estágio
+  if (options?.hasSurvivorDurao) {
+    if (isSobrevivente) {
+      if (survivorStage >= 2) {
+        pvBonuses.push({ name: 'Durão', value: survivorStage >= 3 ? 6 : 4 });
+      }
+    } else {
+      pvBonuses.push({ name: 'Durão', value: options?.survivorStage === 2 ? 4 : 6 });
+    }
+  }
+
   // 6. Potencial Aprimorado: +1 PE por nível/passo de NEX (com afinidade: +2 PE)
   if (hasPotencialAprimorado) {
     const perStep = hasPotencialAprimoradoAffinity ? 2 : 1;
@@ -485,9 +639,9 @@ export function calculateMaxStats(
     peBonuses.push({ name: 'Combatente Esforçado', value: val });
   }
 
-  // 9. Universitário: +1 PE para cada 5% de NEX e +1 limite de PE por turno
+  // 9. Universitário (LB p. 31): +1 PE inicial (5% NEX) e +1 PE adicional apenas em NEX ímpares (15, 25, ..., 95 -> +10 em 99%) + +1 limite PE/turno
   if (hasUniversitario) {
-    const val = nexSteps * 1;
+    const val = 1 + Math.floor(Math.max(0, nexSteps - 1) / 2);
     peBonuses.push({ name: 'Universitário (Dedicação)', value: val });
   }
 
@@ -496,15 +650,26 @@ export function calculateMaxStats(
     peBonuses.push({ name: 'Personalidade Esotérica', value: 3 });
   }
 
+  // 10.1 Bibliotecário 99% (A Força do Saber - SH p. 25): +1 INT e soma esse INT efetivo no total de PE
+  if (hasBibliotecarioForcaDoSaber) {
+    const effectiveBibInt = Math.max(
+      0,
+      (attrs.INT ?? 0) + (options?.bibliotecarioIntAlreadyApplied ? 0 : 1)
+    );
+    if (effectiveBibInt > 0) {
+      peBonuses.push({ name: 'Bibliotecário (A Força do Saber)', value: effectiveBibInt });
+    }
+  }
+
   // 11. Vítima: +1 SAN para cada 5% de NEX
   if (hasVitima) {
     const val = nexSteps * 1;
     sanBonuses.push({ name: 'Vítima (Cicatrizes Psicológicas)', value: val });
   }
 
-  // 12. Cultista Arrependido: -5 SAN fixa
+  // 12. Cultista Arrependido: metade da Sanidade inicial normal (Livro Base p. 28)
   if (hasCultistaArrependido) {
-    sanBonuses.push({ name: 'Cultista Arrependido', value: -5 });
+    sanBonuses.push({ name: 'Cultista Arrependido', value: -Math.floor(baseSan / 2) });
   }
 
   // 13. Adaptação Climática: +2 em Fortitude
@@ -571,6 +736,16 @@ export function calculateMaxStats(
     skillBonuses['Furtividade'] = (skillBonuses['Furtividade'] || 0) + 3;
   }
 
+  // 22. Tanque de Guerra: +2 na Defesa quando usando proteção pesada
+  if (options?.hasTanqueDeGuerra) {
+    defenseBonusFromPowers += 2;
+  }
+
+  // 23. Monstruoso (Combatente - SaH p. 18): Morte soma FOR nos PV máximos
+  if (options?.monstruosoMortePvBonus && attrs.FOR) {
+    pvBonuses.push({ name: 'Ser Amaldiçoado (Morte)', value: attrs.FOR });
+  }
+
   const totalPvBonuses = pvBonuses.reduce((acc, b) => acc + b.value, 0);
   const totalPeBonuses = peBonuses.reduce((acc, b) => acc + b.value, 0);
   const totalSanBonuses = sanBonuses.reduce((acc, b) => acc + b.value, 0);
@@ -581,14 +756,23 @@ export function calculateMaxStats(
 
   const pvMax = Math.max(1, basePv + pvFromNex + totalPvBonuses);
   const peMax = Math.max(1, basePe + peFromNex + totalPeBonuses);
-  const sanMax = Math.max(1, baseSan + sanFromNex + totalSanBonuses);
+  const sanMax = options?.isMonstruoso99
+    ? 1
+    : Math.max(1, baseSan + sanFromNex + totalSanBonuses);
   const pdMax = Math.max(1, basePd + pdFromNex + totalPdBonuses);
 
-  let peRound = getPeRoundLimit(nex);
+  let peRound = isSobrevivente ? 1 : getPeRoundLimit(nex);
   if (hasUniversitario) {
     peRound += 1;
   }
-  const dtRituals = 10 + peRound + attrs.PRE;
+  const dtAttr =
+    options?.hasMonstruosoDtSwap && options?.monstruosoPeAttrKey
+      ? attrs[options.monstruosoPeAttrKey]
+      : attrs.PRE;
+  const dtRituals = 10 + peRound + dtAttr;
+  if (options?.hasEncararAMorte) {
+    peRound += options.hasEncararAMorteAffinity ? 3 : 1;
+  }
   const defense = 10 + attrs.AGI;
 
   return {
@@ -645,6 +829,11 @@ export function detectVitalsModifiers(
   let hasPolicial = originStr.includes('policial') || originStr.includes('patrulha');
 
   let hasVitalidadeReforcada = false;
+  let hasVitalidadeSofrida = false;
+  let hasRacionalidadeInflexivel = false;
+  let hasTanqueDeGuerraPower = false;
+  let hasEncararAMorte = false;
+  let hasEncararAMorteAffinity = false;
   let hasSangueDeFerro = false;
   let hasSangueDeFerroAffinity = false;
   let hasPotencialAprimorado = false;
@@ -662,9 +851,12 @@ export function detectVitalsModifiers(
   let hasSensitivo = false;
   let hasEspecialistaProtecaoLevePower = false;
   let hasMuitoSorrateiro = false;
+  let hasSurvivorDurao = false;
+  let hasBibliotecarioForcaDoSaber = false;
 
   const checkTextForPowers = (name: string, desc: string) => {
     const n = norm(name);
+    const nDash = n.replace(/[–—]/g, '-');
     const d = norm(desc);
 
     if (n.includes('calejado') || d.includes('calejado') || n.includes('desgarrado')) {
@@ -688,6 +880,24 @@ export function detectVitalsModifiers(
 
     if (n.includes('vitalidade reforcada')) {
       hasVitalidadeReforcada = true;
+    }
+    if (n.includes('vitalidade sofrida')) {
+      hasVitalidadeSofrida = true;
+    }
+    if (n.includes('racionalidade inflexivel')) {
+      hasRacionalidadeInflexivel = true;
+    }
+    if (n.includes('tanque de guerra')) {
+      hasTanqueDeGuerraPower = true;
+    }
+    if (n.includes('encarar a morte')) {
+      hasEncararAMorte = true;
+      if (
+        n.includes('afinidade') ||
+        (character.affinity === 'Morte' && (character.nex ?? 0) >= 50)
+      ) {
+        hasEncararAMorteAffinity = true;
+      }
     }
     if (n.includes('sangue de ferro')) {
       hasSangueDeFerro = true;
@@ -756,6 +966,18 @@ export function detectVitalsModifiers(
     if (n.includes('muito sorrateiro') || d.includes('muito sorrateiro')) {
       hasMuitoSorrateiro = true;
     }
+    if (n.includes('a forca do saber')) {
+      hasBibliotecarioForcaDoSaber = true;
+    }
+    if (
+      n === 'durao' ||
+      nDash.includes('estagio 2 - durao') ||
+      n.includes('durao (estagio 2)') ||
+      n.includes('durao (2o estagio)') ||
+      n.includes('durao (2º estagio)')
+    ) {
+      hasSurvivorDurao = true;
+    }
   };
 
   if (character.abilities && Array.isArray(character.abilities)) {
@@ -776,6 +998,12 @@ export function detectVitalsModifiers(
   if (trackStr.includes('tropa de choque') && (character.nex ?? 5) >= 10) {
     hasCascaGrossa = true;
   }
+  if (trackStr.includes('durao')) {
+    hasSurvivorDurao = true;
+  }
+  if (trackStr.includes('bibliotecario') && (character.nex ?? 5) >= 99) {
+    hasBibliotecarioForcaDoSaber = true;
+  }
 
   const wearsLightProtection =
     (character.inventory || []).some((item) => {
@@ -787,17 +1015,81 @@ export function detectVitalsModifiers(
       );
     }) || norm(character.protection).includes('protecao leve');
 
+  const wearsHeavyProtection =
+    (character.inventory || []).some((item) => {
+      if (item.equipped === false || (item.quantity ?? 1) <= 0) return false;
+      const itemNorm = norm(`${item.name || ''} ${item.details || ''} ${item.justification || ''}`);
+      return (
+        itemNorm.includes('protecao pesada') ||
+        (item.itemType === 'protecao' && itemNorm.includes('pesada'))
+      );
+    }) || norm(character.protection).includes('protecao pesada');
+
   const hasEspecialistaProtecaoLeve = hasEspecialistaProtecaoLevePower && wearsLightProtection;
+  const hasTanqueDeGuerra = hasTanqueDeGuerraPower && wearsHeavyProtection;
 
   const classEnt = getEntityById && character.classId ? getEntityById(character.classId) : null;
   const className = classEnt?.name || character.classId || 'Especialista';
+  const normClass = norm(className);
+  const nexVal = character.nex ?? 5;
+
+  // Trilha Monstruoso (Combatente SaH p. 18, Especialista/Ocultista AS#07)
+  const isMonstruoso = trackStr.includes('monstruoso');
+  let monstruosoVariant: 'combatente' | 'especialista' | 'ocultista' | null = null;
+  if (isMonstruoso) {
+    if (
+      trackStr.includes('combatente') ||
+      (!trackStr.includes('especialista') && !trackStr.includes('ocultista') && normClass.includes('combatente'))
+    ) {
+      monstruosoVariant = 'combatente';
+    } else if (
+      trackStr.includes('especialista') ||
+      (!trackStr.includes('combatente') && !trackStr.includes('ocultista') && normClass.includes('especialista'))
+    ) {
+      monstruosoVariant = 'especialista';
+    } else if (
+      trackStr.includes('ocultista') ||
+      (!trackStr.includes('combatente') && !trackStr.includes('especialista') && normClass.includes('ocultista'))
+    ) {
+      monstruosoVariant = 'ocultista';
+    }
+  }
+
+  const monstruosoAffinity = character.affinity;
+  const normAffinity = norm(monstruosoAffinity);
+  const ELEMENT_TO_ATTR_KEY: Record<string, keyof CharacterAttributes> = {
+    sangue: 'FOR',
+    morte: 'VIG',
+    conhecimento: 'INT',
+    energia: 'AGI',
+  };
+  const affinityAttrKey = ELEMENT_TO_ATTR_KEY[normAffinity];
+  const monstruosoMortePvBonus =
+    monstruosoVariant === 'combatente' && nexVal >= 10 && normAffinity === 'morte';
+
+  const hasMonstruosoPeSwap = Boolean(
+    affinityAttrKey &&
+      ((monstruosoVariant === 'combatente' && nexVal >= 40) ||
+        ((monstruosoVariant === 'especialista' || monstruosoVariant === 'ocultista') && nexVal >= 10))
+  );
+  const monstruosoPeAttrKey = hasMonstruosoPeSwap ? affinityAttrKey : undefined;
+  const hasMonstruosoDtSwap = Boolean(
+    monstruosoVariant === 'ocultista' && nexVal >= 10 && affinityAttrKey
+  );
+  const isMonstruoso99 = isMonstruoso && nexVal >= 99;
 
   return {
     className,
     nex: character.nex ?? 5,
+    survivorStage: character.survivorStage,
     attributes: character.attributes,
     origin: originEnt?.name || character.originId,
     hasVitalidadeReforcada,
+    hasVitalidadeSofrida,
+    hasRacionalidadeInflexivel,
+    hasTanqueDeGuerra,
+    hasEncararAMorte,
+    hasEncararAMorteAffinity,
     hasSangueDeFerro,
     hasSangueDeFerroAffinity,
     hasPotencialAprimorado,
@@ -821,6 +1113,15 @@ export function detectVitalsModifiers(
     hasPolicial,
     hasEspecialistaProtecaoLeve,
     hasMuitoSorrateiro,
+    hasSurvivorDurao,
+    hasBibliotecarioForcaDoSaber,
+    monstruosoVariant,
+    monstruosoAffinity,
+    hasMonstruosoPeSwap,
+    monstruosoPeAttrKey,
+    hasMonstruosoDtSwap,
+    isMonstruoso99,
+    monstruosoMortePvBonus,
   };
 }
 
@@ -881,12 +1182,222 @@ export function getTrackDescription(track?: CompendiumEntity | null): string {
   if (!track) return '';
   const desc = track.description || '';
   if (desc) {
-    const parts = desc.split(/(?:NEX\s*)?\b\d+%\s*[-–—]/i);
+    const parts = desc.split(/(?:NEX\s*)?\b\d+%\s*[-–—]|(?:Est[áa]gio\s*\d+\s*[-–—])/i);
     if (parts && parts[0] && parts[0].trim().length > 10) {
       return parts[0].replace(/\s+/g, ' ').trim();
     }
   }
   return (track.summary || desc || '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Extrai as habilidades de uma trilha de Sobrevivente por Estágio (Estágio 2, Estágio 4, etc.)
+ */
+export function parseSurvivorTrackAbilities(
+  trackDescription: string
+): Record<number, { title: string; description: string }> {
+  const result: Record<number, { title: string; description: string }> = {};
+  if (!trackDescription) return result;
+
+  const pattern =
+    /Est[áa]gio\s*(\d+)\s*[-–—]\s*([^.\n]+)[.:]?\s*([\s\S]*?)(?=(?:Est[áa]gio\s*\d+\s*[-–—]|$))/gi;
+  let match;
+
+  while ((match = pattern.exec(trackDescription)) !== null) {
+    const stageVal = parseInt(match[1], 10);
+    const title = match[2].trim();
+    const desc = match[3].trim();
+    result[stageVal] = { title, description: desc };
+  }
+
+  return result;
+}
+
+export interface SurvivorStageMilestone {
+  stage: number;
+  title: string;
+  description: string;
+  needsTrackChoice?: boolean;
+  needsAttributeIncrease?: boolean;
+  maxAttributeCap?: number;
+  needsExtraSkillChoice?: boolean;
+  needsEntendidoChoices?: boolean;
+  needsRitualChoice?: boolean;
+  grantsCicatrizado?: boolean;
+  trackAbility?: { title: string; description: string };
+}
+
+/**
+ * Retorna as regras e seleções oficiais para cada Estágio de Sobrevivente (SH p. 31–33)
+ */
+export function getSurvivorStageMilestone(
+  targetStage: number,
+  trackEntity?: CompendiumEntity
+): SurvivorStageMilestone {
+  const normTrack = ((trackEntity?.name || '') + ' ' + (trackEntity?.id || ''))
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const parsed = trackEntity?.description ? parseSurvivorTrackAbilities(trackEntity.description) : {};
+
+  switch (targetStage) {
+    case 2: {
+      const milestone: SurvivorStageMilestone = {
+        stage: 2,
+        title: '2º Estágio: Escolha de Trilha',
+        description:
+          'Você escolhe uma Trilha de Sobrevivente (Durão, Esperto ou Esotérico) e recebe sua habilidade de 2º estágio.',
+        needsTrackChoice: true,
+        trackAbility: parsed[2],
+      };
+      if (normTrack.includes('esperto')) {
+        milestone.needsExtraSkillChoice = true;
+      }
+      return milestone;
+    }
+    case 3:
+      return {
+        stage: 3,
+        title: '3º Estágio: Aumento de Atributo',
+        description:
+          'Aumente um atributo à sua escolha em +1 (máximo 3). Se aumentar Intelecto, recebe +1 perícia treinada.',
+        needsAttributeIncrease: true,
+        maxAttributeCap: 3,
+      };
+    case 4: {
+      const milestone: SurvivorStageMilestone = {
+        stage: 4,
+        title: '4º Estágio: Habilidade de Trilha',
+        description:
+          'Você recebe a habilidade de 4º estágio da sua Trilha de Sobrevivente.',
+        trackAbility: parsed[4],
+      };
+      if (normTrack.includes('esperto')) {
+        milestone.needsEntendidoChoices = true;
+      }
+      if (normTrack.includes('esoterico')) {
+        milestone.needsRitualChoice = true;
+      }
+      return milestone;
+    }
+    case 5:
+      return {
+        stage: 5,
+        title: '5º Estágio: Cicatrizado',
+        description:
+          'Você sobreviveu a horrores extremos e recebe a habilidade Cicatrizado.',
+        grantsCicatrizado: true,
+      };
+    default:
+      return {
+        stage: targetStage,
+        title: `${targetStage}º Estágio: Sobrevivente`,
+        description: 'Avanço de estágio do Sobrevivente.',
+      };
+  }
+}
+
+export type SpecialTrainingTargetClass = 'Combatente' | 'Especialista' | 'Ocultista';
+
+export interface SpecialTrainingBenefits {
+  targetClass: SpecialTrainingTargetClass;
+  pvBonus: number;
+  peBonus: number;
+  sanBonus: number;
+  pdBonus: number;
+  mandatorySkills: string[];
+  choiceGroups: Array<{ options: string[]; selectCount: number }>;
+  freeChoicesCount: number;
+  ritualsToChoose: number;
+  needsPeritoSkills: boolean;
+  replacesAbilityName?: string;
+  abilityDiscountNote?: string;
+  keepsIniciadoRitualBonus?: boolean;
+}
+
+/**
+ * Retorna os benefícios canônicos da transição de Sobrevivente para uma classe oficial
+ * via Treinamento Especial (Sobrevivendo ao Horror p. 33).
+ */
+export function getSpecialTrainingBenefits(
+  targetClass: SpecialTrainingTargetClass,
+  currentTrackName?: string
+): SpecialTrainingBenefits {
+  const normTrack = (currentTrackName || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  if (targetClass === 'Combatente') {
+    const benefits: SpecialTrainingBenefits = {
+      targetClass: 'Combatente',
+      pvBonus: 8,
+      peBonus: 0,
+      sanBonus: 0,
+      pdBonus: 0,
+      mandatorySkills: [],
+      choiceGroups: [
+        { options: ['Luta', 'Pontaria'], selectCount: 1 },
+        { options: ['Fortitude', 'Reflexos'], selectCount: 1 },
+      ],
+      freeChoicesCount: 0,
+      ritualsToChoose: 0,
+      needsPeritoSkills: false,
+    };
+    if (normTrack.includes('durao')) {
+      benefits.replacesAbilityName = 'Pancada Forte';
+      benefits.abilityDiscountNote = 'Reduz o custo de Ataque Especial em -1 PE (1 PE para +5)';
+    }
+    return benefits;
+  }
+
+  if (targetClass === 'Especialista') {
+    const benefits: SpecialTrainingBenefits = {
+      targetClass: 'Especialista',
+      pvBonus: 4,
+      peBonus: 1,
+      sanBonus: 4,
+      pdBonus: 3,
+      mandatorySkills: [],
+      choiceGroups: [],
+      freeChoicesCount: 6,
+      ritualsToChoose: 0,
+      needsPeritoSkills: true,
+    };
+    if (normTrack.includes('esperto')) {
+      benefits.replacesAbilityName = 'Entendido';
+      benefits.abilityDiscountNote = 'Reduz o custo de Perito em -1 PE (1 PE para +1d6)';
+    }
+    return benefits;
+  }
+
+  // Ocultista
+  const benefits: SpecialTrainingBenefits = {
+    targetClass: 'Ocultista',
+    pvBonus: 0,
+    peBonus: 2,
+    sanBonus: 8,
+    pdBonus: 5,
+    mandatorySkills: ['Ocultismo', 'Vontade'],
+    choiceGroups: [],
+    freeChoicesCount: 2,
+    ritualsToChoose: 3,
+    needsPeritoSkills: false,
+  };
+  if (normTrack.includes('esoterico')) {
+    benefits.keepsIniciadoRitualBonus = true;
+  }
+  return benefits;
+}
+
+/**
+ * Retorna o círculo máximo de ritual acessível para um Ocultista conforme seu NEX (Livro Base p. 42)
+ */
+export function getMaxRitualCircleForNex(nex: number): 1 | 2 | 3 | 4 {
+  if (nex >= 85) return 4;
+  if (nex >= 55) return 3;
+  if (nex >= 25) return 2;
+  return 1;
 }
 
 /**
@@ -1120,6 +1631,16 @@ export function getNexMilestone(
   const officialClassPowerNex = [15, 30, 45, 50, 60, 75, 90];
   const hasOfficialClassPower = officialClassPowerNex.includes(targetNex);
 
+  // Livro Base p. 42 & 45: Ocultista aprende 1 ritual em TODOS os avanços de NEX (>= 10%);
+  // Trilha Graduado (Saber Ampliado) concede +1 ritual adicional em 10% e sempre que desbloqueia um novo círculo (25%, 55%, 85%).
+  if (norm.includes('ocultista') && targetNex >= 10) {
+    milestone.needsRitualChoice = true;
+    milestone.maxRitualCircle = getMaxRitualCircleForNex(targetNex);
+    const normTrack = ((trackEntity?.name || '') + ' ' + (trackEntity?.id || '')).toLowerCase();
+    const isGraduado = normTrack.includes('graduado');
+    milestone.ritualChoicesCount = isGraduado && [10, 25, 55, 85].includes(targetNex) ? 2 : 1;
+  }
+
   if (options?.transcendEvery5Nex) {
     milestone.isTranscendRuleActive = true;
     milestone.canTranscend = true;
@@ -1219,6 +1740,8 @@ export function getClassSkillRules(
 export function getOriginSkillsInfo(trainedSkillsText?: string): {
   originGrantedSkills: string[];
   extraOriginChoices: number;
+  originChoicePairs?: string[][];
+  originRestrictedChoices?: string[];
 } {
   if (!trainedSkillsText) {
     return { originGrantedSkills: [], extraOriginChoices: 2 };
@@ -1247,12 +1770,48 @@ export function getOriginSkillsInfo(trainedSkillsText?: string): {
     return { originGrantedSkills: [], extraOriginChoices: 2 };
   }
 
-  // Mais de 2 detectadas (origens com escolhas alternativas no texto de trainedSkills)
+  // Mais de 2 detectadas (origens com escolhas condicionais no texto de trainedSkills)
+  const lower = text.toLowerCase();
   if (
-    text.toLowerCase().includes('ocultismo e 1 perícia') ||
-    text.toLowerCase().includes('ocultismo e uma perícia')
+    lower.includes('ocultismo e 1 perícia') ||
+    lower.includes('ocultismo e uma perícia')
   ) {
-    return { originGrantedSkills: ['Ocultismo'], extraOriginChoices: 1 };
+    const restricted = list.filter((s) => s !== 'Ocultismo');
+    return {
+      originGrantedSkills: ['Ocultismo'],
+      extraOriginChoices: 1,
+      originRestrictedChoices: restricted.length > 0 ? restricted : ['Fortitude', 'Vontade', 'Reflexos'],
+    };
+  }
+
+  // Pares exclusivos (ex.: "Escolha entre Luta e Fortitude ou Pontaria e Reflexos" — Treinado pela Hell Hunters)
+  if (lower.includes(' ou ') && list.length >= 4) {
+    const parts = text.split(/\bou\b/i);
+    if (parts.length === 2) {
+      const extractFromPart = (part: string) =>
+        OFFICIAL_SKILLS_LIST.map((sk) => {
+          const rx = new RegExp(
+            '(?:^|[^a-zA-ZáàâãéèêíïóôõöúçñÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇÑ])(' +
+              sk.name +
+              ')(?:[^a-zA-ZáàâãéèêíïóôõöúçñÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇÑ]|$)',
+            'i'
+          );
+          const match = rx.exec(part);
+          return match ? { name: sk.name, index: match.index } : null;
+        })
+          .filter((item): item is { name: string; index: number } => item !== null)
+          .sort((a, b) => a.index - b.index)
+          .map((item) => item.name);
+      const pairA = extractFromPart(parts[0]);
+      const pairB = extractFromPart(parts[1]);
+      if (pairA.length === 2 && pairB.length === 2) {
+        return {
+          originGrantedSkills: [],
+          extraOriginChoices: 0,
+          originChoicePairs: [pairA, pairB],
+        };
+      }
+    }
   }
 
   return { originGrantedSkills: [], extraOriginChoices: 2 };
@@ -1622,7 +2181,8 @@ export function confirmUnmetPrerequisites(
  */
 export function applyCanonicalSkillGrant(
   skills: Record<string, CharacterSkillEntry>,
-  skillName: string
+  skillName: string,
+  alreadyTrainedBonus: number = 2
 ): Record<string, CharacterSkillEntry> {
   const baseSkills = skills || {};
   const current = baseSkills[skillName];
@@ -1643,12 +2203,44 @@ export function applyCanonicalSkillGrant(
   const updatedEntry: CharacterSkillEntry = {
     ...current,
     degree: current.degree,
-    bonus: (current.bonus || 0) + 2,
+    bonus: (current.bonus || 0) + alreadyTrainedBonus,
   };
   return {
     ...baseSkills,
     [skillName]: updatedEntry,
   };
+}
+
+/**
+ * Retorna o bônus canônico (+5 ou padrão +2) quando a perícia concedida já é treinada,
+ * com base na frase específica da habilidade (ex.: "Meus Bebês" e "Laboratório de Campo" concedem +5).
+ */
+export function getCanonicalSkillGrantBonus(
+  description?: string,
+  abilityName?: string,
+  skillName?: string
+): number {
+  const cleanDesc = (description || '').replace(/\s+/g, ' ').trim();
+  if (!cleanDesc) return 2;
+
+  const lowerName = (abilityName || '').toLowerCase();
+  const sentences = cleanDesc.split(/(?<=[.!?\n])\s+/);
+
+  for (const sentence of sentences) {
+    const sLower = sentence.toLowerCase();
+    if (skillName && !sLower.includes(skillName.toLowerCase())) continue;
+    if (/recebe\s*\+5\s*(?:nela|nessa\s+per[íi]cia|em)/i.test(sentence)) {
+      return 5;
+    }
+  }
+
+  if (
+    (lowerName.includes('meus beb') || lowerName.includes('laborat')) &&
+    /recebe\s*\+5\s*nela/i.test(cleanDesc)
+  ) {
+    return 5;
+  }
+  return 2;
 }
 
 /**
@@ -1713,10 +2305,10 @@ export function extractCanonicalSkillGrants(
       continue;
     }
 
-    // 2. Concessão direta de treinamento em perícia única ("Você recebe treinamento em X")
+    // 2. Concessão direta de treinamento em perícia única ("Você recebe treinamento em [uma] X")
     for (const sk of OFFICIAL_SKILLS_LIST) {
       const trainRx = new RegExp(
-        `(?:recebe|ganha|concede|torna-se)\\s+(?:treinamento\\s+(?:em|na\\s+per[íi]cia)|treinado\\s+(?:em|na\\s+per[íi]cia))\\s+${sk.name}(?:[^a-zA-ZáàâãéèêíïóôõöúçñÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇÑ]|$)`,
+        `(?:recebe|ganha|concede|torna-se)\\s+(?:treinamento\\s+(?:em|na\\s+per[íi]cia)|treinado\\s+(?:em|na\\s+per[íi]cia))\\s+(?:uma?\\s+)?${sk.name}(?:[^a-zA-ZáàâãéèêíïóôõöúçñÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇÑ]|$)`,
         'i'
       );
       const bonusRx = new RegExp(
@@ -1825,10 +2417,22 @@ export function checkRitualPrerequisites(
  */
 export interface PassiveAbilityBonusesResult {
   skillBonuses: Record<string, number>;
+  skillAttributeOverrides?: Record<string, keyof CharacterAttributes>;
   defenseOtherBonus: number;
   loadBonus: number;
   hasInventarioOrganizado: boolean;
+  hasInventarioOtimizado?: boolean;
+  hasMochileiro?: boolean;
+  hasTanqueDeGuerra?: boolean;
+  encararAMortePeBonus?: number;
+  intAttributeBonus?: number;
+  forAttributeBonus?: number;
+  agiAttributeBonus?: number;
+  preAttributeBonus?: number;
+  ritualDtBonus?: number;
+  hasTeoricoDaConspiracao?: boolean;
   hasCascaGrossa: boolean;
+  hasMonstruosoEnergiaBlockRd?: boolean;
   hasMagnata: boolean;
   displacementBonusMeters: number;
   resistancesList: string[];
@@ -1847,7 +2451,7 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
 
   const vitals = calculateCharacterVitals(character, getEntityById);
   const skillBonuses: Record<string, number> = { ...(vitals.skillBonuses || {}) };
-  const defenseOtherBonus = vitals.defenseBonusFromPowers || 0;
+  let defenseOtherBonus = vitals.defenseBonusFromPowers || 0;
 
   const addSkillBonus = (skillName: string, delta: number) => {
     skillBonuses[skillName] = (skillBonuses[skillName] || 0) + delta;
@@ -1882,6 +2486,20 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
   }
   if (originStr.includes('profetizado') || originStr.includes('luta ou fuga')) {
     addSkillBonus('Vontade', 2);
+  }
+
+  // Cindy (Aliada - AS#03): +5 em Diplomacia, Enganação e Intimidação quando equipada no inventário
+  const hasEquippedCindyAlly = (character.inventory || []).some((item) => {
+    if (item.equipped === false || (item.quantity ?? 1) <= 0) return false;
+    return (
+      item.sourceEntityId === 'item__arquivos_secretos_03__cindy' ||
+      norm(item.name) === 'cindy'
+    );
+  });
+  if (hasEquippedCindyAlly) {
+    addSkillBonus('Diplomacia', 5);
+    addSkillBonus('Enganação', 5);
+    addSkillBonus('Intimidação', 5);
   }
 
   // Trilha: Operações Especiais (NEX 10% - Iniciativa Aprimorada -> +5 em Iniciativa)
@@ -1923,19 +2541,57 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
 
   // Capacidade de carga, proteção/RD, crédito, deslocamento e resistências passivas
   const hasInventarioOrganizado = hasTextMatch(/inventario organizado/);
+  const hasInventarioOtimizado =
+    hasTextMatch(/inventario otimizado/) ||
+    (trackStr.includes('tecnico') && nex >= 10);
+  const hasBibliotecarioForcaDoSaber =
+    (trackStr.includes('bibliotecario') && nex >= 99) ||
+    hasTextMatch(/a forca do saber/);
+  const intAttributeBonus = hasBibliotecarioForcaDoSaber ? 1 : 0;
+  const hasGraduadoRituaisEficientes =
+    (trackStr.includes('graduado') && nex >= 65) ||
+    hasTextMatch(/rituais eficientes/);
+  const ritualDtBonus = hasGraduadoRituaisEficientes ? 5 : 0;
   const hasCascaGrossa =
     hasTextMatch(/casca grossa/) || (trackStr.includes('tropa de choque') && nex >= 10);
+  const hasInquebravel =
+    (trackStr.includes('tropa de choque') && nex >= 99) ||
+    unlockedTrackAbilities.some((t) => /\binquebravel\b/.test(t)) ||
+    (character.abilities || []).some((ab) => /\binquebravel\b/.test(norm(ab.name)));
   const hasMagnata =
     originStr.includes('magnata') || hasTextMatch(/patrocinador da ordem/);
   const hasMuambeiroMascate =
     hasTextMatch(/\bmascate\b/) || (trackStr.includes('muambeiro') && nex >= 10);
+  const hasMochileiro = hasTextMatch(/\bmochileiro\b/);
 
+  const effectiveIntForPassives = Math.max(0, (character.attributes?.INT || 0) + intAttributeBonus);
   let loadBonus = 0;
   if (hasInventarioOrganizado) {
-    loadBonus += Math.max(0, character.attributes?.INT || 0);
+    loadBonus += effectiveIntForPassives;
+  }
+  if (hasInventarioOtimizado) {
+    loadBonus += 5 * effectiveIntForPassives;
   }
   if (hasMuambeiroMascate) {
     loadBonus += 5;
+  }
+  if (hasMochileiro) {
+    loadBonus += 5;
+  }
+
+  // Substituições de atributo-chave de perícia e bônus de Observador (+INT em Intuição)
+  const skillAttributeOverrides: Record<string, keyof CharacterAttributes> = {};
+  if (hasTextMatch(/racionalidade inflexivel/)) {
+    skillAttributeOverrides['Vontade'] = 'INT';
+  }
+  if (hasTextMatch(/olhar sinistro/)) {
+    skillAttributeOverrides['Ocultismo'] = 'PRE';
+  }
+  if (hasTextMatch(/\bvalentao\b/)) {
+    skillAttributeOverrides['Intimidação'] = 'FOR';
+  }
+  if (hasTextMatch(/\bobservador\b/) && effectiveIntForPassives !== 0) {
+    addSkillBonus('Intuição', effectiveIntForPassives);
   }
 
   let displacementBonusMeters = 0;
@@ -1945,6 +2601,19 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
   if (hasTextMatch(/correria desesperada/)) {
     displacementBonusMeters += 3;
   }
+
+  // Monstruoso passivos (defesa, deslocamento, RD por elemento e penalidade de PRE em NEX 65%)
+  const detectedVitalsMods = detectVitalsModifiers(character, getEntityById);
+  const normMonstAffinity = norm(character.affinity);
+  if (detectedVitalsMods.monstruosoVariant === 'especialista' && nex >= 10 && normMonstAffinity === 'energia') {
+    displacementBonusMeters += 6;
+  }
+  if (detectedVitalsMods.monstruosoVariant === 'combatente' && nex >= 10 && normMonstAffinity === 'conhecimento') {
+    defenseOtherBonus += character.attributes?.INT ?? 0;
+  }
+  const hasMonstruosoEnergiaBlockRd =
+    detectedVitalsMods.monstruosoVariant === 'combatente' && nex >= 10 && normMonstAffinity === 'energia';
+  const preAttributeBonus = detectedVitalsMods.monstruosoVariant && nex >= 65 ? -1 : 0;
 
   // Resistências passivas de "Resistir a Elemento" (ex: "Resistir a Sangue", "Resistir a Elemento (Morte)")
   const resistancesList: string[] = [];
@@ -1989,12 +2658,157 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
     resistancesList.push(`${elLabel} ${val}`);
   }
 
+  // Sangue de Ferro (Afinidade): imune a venenos e doenças (LB p. 116)
+  if (detectedVitalsMods.hasSangueDeFerro && detectedVitalsMods.hasSangueDeFerroAffinity) {
+    resistancesList.push('Imune a venenos e doenças');
+  }
+
+  // Monstruoso (Combatente - SaH p. 18): RD 5/10/15/20 por patamar de NEX (10/40/65/99)
+  if (detectedVitalsMods.monstruosoVariant === 'combatente' && nex >= 10) {
+    const monstRd = nex >= 99 ? 20 : nex >= 65 ? 15 : nex >= 40 ? 10 : 5;
+    if (normMonstAffinity === 'sangue') {
+      resistancesList.push(`Balístico ${monstRd}`, `Sangue ${monstRd}`);
+    } else if (normMonstAffinity === 'morte') {
+      resistancesList.push(`Perfuração ${monstRd}`, `Morte ${monstRd}`);
+    } else if (normMonstAffinity === 'conhecimento') {
+      resistancesList.push(`Balístico ${monstRd}`, `Conhecimento ${monstRd}`);
+    } else if (normMonstAffinity === 'energia') {
+      resistancesList.push(`Corte ${monstRd}`, `Eletricidade ${monstRd}`, `Fogo ${monstRd}`, `Energia ${monstRd}`);
+      if (nex >= 65) {
+        resistancesList.push(`Químico ${monstRd}`);
+      }
+    }
+  }
+
+  // Tropa de Choque 99% (Inquebrável - LB p. 25): +5 Defesa e RD 5 enquanto Machucado
+  const refPvMax = (character.pvMax ?? 0) > 0 ? character.pvMax : vitals.pvMax;
+  const isMachucado =
+    refPvMax > 0 && (character.pvCurrent ?? refPvMax) <= Math.floor(refPvMax / 2);
+  if (hasInquebravel && isMachucado) {
+    defenseOtherBonus += 5;
+    resistancesList.push('RD 5');
+  }
+
+  // Sangue Fervente (LB p. 116): +1 FOR (+2 com Afinidade) enquanto Machucado
+  let forAttributeBonus = 0;
+  const agiAttributeBonus = 0;
+  if (hasTextMatch(/sangue fervente/) && isMachucado) {
+    const hasSangueFerventeAffinity =
+      abilityTexts.some((t) => t.includes('sangue fervente') && t.includes('afinidade')) ||
+      (norm(character.affinity) === 'sangue' && nex >= 50);
+    forAttributeBonus += hasSangueFerventeAffinity ? 2 : 1;
+  }
+
+  // Sangue Prazeroso (AS#01): RD 5 enquanto Machucado
+  if (hasTextMatch(/sangue prazeroso/) && isMachucado) {
+    resistancesList.push('RD 5');
+  }
+
+  // Teórico da Conspiração (Eu Já Sabia - LB p. 31): RD Mental = INT
+  const hasTeoricoDaConspiracao =
+    originStr.includes('teorico da conspiracao') ||
+    originStr.includes('eu ja sabia') ||
+    hasTextMatch(/\beu ja sabia\b/);
+  if (hasTeoricoDaConspiracao && effectiveIntForPassives > 0) {
+    resistancesList.push(`Mental ${effectiveIntForPassives}`);
+  }
+
+  // Transtornado Arrependido (Sofrimento de Sangue - AS#01): RD Mental 2 + floor(sangueCount / 2)
+  const hasTranstornadoArrependido =
+    originStr.includes('transtornado arrependido') ||
+    originStr.includes('sofrimento de sangue') ||
+    hasTextMatch(/sofrimento de sangue/);
+  if (hasTranstornadoArrependido) {
+    const countedSangueKeys = new Set<string>();
+    let sangueCount = 0;
+    const isSangueElementValue = (rawEl: unknown): boolean => {
+      if (typeof rawEl === 'string') return norm(rawEl).includes('sangue');
+      if (Array.isArray(rawEl)) return rawEl.some((x) => norm(String(x)).includes('sangue'));
+      return false;
+    };
+
+    for (const id of character.entityIds || []) {
+      const ent = getEntityById ? getEntityById(id) : null;
+      const catOk = !ent?.category || ent.category === 'ritual' || ent.category === 'power';
+      const hasSangueEl = ent
+        ? catOk &&
+          (isSangueElementValue(ent.element) ||
+            isSangueElementValue((ent as unknown as { elements?: unknown }).elements))
+        : norm(id).includes('sangue');
+      if (hasSangueEl) {
+        const nameKey = norm(ent?.name || id);
+        if (!countedSangueKeys.has(id) && !countedSangueKeys.has(nameKey)) {
+          sangueCount += 1;
+          countedSangueKeys.add(id);
+          if (nameKey) countedSangueKeys.add(nameKey);
+        }
+      }
+    }
+
+    for (const ab of character.abilities || []) {
+      if (ab.type && ab.type !== 'ritual' && ab.type !== 'poder') continue;
+      const abId = ab.id || '';
+      const nameKey = norm(ab.name);
+      if ((abId && countedSangueKeys.has(abId)) || (nameKey && countedSangueKeys.has(nameKey))) {
+        continue;
+      }
+      const ent = abId && getEntityById ? getEntityById(abId) : null;
+      const abEl = (ab as unknown as { element?: unknown }).element;
+      const abElements = (ab as unknown as { elements?: unknown }).elements;
+      const hasSangue = ent
+        ? isSangueElementValue(ent.element) ||
+          isSangueElementValue((ent as unknown as { elements?: unknown }).elements)
+        : isSangueElementValue(abEl) ||
+          isSangueElementValue(abElements) ||
+          /\bsangue\b/.test(nameKey) ||
+          /elemento\s*[:\-]?\s*sangue/.test(norm(ab.description));
+      if (hasSangue) {
+        sangueCount += 1;
+        if (abId) countedSangueKeys.add(abId);
+        if (nameKey) countedSangueKeys.add(nameKey);
+      }
+    }
+
+    resistancesList.push(`Mental ${2 + Math.floor(sangueCount / 2)}`);
+  }
+
+  // Intuitivo 65% (Inabalável - LB p. 33): RD Mental 10 e Paranormal 10
+  const hasIntuitivoInabalavel =
+    (trackStr.includes('intuitivo') && nex >= 65) ||
+    unlockedTrackAbilities.some((t) => /\binabalavel\b/.test(t) && !t.includes('vontade inabalavel')) ||
+    (character.abilities || []).some((ab) => {
+      const n = norm(ab.name);
+      return n === 'inabalavel' || n.startsWith('inabalavel (');
+    });
+  if (hasIntuitivoInabalavel) {
+    resistancesList.push('Mental 10');
+    resistancesList.push('Paranormal 10');
+  }
+
+  const encararAMortePeBonus = detectedVitalsMods.hasEncararAMorte
+    ? detectedVitalsMods.hasEncararAMorteAffinity
+      ? 3
+      : 1
+    : 0;
+
   return {
     skillBonuses,
+    skillAttributeOverrides,
     defenseOtherBonus,
     loadBonus,
     hasInventarioOrganizado,
+    hasInventarioOtimizado,
+    hasMochileiro,
+    hasTanqueDeGuerra: Boolean(detectedVitalsMods.hasTanqueDeGuerra),
+    encararAMortePeBonus,
+    intAttributeBonus,
+    forAttributeBonus,
+    agiAttributeBonus,
+    preAttributeBonus,
+    ritualDtBonus,
+    hasTeoricoDaConspiracao,
     hasCascaGrossa,
+    hasMonstruosoEnergiaBlockRd,
     hasMagnata,
     displacementBonusMeters,
     resistancesList,

@@ -128,7 +128,7 @@ describe('Motor de Modificadores Dinâmicos de Dano e Crítico (Regras Canônica
     assert.equal(res.criticalFormula, '2d4+6');
   });
 
-  it('3. Arma corpo a corpo pesada não-ágil (Espada Longa) ignora AGI alta e Ninja Urbano', () => {
+  it('3. Arma corpo a corpo pesada não-ágil (Espada Longa) ignora AGI alta, mas recebe +2 de Ninja Urbano', () => {
     const char = makeCharacter({
       attributes: { AGI: 5, FOR: 2, INT: 1, PRE: 1, VIG: 2 },
       abilities: [
@@ -139,8 +139,8 @@ describe('Motor de Modificadores Dinâmicos de Dano e Crítico (Regras Canônica
 
     const res = resolveAgentAttackDamage({ attack: atk, character: char });
     assert.equal(res.attributeApplied, 'FOR');
-    assert.equal(res.normalFormula, '1d8+2');
-    assert.equal(res.criticalFormula, '2d8+2');
+    assert.equal(res.normalFormula, '1d8+4');
+    assert.equal(res.criticalFormula, '2d8+4');
   });
 
   it('4. Arco Composto (Disparo) com Tiro Certeiro soma FOR e AGI simultaneamente e multiplica apenas dados no x3', () => {
@@ -275,7 +275,7 @@ describe('Motor de Modificadores Dinâmicos de Dano e Crítico (Regras Canônica
     assert.equal(res.criticalFormula, '9d6+4');
   });
 
-  it('8. Lancinante (+1d8 Sangue) multiplica no crítico, enquanto Hemofágica/Consumidora/Erosiva/Faísca/Explosiva NÃO multiplicam', () => {
+  it('8. Lancinante (+1d8 Sangue) multiplica no crítico, enquanto Hemofágica/Erosiva/Faísca/Explosiva NÃO multiplicam e Consumidora não soma dado', () => {
     const char = makeCharacter({
       attributes: { AGI: 1, FOR: 3, INT: 1, PRE: 1, VIG: 1 },
     });
@@ -287,7 +287,7 @@ describe('Motor de Modificadores Dinâmicos de Dano e Crítico (Regras Canônica
       baseDamage: '1d12',
       finalDamage: '1d12',
       finalCritical: '20/x3',
-      modifications: ['Lancinante', 'Consumidora'],
+      modifications: ['Lancinante', 'Hemofágica', 'Consumidora'],
     });
     const atk = makeAttack({
       name: 'Acha Amaldiçoada',
@@ -299,7 +299,7 @@ describe('Motor de Modificadores Dinâmicos de Dano e Crítico (Regras Canônica
     const res = resolveAgentAttackDamage({ attack: atk, character: char, customWeapon: weapon });
     assert.equal(res.normalFormula, '1d12+1d8+1d6+3');
     assert.equal(res.criticalFormula, '3d12+3d8+1d6+3');
-    assert.equal(res.displayDamage, '1d12+3 + 1d8 Sangue + 1d6 Morte');
+    assert.equal(res.displayDamage, '1d12+3 + 1d8 Sangue + 1d6 Sangue');
 
     // Testa arma de fogo com Erosiva + Faísca + Munição Explosiva
     const gun = makeCustomWeapon({
@@ -438,7 +438,7 @@ describe('Motor de Modificadores Dinâmicos de Dano e Crítico (Regras Canônica
     });
     assert.equal(res.totalPeCost, 2);
     assert.equal(res.criticalMultiplier, 4);
-    assert.equal(res.formattedCritical, '19/x4');
+    assert.equal(res.formattedCritical, '17/x4'); // 19/x3 -> +2 margem de ameaça (Máquina de Matar) +1x mult (Destruidor)
     assert.equal(res.normalFormula, '3d10'); // 2d10 + 1d10 Máquina de Matar
     assert.equal(res.criticalFormula, '12d10'); // 3d10 * 4
   });

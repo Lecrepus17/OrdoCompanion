@@ -169,8 +169,22 @@ interface AppContextValue {
   rollHistory: DiceRollResult[];
   latestRoll: DiceRollResult | null;
   dismissLatestRoll: () => void;
-  rollSkillTest: (attributeDice: number, bonus: number, label?: string, criticalThreat?: number, attackContext?: WeaponAttackContext) => DiceRollResult;
-  rollOrdemTest: (attributeDice: number, bonus: number, label?: string, criticalThreat?: number, attackContext?: WeaponAttackContext) => DiceRollResult;
+  rollSkillTest: (
+    attributeDice: number,
+    bonus: number,
+    label?: string,
+    criticalThreat?: number,
+    attackContext?: WeaponAttackContext,
+    appliedPenalties?: string[]
+  ) => DiceRollResult;
+  rollOrdemTest: (
+    attributeDice: number,
+    bonus: number,
+    label?: string,
+    criticalThreat?: number,
+    attackContext?: WeaponAttackContext,
+    appliedPenalties?: string[]
+  ) => DiceRollResult;
   rollFormula: (formula: string, label?: string, attackContext?: WeaponAttackContext) => DiceRollResult;
   rollWeaponDamage: (options: WeaponDamageRollOptions) => DiceRollResult;
   clearRollHistory: () => void;
@@ -1165,7 +1179,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isCritical: roll.isCritical,
         isFumble: roll.isFumble,
         isSecret: options?.isSecret,
-        details: options?.details,
+        details:
+          options?.details ||
+          (roll.appliedPenalties && roll.appliedPenalties.length > 0
+            ? `Penalidades: ${roll.appliedPenalties.join(', ')}`
+            : undefined),
         timestamp: roll.timestamp,
       };
 
@@ -1180,9 +1198,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       bonus: number,
       label?: string,
       criticalThreat?: number,
-      attackContext?: WeaponAttackContext
+      attackContext?: WeaponAttackContext,
+      appliedPenalties?: string[]
     ) => {
-      const res = rollOrdemTest(attributeDice, bonus, label, criticalThreat, attackContext);
+      const res = rollOrdemTest(
+        attributeDice,
+        bonus,
+        label,
+        criticalThreat,
+        attackContext,
+        appliedPenalties
+      );
       setLatestRoll(res);
       setRollHistory((prev) => [res, ...prev.slice(0, 49)]);
       if (virtualTableManager.getStatus() === 'connected') {

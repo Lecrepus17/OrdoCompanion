@@ -540,4 +540,347 @@ describe('LevelUpModal - Exibição Completa de Habilidades Desbloqueadas e Apri
     assert.ok(getByText(/\+0 SAN/i));
     assert.ok(getByText(/Transcendeu \(sem ganho SAN\)/i));
   });
+
+  test('Ocultista em NEX comum (15%): exibe seção obrigatória de 1 novo ritual e marca rituais já conhecidos', async () => {
+    const all = await defaultRepository.getAllEntities();
+    const ocultistaClass = all.find((e) => e.category === 'class' && e.name === 'Ocultista');
+    assert.ok(ocultistaClass, 'Classe Ocultista deve existir');
+
+    const circle1Rituals = allRituals.filter((r) => (r.circle || 1) === 1);
+    assert.ok(circle1Rituals.length >= 2, 'Deve haver ao menos 2 rituais de 1º círculo');
+    const knownRitual = circle1Rituals[0];
+    const newRitual = circle1Rituals[1];
+
+    let appliedSheet: CharacterSheet | null = null;
+    const sampleOcultista10: CharacterSheet = {
+      id: 'char_oc_15',
+      name: 'Dante Ocultista',
+      player: 'Pedro',
+      originId: 'origin__livro_base__ocultista_arrependido',
+      classId: ocultistaClass.id,
+      trackId: '',
+      rank: 'Recruta',
+      affinity: 'Nenhum',
+      nex: 10, // Subindo para 15%
+      attributes: { AGI: 1, FOR: 1, INT: 3, PRE: 3, VIG: 1 },
+      pvCurrent: 15,
+      pvMax: 15,
+      peCurrent: 14,
+      peMax: 14,
+      sanCurrent: 25,
+      sanMax: 25,
+      defenseBonus: 11,
+      skills: {},
+      attacks: [],
+      abilities: [],
+      inventory: [],
+      entityIds: [knownRitual.id],
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const { getByText, getByTestId } = await renderWithProviders(
+      <LevelUpModal
+        visible={true}
+        character={sampleOcultista10}
+        classEntity={ocultistaClass}
+        allTracksList={allTracks}
+        allPowersList={allPowers}
+        allRitualsList={allRituals}
+        onClose={() => {}}
+        onApplyLevelUp={(updated) => {
+          appliedSheet = updated;
+        }}
+      />
+    );
+
+    assert.ok(getByText(/Aprender Novo Ritual \(Até 1º Círculo\) • 0\/1/i));
+    assert.ok(getByTestId(`levelup-ritual-known-${knownRitual.id}`));
+    assert.ok(getByText('Já conhecido'));
+
+    // Tentar clicar no ritual já conhecido não deve selecioná-lo
+    await fireClick(getByTestId(`levelup-ritual-${knownRitual.id}`));
+    assert.ok(getByText(/Aprender Novo Ritual \(Até 1º Círculo\) • 0\/1/i));
+
+    // Selecionar o novo ritual e confirmar
+    await fireClick(getByTestId(`levelup-ritual-${newRitual.id}`));
+    assert.ok(getByText(/Aprender Novo Ritual \(Até 1º Círculo\) • 1\/1/i));
+
+    await fireClick(getByTestId('levelup-confirm-btn'));
+    assert.ok(appliedSheet, 'Deve chamar onApplyLevelUp');
+    const saved = appliedSheet as CharacterSheet;
+    assert.strictEqual(saved.nex, 15);
+    assert.ok(saved.entityIds.includes(knownRitual.id));
+    assert.ok(saved.entityIds.includes(newRitual.id));
+  });
+
+  test('Ocultista Graduado em NEX 25%: exige/permite aprender 2 novos rituais (Escolhido pelo Outro Lado + Saber Ampliado)', async () => {
+    const all = await defaultRepository.getAllEntities();
+    const ocultistaClass = all.find((e) => e.category === 'class' && e.name === 'Ocultista');
+    const graduadoTrack = allTracks.find((t) => t.name.toLowerCase().includes('graduado'));
+    assert.ok(ocultistaClass && graduadoTrack, 'Classe Ocultista e trilha Graduado devem existir');
+
+    const eligibleRituals = allRituals.filter((r) => (r.circle || 1) <= 2);
+    assert.ok(eligibleRituals.length >= 2, 'Deve haver ao menos 2 rituais até 2º círculo');
+    const rit1 = eligibleRituals[0];
+    const rit2 = eligibleRituals[1];
+
+    let appliedSheet: CharacterSheet | null = null;
+    const sampleGraduado20: CharacterSheet = {
+      id: 'char_grad_25',
+      name: 'Erin Graduada',
+      player: 'Pedro',
+      originId: 'origin__livro_base__academico',
+      classId: ocultistaClass.id,
+      trackId: graduadoTrack.id,
+      rank: 'Operador',
+      affinity: 'Nenhum',
+      nex: 20, // Subindo para 25%
+      attributes: { AGI: 1, FOR: 1, INT: 4, PRE: 3, VIG: 1 },
+      pvCurrent: 22,
+      pvMax: 22,
+      peCurrent: 28,
+      peMax: 28,
+      sanCurrent: 35,
+      sanMax: 35,
+      defenseBonus: 11,
+      skills: {},
+      attacks: [],
+      abilities: [],
+      inventory: [],
+      entityIds: [],
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const { getByText, getByTestId } = await renderWithProviders(
+      <LevelUpModal
+        visible={true}
+        character={sampleGraduado20}
+        classEntity={ocultistaClass}
+        trackEntity={graduadoTrack}
+        allTracksList={allTracks}
+        allPowersList={allPowers}
+        allRitualsList={allRituals}
+        onClose={() => {}}
+        onApplyLevelUp={(updated) => {
+          appliedSheet = updated;
+        }}
+      />
+    );
+
+    assert.ok(
+      getByText(/Aprender 2 Novos Rituais — Escolhido pelo Outro Lado \+ Saber Ampliado \(Até 2º Círculo\) • 0\/2/i)
+    );
+
+    await fireClick(getByTestId(`levelup-ritual-${rit1.id}`));
+    await fireClick(getByTestId(`levelup-ritual-${rit2.id}`));
+    assert.ok(
+      getByText(/Aprender 2 Novos Rituais — Escolhido pelo Outro Lado \+ Saber Ampliado \(Até 2º Círculo\) • 2\/2/i)
+    );
+
+    await fireClick(getByTestId('levelup-confirm-btn'));
+    assert.ok(appliedSheet);
+    const saved = appliedSheet as CharacterSheet;
+    assert.strictEqual(saved.nex, 25);
+    assert.ok(saved.entityIds.includes(rit1.id));
+    assert.ok(saved.entityIds.includes(rit2.id));
+  });
+
+  test('Sobrevivente Estágio 1 -> 2: exibe apenas trilhas de Sobrevivente, soma +2 PV/+1 PE/+2 SAN (+4 PV Durão) e mantém NEX 0%', async () => {
+    const all = await defaultRepository.getAllEntities();
+    const sobreviventeClass = all.find(
+      (e) => e.category === 'class' && e.name === 'Sobrevivente'
+    );
+    const duraoTrack = allTracks.find((t) => t.id.includes('durao'));
+    assert.ok(sobreviventeClass && duraoTrack, 'Classe Sobrevivente e trilha Durão devem existir');
+
+    let appliedSheet: CharacterSheet | null = null;
+    const sampleSurvivor: CharacterSheet = {
+      id: 'char_surv_1',
+      name: 'Lucas Sobrevivente',
+      player: 'Pedro',
+      originId: 'origin__livro_base__trabalhador_rural',
+      classId: sobreviventeClass.id,
+      trackId: '',
+      rank: 'Civil',
+      affinity: 'Nenhum',
+      nex: 0,
+      survivorStage: 1,
+      attributes: { AGI: 1, FOR: 2, INT: 1, PRE: 1, VIG: 2 },
+      pvCurrent: 10,
+      pvMax: 10,
+      peCurrent: 3,
+      peMax: 3,
+      sanCurrent: 8,
+      sanMax: 8,
+      peRound: 1,
+      dtRituals: 12,
+      defenseBonus: 11,
+      skills: {},
+      attacks: [],
+      abilities: [
+        {
+          id: 'ab_empenho',
+          name: 'Empenho (1º Estágio)',
+          cost: '1 PE',
+          originPage: 'Sobrevivendo ao Horror p. 31',
+          description: 'Gaste 1 PE para receber +2 em um teste de perícia.',
+          type: 'habilidade',
+        },
+      ],
+      inventory: [],
+      entityIds: [],
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const { getByText, queryByText, getByTestId } = await renderWithProviders(
+      <LevelUpModal
+        visible={true}
+        character={sampleSurvivor}
+        classEntity={sobreviventeClass}
+        allTracksList={allTracks}
+        allPowersList={allPowers}
+        allRitualsList={allRituals}
+        onClose={() => {}}
+        onApplyLevelUp={(updated) => {
+          appliedSheet = updated;
+        }}
+      />
+    );
+
+    assert.ok(getByText(/Estágio 1 ➔ Estágio 2/i));
+    assert.ok(getByText(/NEX 0% Mantido/i));
+
+    // Deve exibir as 3 trilhas de Sobrevivente e NÃO exibir trilhas de outras classes
+    assert.ok(getByText(/Durão \(Sobrevivente\)/i));
+    assert.ok(getByText(/Esperto \(Sobrevivente\)/i));
+    assert.ok(getByText(/Esotérico \(Sobrevivente\)/i));
+    assert.strictEqual(queryByText(/Aniquilador/i), null);
+
+    // Seleciona Durão -> +2 base + 4 Durão = +6 PV, +1 PE, +2 SAN
+    await fireClick(getByTestId(`levelup-track-card-${duraoTrack.id}`));
+    assert.ok(getByText(/\+6 PV/i));
+    assert.ok(getByText(/\+1 PE/i));
+    assert.ok(getByText(/\+2 SAN/i));
+
+    await fireClick(getByTestId('levelup-confirm-btn'));
+    assert.ok(appliedSheet);
+    const saved = appliedSheet as CharacterSheet;
+    assert.strictEqual(saved.nex, 0);
+    assert.strictEqual(saved.survivorStage, 2);
+    assert.strictEqual(saved.trackId, duraoTrack.id);
+    assert.strictEqual(saved.pvMax, 16);
+    assert.strictEqual(saved.peMax, 4);
+    assert.strictEqual(saved.sanMax, 10);
+    assert.ok(saved.abilities?.some((ab) => ab.name.includes('Durão')));
+  });
+
+  test('Sobrevivente Treinamento Especial -> Ocultista (NEX 5%): promove para Recruta, soma +2 PE/+8 SAN, aplica Ocultismo+Vontade+2 perícias, 3 rituais e preserva Empenho', async () => {
+    const all = await defaultRepository.getAllEntities();
+    const sobreviventeClass = all.find(
+      (e) => e.category === 'class' && e.name === 'Sobrevivente'
+    );
+    assert.ok(sobreviventeClass, 'Classe Sobrevivente deve existir');
+
+    const circle1Rituals = allRituals.filter((r) => (r.circle || 1) === 1);
+    assert.ok(circle1Rituals.length >= 3, 'Deve haver ao menos 3 rituais de 1º círculo');
+    const [r1, r2, r3] = circle1Rituals;
+
+    let appliedSheet: CharacterSheet | null = null;
+    const sampleSurvivorStage4: CharacterSheet = {
+      id: 'char_surv_special',
+      name: 'Clara Sobrevivente',
+      player: 'Pedro',
+      originId: 'origin__livro_base__academico',
+      classId: sobreviventeClass.id,
+      trackId: '',
+      rank: 'Civil',
+      affinity: 'Nenhum',
+      nex: 0,
+      survivorStage: 4,
+      attributes: { AGI: 1, FOR: 1, INT: 2, PRE: 2, VIG: 1 },
+      pvCurrent: 15,
+      pvMax: 15,
+      peCurrent: 7,
+      peMax: 7,
+      sanCurrent: 14,
+      sanMax: 14,
+      peRound: 1,
+      dtRituals: 13,
+      defenseBonus: 11,
+      skills: {
+        Investigação: { degree: 5, bonus: 0 },
+      },
+      attacks: [],
+      abilities: [
+        {
+          id: 'ab_empenho',
+          name: 'Empenho (1º Estágio)',
+          cost: '1 PE',
+          originPage: 'Sobrevivendo ao Horror p. 31',
+          description: 'Gaste 1 PE para receber +2 em um teste de perícia.',
+          type: 'habilidade',
+        },
+      ],
+      inventory: [],
+      entityIds: [],
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const { getByText, getByTestId } = await renderWithProviders(
+      <LevelUpModal
+        visible={true}
+        character={sampleSurvivorStage4}
+        classEntity={sobreviventeClass}
+        allTracksList={allTracks}
+        allPowersList={allPowers}
+        allRitualsList={allRituals}
+        onClose={() => {}}
+        onApplyLevelUp={(updated) => {
+          appliedSheet = updated;
+        }}
+      />
+    );
+
+    // Alterna para aba Treinamento Especial (NEX 5%)
+    await fireClick(getByTestId('levelup-survivor-tab-special'));
+    // Escolhe Ocultista
+    await fireClick(getByTestId('levelup-special-class-ocultista'));
+
+    assert.ok(getByText(/\+0 PV/i));
+    assert.ok(getByText(/\+2 PE/i));
+    assert.ok(getByText(/\+8 SAN/i));
+
+    // Escolhe 2 perícias livres
+    await fireClick(getByTestId('levelup-special-free-skill-Percepção'));
+    await fireClick(getByTestId('levelup-special-free-skill-Diplomacia'));
+
+    // Escolhe 3 rituais de 1º círculo
+    await fireClick(getByTestId(`levelup-ritual-${r1.id}`));
+    await fireClick(getByTestId(`levelup-ritual-${r2.id}`));
+    await fireClick(getByTestId(`levelup-ritual-${r3.id}`));
+
+    await fireClick(getByTestId('levelup-confirm-btn'));
+    assert.ok(appliedSheet);
+    const saved = appliedSheet as CharacterSheet;
+    assert.strictEqual(saved.classId, 'class__livro_base__ocultista');
+    assert.strictEqual(saved.nex, 5);
+    assert.strictEqual(saved.survivorStage, undefined);
+    assert.strictEqual(saved.rank, 'Recruta');
+    assert.strictEqual(saved.pvMax, 15);
+    assert.strictEqual(saved.peMax, 9);
+    assert.strictEqual(saved.sanMax, 22);
+    assert.strictEqual(saved.skills?.Ocultismo?.degree, 5);
+    assert.strictEqual(saved.skills?.Vontade?.degree, 5);
+    assert.strictEqual(saved.skills?.Percepção?.degree, 5);
+    assert.strictEqual(saved.skills?.Diplomacia?.degree, 5);
+    assert.ok(saved.entityIds.includes(r1.id));
+    assert.ok(saved.entityIds.includes(r2.id));
+    assert.ok(saved.entityIds.includes(r3.id));
+    assert.ok(saved.abilities?.some((ab) => ab.name.includes('Empenho')));
+    assert.ok(saved.abilities?.some((ab) => ab.name.includes('Escolhido pelo Outro Lado')));
+  });
 });

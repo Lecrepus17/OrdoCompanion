@@ -290,6 +290,15 @@ export default function DiceScreen() {
                   {item.formulaText} → [{item.diceResults.join(', ')}]
                   {item.chosenDie !== undefined ? ` (Dado: ${item.chosenDie})` : ''}
                 </Text>
+                {item.appliedPenalties && item.appliedPenalties.length > 0 ? (
+                  <View style={styles.historyPenaltiesRow}>
+                    {item.appliedPenalties.map((penTag, idx) => (
+                      <View key={`${penTag}_${idx}`} style={styles.historyPenaltyChip}>
+                        <Text style={styles.historyPenaltyChipText}>{penTag}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
               </View>
               <View
                 style={[
@@ -550,6 +559,25 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textSecondary,
       fontSize: 12,
       marginTop: 2,
+    },
+    historyPenaltiesRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 4,
+      marginTop: 4,
+    },
+    historyPenaltyChip: {
+      backgroundColor: 'rgba(239, 68, 68, 0.14)',
+      borderWidth: 1,
+      borderColor: colors.danger,
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+    },
+    historyPenaltyChipText: {
+      color: colors.danger,
+      fontSize: 10,
+      fontWeight: '800',
     },
     historyTotalBox: {
       backgroundColor: colors.surfaceElevated,

@@ -104,6 +104,12 @@ npm run requests:questions
 | `SOL-ERR-HIST-12` | 🐛 Erro | Discord `#erros` (`#ORD-19123H`) | Extração automática de custo em PE/PD/SAN (`abilityCost.ts`) para *Golpe Demolidor* e demais poderes ativos na criação, subida de NEX e impressão de ficha | `2026-11-28` / `v1.7.0-beta.3` |
 | `SOL-MEL-HIST-11` | 💡 Melhoria | Discord `#melhorias` (`#ORD-6553L7`) | Suporte à *Soqueira* (e mais 7 armas/itens especiais dos suplementos) na Armaria com modificações e maldições corpo a corpo aplicadas aos ataques desarmados | `2026-11-28` / `v1.7.0-beta.3` |
 | `SOL-MEL-HIST-12` | 💡 Melhoria | Discord `#melhorias` (`#ORD-5112AB`) | Tipografia estilo Ordem Paranormal 100% offline nos numerais de destaque e algarismos romanos de treino nas fichas PDF | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-ERR-HIST-13` | 🐛 Erro | Chat Direto (`SOL-ERR-001`) | Progressão completa dos 5 Estágios do Sobrevivente (*Durão*, *Esperto*, *Esotérico*, atributo máx 3, *Cicatrizado*, limite fixo de 1 PE/rodada, patente `Civil` e *Treinamento Especial* para NEX 5% — *SH* p. 31–33) | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-ERR-HIST-14` | 🐛 Erro | Chat Direto (`SOL-ERR-002`) | Ocultista aprendendo 1 novo ritual em todos os avanços de NEX (*Escolhido pelo Outro Lado*) e 2 rituais nos marcos da trilha *Graduado* (*Saber Ampliado* — *LB* p. 42, 45) | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-ERR-HIST-15` | 🐛 Erro | Chat Direto (`SOL-ERR-003`) | Origem *Cultista Arrependido* descontando metade da Sanidade inicial da classe (`-baseSan / 2`: `-10` Ocultista, `-8` Especialista, `-6` Combatente, `-4` Sobrevivente — *LB* p. 28) | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-ERR-HIST-16` | 🐛 Erro | Chat Direto (`SOL-ERR-004`) | Filtro estrito de 1º Círculo na busca da criação do Ocultista, bloqueio de rituais já conhecidos no `LevelUpModal` (`.slice(0, 60)`) e suporte a Sobrevivente na criação rápida (`handleCreateNewAgent`) | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-MEL-HIST-13` | 💡 Melhoria | Chat Direto (`SOL-MEL-001`) | Kit inicial automático/opcional de *Componentes Ritualísticos* (Cat. 0 • 1 espaço por elemento distinto) no inventário ao criar Ocultista | `2026-11-28` / `v1.7.0-beta.3` |
+| `SOL-MEL-HIST-14` | 💡 Melhoria | Chat Direto (`SOL-MEL-002`) | Filtro rápido por Elemento nos rituais (`CreateAgentModal` e `LevelUpModal`), banner guiado de *Cultista Arrependido* na Etapa 6 e rótulos contextuais de Sobrevivente | `2026-11-28` / `v1.7.0-beta.3` |
 
 ---
 
@@ -113,3 +119,4 @@ npm run requests:questions
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `SOL-ERR-HIST-00` | 🐛 Ruído / Teste | Discord `#erros` (`#ORD-3923R0`, `#ORD-5686TZ`, `#ORD-8340DT`, `#ORD-6484JQ`) | Mensagens de teste de formulário e verificação de Proxy | Registros históricos de teste de fumaça / integração sem defeito real associado | `2026-11-07` |
 | `SOL-TEST-HIST-01` | 🧪 Ruído / Teste | Discord `#erros` (`#ORD-656020`, `#ORD-4657H6`, `#ORD-17995W`, `#ORD-3981TI`) e `#melhorias` (`#ORD-7104SS`) | Mensagens de teste da Central de Suporte (`v1.7.0-beta.1`) | Testes manuais enviados pelo desenvolvedor (`teste` / `teste melhoria`) marcados como prontos (`done`) sem defeito ou melhoria real | `2026-11-23` |
+| `SOL-MEL-REJ-01` | 💡 Melhoria | Chat Direto (`SOL-MEL-003`) | Liberar classe *Sobrevivente* e suas 3 trilhas por padrão sem upload do PDF de *Sobrevivendo ao Horror* | Recusado para preservar a política de desbloqueio de suplementos por PDF (`SOL-MEL-HIST-07`), mantendo apenas o núcleo essencial do *Livro Base* liberado por padrão | `2026-11-28` |

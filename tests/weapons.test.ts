@@ -160,11 +160,11 @@ describe('Sistema de Armas e Modificações (weapons.ts)', () => {
       assert.strictEqual(stats.finalCategory, 'IV');
     });
 
-    it('deve aplicar maldição carniceira e energética: crítico x4, +5 ataque e elemento Energia', () => {
+    it('deve aplicar maldição carniceira e energética: crítico x4, ataque base 0 (toggle de 2 PE) e elemento Energia', () => {
       const stats = calculateWeaponStats(baseRifle, ['maldicao_carniceira', 'maldicao_energetica']);
       // x3 vira x4
       assert.strictEqual(stats.finalCritical, '19/x4');
-      assert.strictEqual(stats.attackBonus, 5);
+      assert.strictEqual(stats.attackBonus, 0);
       assert.strictEqual(stats.element, 'Energia');
       // II + 2 maldições (cada uma +1) = IV
       assert.strictEqual(stats.finalCategory, 'IV');
@@ -211,7 +211,7 @@ describe('Sistema de Armas e Modificações (weapons.ts)', () => {
         { ...baseRifle, ammoType: 'Balas longas', baseAmmoCategory: 'I' },
         ['municao_dumdum']
       );
-      assert.strictEqual(stats.finalCritical, '19/x5');
+      assert.strictEqual(stats.finalCritical, '19/x4');
       // A arma continua com sua própria categoria (Cat II)
       assert.strictEqual(stats.finalCategory, 'II');
       assert.strictEqual(stats.weaponCategory, 'II');
