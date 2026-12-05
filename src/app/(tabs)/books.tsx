@@ -12,11 +12,14 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
 import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
-import { BookInfo } from '../../types/compendium';
+import { BookInfo, CompendiumEntity } from '../../types/compendium';
 import { PdfViewerModal, PdfViewerMode } from '../../components/PdfViewerModal';
+import { BookWhatsNewModal } from '../../components/BookWhatsNewModal';
+import { buildBookWhatsNewReport, formatPtNumber } from '../../utils/bookWhatsNew';
 import { getRawPdfUrl, getRenderedPdfPageUrl, isPdfServerConfigured, openPdfDocument } from '../../utils/pdfUrl';
 import { sortBooksCanonical } from '../../repositories/OfflineDataRepository';
 import { confirmAction } from '../../utils/alert';
@@ -70,6 +73,7 @@ const getBookThemeInfo = (book: BookInfo): BookThemeMeta => {
       '06': { accent: '#6366F1', bgTint: 'rgba(99, 102, 241, 0.1)' },
       '07': { accent: '#14B8A6', bgTint: 'rgba(20, 184, 166, 0.1)' },
       '09': { accent: '#E11D48', bgTint: 'rgba(225, 29, 72, 0.1)' },
+      '11': { accent: '#DC2626', bgTint: 'rgba(220, 38, 38, 0.12)' },
     };
     const c = colorMap[num] || { accent: '#06B6D4', bgTint: 'rgba(6, 182, 212, 0.1)' };
     return {
@@ -146,18 +150,48 @@ const BookCoverCard: React.FC<{
 };
 
 export default function BooksScreen() {
-  const { books, catalogBooks, searchInBookPages, openPdfAccessModal, deletePdfBook } = useApp();
+  const router = useRouter();
+  const { books, catalogBooks, entities, searchInBookPages, openPdfAccessModal, deletePdfBook } =
+    useApp();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 10);
   const styles = useThemedStyles(createStyles);
   const sortedBooks = books;
   const booksMap = useMemo(() => new Map(books.map((b) => [b.id, b])), [books]);
+  const entitiesByBookId = useMemo(() => {
+    const map = new Map<string, CompendiumEntity[]>();
+    for (const ent of entities) {
+      if (!ent.bookId) continue;
+      const list = map.get(ent.bookId);
+      if (list) {
+        list.push(ent);
+      } else {
+        map.set(ent.bookId, [ent]);
+      }
+    }
+    return map;
+  }, [entities]);
+
+  const totalCatalogPages = useMemo(() => {
+    const sum = catalogBooks.reduce((acc, b) => acc + (b.pageCount || 0), 0);
+    return sum > 0 ? sum : sortedBooks.reduce((acc, b) => acc + (b.pageCount || 0), 0);
+  }, [catalogBooks, sortedBooks]);
+
+  const bookReportsById = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof buildBookWhatsNewReport>>();
+    for (const book of sortedBooks) {
+      map.set(book.id, buildBookWhatsNewReport(book, entitiesByBookId.get(book.id) || []));
+    }
+    return map;
+  }, [sortedBooks, entitiesByBookId]);
+
   const [pageQuery, setPageQuery] = useState('');
   const [selectedBook, setSelectedBook] = useState<BookInfo | null>(null);
   const [currentPageNo, setCurrentPageNo] = useState(1);
   const [viewerMode, setViewerMode] = useState<PdfViewerMode>('pdf_scroll');
   const [readerOpen, setReaderOpen] = useState(false);
+  const [summaryBook, setSummaryBook] = useState<BookInfo | null>(null);
 
   const pageSearchResults = useMemo(() => {
     if (pageQuery.trim().length < 2) return [];
@@ -243,13 +277,13 @@ export default function BooksScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Busca Textual nas 1.261 Páginas dos Livros */}
+      {/* Busca Textual nas Páginas dos Livros */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 12, marginBottom: 8 }}>
         <View style={[styles.searchBarWrap, { flex: 1, marginHorizontal: 0, marginTop: 0, marginBottom: 0 }]}>
           <Ionicons name="search" size={18} color={colors.textMuted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Pesquisar trecho nas 1.261 páginas..."
+            placeholder={`Pesquisar trecho nas ${formatPtNumber(totalCatalogPages)} páginas...`}
             placeholderTextColor={colors.textMuted}
             value={pageQuery}
             onChangeText={setPageQuery}
@@ -302,7 +336,7 @@ export default function BooksScreen() {
             <View style={styles.pipelineHeader}>
               <Ionicons name="document-attach" size={18} color={colors.primary} />
               <Text style={styles.pipelineTitle}>
-                Visualizador de PDF Integrado • 10 Livros
+                Visualizador de PDF Integrado • {catalogBooks.length} Livros
               </Text>
               <View
                 style={[
@@ -327,13 +361,13 @@ export default function BooksScreen() {
               </View>
             </View>
             <Text style={styles.pipelineDesc}>
-              Todas as 1.261 páginas oficiais estão conectadas diretamente ao leitor integrado com suporte a busca textual,
+              Todas as {formatPtNumber(totalCatalogPages)} páginas oficiais estão conectadas diretamente ao leitor integrado com suporte a busca textual,
               sumário hierárquico e visualização offline. O núcleo essencial do Livro Base (Classes, Perícias e Condições) já fica ativo no Compêndio; envie seus PDFs (ou use a Senha do Mestre) para liberar o leitor e o acervo completo ({sortedBooks.length}/{catalogBooks.length} liberados).
             </Text>
           </View>
 
           <Text style={styles.sectionHeading}>
-            Biblioteca de PDFs Anexados ({sortedBooks.length} Livros • 1.261 Páginas)
+            Biblioteca de PDFs Anexados ({sortedBooks.length} Livros • {formatPtNumber(totalCatalogPages)} Páginas)
           </Text>
 
           {sortedBooks.length === 0 && (
@@ -351,6 +385,14 @@ export default function BooksScreen() {
           )}
 
           {sortedBooks.map((book) => {
+            const bookSummaryReport =
+              bookReportsById.get(book.id) ||
+              buildBookWhatsNewReport(book, entitiesByBookId.get(book.id) || []);
+            const previewBadges = bookSummaryReport.quickBadges.slice(0, 4);
+            const remainingBadgesCount = Math.max(
+              0,
+              bookSummaryReport.quickBadges.length - previewBadges.length
+            );
             return (
               <View key={book.id} style={styles.bookCard}>
                 <View style={styles.bookHeader}>
@@ -368,6 +410,19 @@ export default function BooksScreen() {
                       {book.fileName} • {book.pageCount} páginas • {book.toc.length} capítulos
                     </Text>
 
+                    {previewBadges.length > 0 && (
+                      <View style={styles.whatsNewBadgesRow}>
+                        {previewBadges.map((bText, bIdx) => (
+                          <View key={`${book.id}_qb_${bIdx}`} style={styles.whatsNewBadge}>
+                            <Text style={styles.whatsNewBadgeText}>{bText}</Text>
+                          </View>
+                        ))}
+                        {remainingBadgesCount > 0 && (
+                          <Text style={styles.whatsNewMoreText}>+{remainingBadgesCount}</Text>
+                        )}
+                      </View>
+                    )}
+
                     <View style={styles.bookActionsRow}>
                       <TouchableOpacity
                         style={styles.readBookBtn}
@@ -375,6 +430,16 @@ export default function BooksScreen() {
                       >
                         <Ionicons name="book-outline" size={14} color="#FFF" />
                         <Text style={styles.readBookBtnText}>Ler PDF</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        testID={`btn-book-summary-${book.id}`}
+                        style={styles.summaryBookBtn}
+                        onPress={() => setSummaryBook(book)}
+                        accessibilityLabel={`Ver resumo das novidades de ${book.title}`}
+                      >
+                        <Ionicons name="sparkles-outline" size={14} color={colors.primary} />
+                        <Text style={styles.summaryBookBtnText}>Ver Resumo</Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -439,6 +504,23 @@ export default function BooksScreen() {
         initialPage={currentPageNo}
         highlightTerm={pageQuery.trim()}
         initialMode={viewerMode}
+      />
+
+      {/* Modal de Resumo de Novidades do Livro / PDF */}
+      <BookWhatsNewModal
+        visible={Boolean(summaryBook)}
+        book={summaryBook}
+        bookEntities={summaryBook ? entitiesByBookId.get(summaryBook.id) || [] : []}
+        isUnlocked={true}
+        onClose={() => setSummaryBook(null)}
+        onOpenPage={(b, pageNo) => {
+          setSummaryBook(null);
+          openBookAtPage(b, pageNo);
+        }}
+        onOpenEntity={(entityId) => {
+          setSummaryBook(null);
+          router.push(`/entity/${entityId}` as any);
+        }}
       />
     </View>
   );
@@ -646,6 +728,47 @@ const createStyles = (colors: ThemeColors) =>
     secondaryBookBtnText: {
       color: colors.text,
       fontWeight: '700',
+      fontSize: 12,
+    },
+    whatsNewBadgesRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: 5,
+      marginTop: 2,
+    },
+    whatsNewBadge: {
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+    },
+    whatsNewBadgeText: {
+      color: colors.textSecondary,
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    whatsNewMoreText: {
+      color: colors.primary,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    summaryBookBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primarySoft,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      paddingHorizontal: 11,
+      paddingVertical: 7,
+      borderRadius: 9,
+    },
+    summaryBookBtnText: {
+      color: colors.primary,
+      fontWeight: '800',
       fontSize: 12,
     },
     tocChipsRow: {

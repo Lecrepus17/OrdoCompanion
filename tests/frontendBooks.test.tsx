@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import BooksScreen from '../src/app/(tabs)/books';
 import { PdfViewerModal } from '../src/components/PdfViewerModal';
+import { PdfUploadAccessModal } from '../src/components/PdfUploadAccessModal';
 import {
   renderWithProviders,
   cleanup,
@@ -108,5 +109,43 @@ describe('Frontend - Tela de Biblioteca e Leitor de PDFs (books.tsx)', () => {
     // Único botão de abrir modal de PDFs
     assert.equal(getAllByTestId('btn-open-pdf-access-modal').length, 1);
     assert.ok(getByTestId('btn-open-pdf-access-modal'));
+  });
+
+  test('deve exibir botão "Ver Resumo" nos livros e abrir o modal BookWhatsNewModal com novidades do livro', async () => {
+    const { getByText, getByTestId, queryByText } = await renderWithProviders(
+      <BooksScreen />,
+      { mobile: false }
+    );
+
+    const summaryBtn = getByTestId('btn-book-summary-livro_base');
+    assert.ok(summaryBtn, 'Deve exibir botão "Ver Resumo" no card do Livro Base');
+
+    await fireClick(summaryBtn);
+    assert.ok(getByText(/Resumo: Livro Base/i), 'Deve abrir o modal de resumo do livro');
+
+    const closeBtn = getByTestId('btn-close-book-whats-new');
+    await fireClick(closeBtn);
+    assert.equal(queryByText(/Resumo: Livro Base/i), null);
+  });
+
+  test('PdfUploadAccessModal deve exibir botão "O que traz" no catálogo e abrir prévia de resumo', async () => {
+    const { getByText, getByTestId } = await renderWithProviders(
+      <PdfUploadAccessModal visible={true} onClose={() => {}} />,
+      { mobile: false }
+    );
+
+    const whatBringsBtn = getByTestId('btn-catalog-summary-arquivos_secretos_11');
+    assert.ok(whatBringsBtn, 'Cada livro do catálogo deve ter botão "O que traz"');
+
+    await fireClick(whatBringsBtn);
+    assert.ok(
+      getByText(/Resumo: Arquivos Secretos #11/i),
+      'Deve abrir o resumo de Arquivos Secretos #11'
+    );
+    assert.ok(
+      getByText(/Carcaças Vermelhas/i),
+      'Deve destacar a missão Carcaças Vermelhas mesmo na prévia'
+    );
+    assert.ok(getByTestId('btn-close-book-whats-new'));
   });
 });

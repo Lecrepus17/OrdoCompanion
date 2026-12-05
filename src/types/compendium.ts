@@ -154,6 +154,7 @@ export interface CatalogBookInfo extends BookInfo {
   entityCount: number;
   unlockedEntityCount?: number;
   hasDefaultUnlockedEntities?: boolean;
+  categoryCounts?: Partial<Record<EntityCategory, number>>;
   localPdfAvailable: boolean;
   driveSynced?: boolean;
 }
@@ -655,7 +656,7 @@ export const KNOWN_TAB_DEFINITIONS: Record<string, TabMetadata> = {
     label: 'Compêndio',
     headerTitle: 'Guia Ordem Paranormal',
     icon: 'search',
-    description: '1.367 entidades canônicas, rituais, itens, armas e ameaças',
+    description: '1.768 entidades canônicas, rituais, itens, armas e ameaças',
   },
   characters: {
     id: 'characters',
@@ -681,9 +682,9 @@ export const KNOWN_TAB_DEFINITIONS: Record<string, TabMetadata> = {
   books: {
     id: 'books',
     label: 'Livros',
-    headerTitle: 'Acervo de Livros (10 PDFs)',
+    headerTitle: 'Acervo de Livros (11 PDFs)',
     icon: 'library',
-    description: 'Leitor integrado com 1.261 páginas de 10 livros canônicos',
+    description: 'Leitor integrado com 1.389 páginas de 11 livros canônicos',
   },
   favorites: {
     id: 'favorites',

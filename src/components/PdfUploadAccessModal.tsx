@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { cleanOrphanDocumentPickerPdfs, deleteCachedFile } from '../services/pdf/PdfCacheService';
@@ -19,7 +20,8 @@ import { useApp } from '../context/AppContext';
 import { ThemeColors, useTheme, useThemedStyles } from '../theme';
 import { getMasterGoogleDriveFolderUrl } from '../utils/pdfUrl';
 import { confirmAction } from '../utils/alert';
-import { CatalogBookInfo } from '../types/compendium';
+import { CatalogBookInfo, CompendiumEntity } from '../types/compendium';
+import { BookWhatsNewContent } from './BookWhatsNewModal';
 import {
   downloadBookPdfOffline,
   downloadAllUnlockedBooksOffline,
@@ -34,8 +36,10 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
   visible,
   onClose,
 }) => {
+  const router = useRouter();
   const {
     catalogBooks,
+    entities,
     uploadAndUnlockPdf,
     unlockWithMasterPassword,
     deletePdfBook,
@@ -50,6 +54,14 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
     type: 'success' | 'error' | 'info';
     text: string;
   } | null>(null);
+  const [lastUploadedBookId, setLastUploadedBookId] = useState<string | null>(null);
+  const [summaryBookId, setSummaryBookId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) {
+      setSummaryBookId(null);
+    }
+  }, [visible]);
 
   const [masterPasswordInput, setMasterPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -59,6 +71,33 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
 
   const fileInputRef = useRef<any>(null);
   const targetBookFileNameRef = useRef<string | null>(null);
+
+  const entitiesByBookId = useMemo(() => {
+    const map = new Map<string, CompendiumEntity[]>();
+    for (const ent of entities) {
+      if (!ent.bookId) continue;
+      const list = map.get(ent.bookId);
+      if (list) {
+        list.push(ent);
+      } else {
+        map.set(ent.bookId, [ent]);
+      }
+    }
+    return map;
+  }, [entities]);
+
+  const summaryBook = useMemo(
+    () => (summaryBookId ? catalogBooks.find((b) => b.id === summaryBookId) || null : null),
+    [summaryBookId, catalogBooks]
+  );
+
+  const lastUploadedBook = useMemo(
+    () =>
+      lastUploadedBookId
+        ? catalogBooks.find((b) => b.id === lastUploadedBookId) || null
+        : null,
+    [lastUploadedBookId, catalogBooks]
+  );
 
   const unlockedBooksCount = catalogBooks.filter((b: CatalogBookInfo) => b.isUnlocked).length;
   const totalEntitiesUnlocked = catalogBooks.reduce(
@@ -80,6 +119,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
 
       const messages: string[] = [];
       let anyError = false;
+      let lastOkBookId: string | null = null;
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -93,6 +133,9 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
             fileSize: file.size,
           });
           messages.push(res.message);
+          if (res.ok && res.bookId) {
+            lastOkBookId = res.bookId;
+          }
           if (!res.ok) anyError = true;
         } catch (err: any) {
           anyError = true;
@@ -106,6 +149,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
       }
 
       setUploading(false);
+      setLastUploadedBookId(lastOkBookId);
       setStatusBanner({
         type: anyError && messages.length === 1 ? 'error' : 'success',
         text: messages.join('\n'),
@@ -147,6 +191,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
           // Se o usuário cancelou e era um teste/mock sem arquivos reais
           if (suggestedFileName) {
             const res = await uploadAndUnlockPdf({ fileName: suggestedFileName });
+            setLastUploadedBookId(res.ok && res.bookId ? res.bookId : null);
             setStatusBanner({
               type: res.ok ? 'success' : 'error',
               text: res.message,
@@ -163,6 +208,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
 
         const messages: string[] = [];
         let anyError = false;
+        let lastOkBookId: string | null = null;
         const totalAssets = result.assets.length;
 
         for (let i = 0; i < totalAssets; i++) {
@@ -190,6 +236,9 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
             });
 
             messages.push(res.message);
+            if (res.ok && res.bookId) {
+              lastOkBookId = res.bookId;
+            }
             if (!res.ok) anyError = true;
           } catch (fileErr: any) {
             anyError = true;
@@ -204,6 +253,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
         targetBookFileNameRef.current = null;
         await cleanOrphanDocumentPickerPdfs().catch(() => {});
         setUploading(false);
+        setLastUploadedBookId(lastOkBookId);
         setStatusBanner({
           type: anyError && messages.length === 1 ? 'error' : 'success',
           text: messages.join('\n'),
@@ -444,68 +494,105 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
         </View>
 
         <View style={styles.bookItemActions}>
-          {!book.isUnlocked ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {book.isCustomBook && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <TouchableOpacity
+              testID={`btn-catalog-summary-${book.id}`}
+              style={styles.summaryPillBtn}
+              onPress={() => setSummaryBookId(book.id)}
+              accessibilityLabel={`Ver o que traz ${book.title}`}
+            >
+              <Ionicons name="sparkles-outline" size={13} color={colors.primary} />
+              <Text style={styles.summaryPillBtnText}>O que traz</Text>
+            </TouchableOpacity>
+            {!book.isUnlocked ? (
+              <>
+                {book.isCustomBook && (
+                  <TouchableOpacity
+                    testID={`btn-delete-catalog-book-${book.id}`}
+                    style={styles.deleteBookBtn}
+                    onPress={() => handleDeleteBook(book)}
+                    accessibilityLabel={`Excluir ${book.title}`}
+                  >
+                    <Ionicons name="trash-outline" size={13} color="#EF4444" />
+                    <Text style={styles.deleteBookBtnText}>Excluir</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  testID={`btn-upload-book-${book.id}`}
+                  style={styles.uploadBookBtn}
+                  onPress={() => triggerFilePicker(book.fileName)}
+                >
+                  <Ionicons name="cloud-upload-outline" size={14} color="#FFF" />
+                  <Text style={styles.uploadBookBtnText}>Enviar PDF</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                {!book.localPdfAvailable && (
+                  <TouchableOpacity
+                    style={[styles.uploadBookBtn, { backgroundColor: '#2563EB', paddingHorizontal: 10 }]}
+                    onPress={() => handleDownloadSingleBook(book)}
+                  >
+                    <Ionicons name="download-outline" size={13} color="#FFF" />
+                    <Text style={styles.uploadBookBtnText}>Baixar</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
                   testID={`btn-delete-catalog-book-${book.id}`}
-                  style={styles.deleteBookBtn}
+                  style={book.isCustomBook ? styles.deleteBookBtn : styles.lockBookBtn}
                   onPress={() => handleDeleteBook(book)}
-                  accessibilityLabel={`Excluir ${book.title}`}
+                  accessibilityLabel={
+                    book.isCustomBook
+                      ? `Excluir PDF de ${book.title}`
+                      : `Remover e bloquear acesso de ${book.title}`
+                  }
                 >
-                  <Ionicons name="trash-outline" size={13} color="#EF4444" />
-                  <Text style={styles.deleteBookBtnText}>Excluir</Text>
+                  <Ionicons
+                    name={book.isCustomBook ? 'trash-outline' : 'lock-closed-outline'}
+                    size={13}
+                    color={book.isCustomBook ? '#EF4444' : colors.textMuted}
+                  />
+                  <Text style={book.isCustomBook ? styles.deleteBookBtnText : styles.lockBookBtnText}>
+                    {book.isCustomBook ? 'Excluir' : 'Bloquear'}
+                  </Text>
                 </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                testID={`btn-upload-book-${book.id}`}
-                style={styles.uploadBookBtn}
-                onPress={() => triggerFilePicker(book.fileName)}
-              >
-                <Ionicons name="cloud-upload-outline" size={14} color="#FFF" />
-                <Text style={styles.uploadBookBtnText}>Enviar PDF</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {!book.localPdfAvailable && (
-                <TouchableOpacity
-                  style={[styles.uploadBookBtn, { backgroundColor: '#2563EB', paddingHorizontal: 10 }]}
-                  onPress={() => handleDownloadSingleBook(book)}
-                >
-                  <Ionicons name="download-outline" size={13} color="#FFF" />
-                  <Text style={styles.uploadBookBtnText}>Baixar</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                testID={`btn-delete-catalog-book-${book.id}`}
-                style={book.isCustomBook ? styles.deleteBookBtn : styles.lockBookBtn}
-                onPress={() => handleDeleteBook(book)}
-                accessibilityLabel={
-                  book.isCustomBook
-                    ? `Excluir PDF de ${book.title}`
-                    : `Remover e bloquear acesso de ${book.title}`
-                }
-              >
-                <Ionicons
-                  name={book.isCustomBook ? 'trash-outline' : 'lock-closed-outline'}
-                  size={13}
-                  color={book.isCustomBook ? '#EF4444' : colors.textMuted}
-                />
-                <Text style={book.isCustomBook ? styles.deleteBookBtnText : styles.lockBookBtnText}>
-                  {book.isCustomBook ? 'Excluir' : 'Bloquear'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+              </>
+            )}
+          </View>
         </View>
       </View>
     );
   };
 
+  const handleModalClose = useCallback(() => {
+    if (summaryBook) {
+      setSummaryBookId(null);
+      return;
+    }
+    onClose();
+  }, [summaryBook, onClose]);
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleModalClose}>
       <View style={styles.overlay}>
+        {summaryBook ? (
+          <BookWhatsNewContent
+            book={summaryBook}
+            bookEntities={summaryBook.isUnlocked ? entitiesByBookId.get(summaryBook.id) || [] : []}
+            isUnlocked={summaryBook.isUnlocked}
+            closeButtonLabel="Voltar"
+            onClose={() => setSummaryBookId(null)}
+            onOpenEntity={(entityId) => {
+              setSummaryBookId(null);
+              onClose();
+              router.push(`/entity/${entityId}` as any);
+            }}
+            onRequestUnlockPdf={(targetBook) => {
+              setSummaryBookId(null);
+              triggerFilePicker(targetBook.fileName);
+            }}
+          />
+        ) : (
         <View
           style={[
             styles.modalBox,
@@ -556,7 +643,21 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
                       : '#3B82F6'
                   }
                 />
-                <Text style={styles.bannerText}>{statusBanner.text}</Text>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={styles.bannerText}>{statusBanner.text}</Text>
+                  {statusBanner.type === 'success' && lastUploadedBook && (
+                    <TouchableOpacity
+                      testID="btn-view-uploaded-book-summary"
+                      style={styles.bannerActionBtn}
+                      onPress={() => setSummaryBookId(lastUploadedBook.id)}
+                    >
+                      <Ionicons name="sparkles-outline" size={14} color={colors.primary} />
+                      <Text style={styles.bannerActionBtnText}>
+                        Ver o que {lastUploadedBook.title} trouxe →
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             )}
 
@@ -705,6 +806,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
             </View>
           </ScrollView>
         </View>
+        )}
       </View>
     </Modal>
   );
@@ -786,6 +888,23 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 12,
       lineHeight: 18,
       fontWeight: '600',
+    },
+    bannerActionBtn: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primarySoft,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    bannerActionBtnText: {
+      color: colors.primary,
+      fontSize: 11,
+      fontWeight: '800',
     },
     sectionCard: {
       backgroundColor: colors.surface,
@@ -973,6 +1092,22 @@ const createStyles = (colors: ThemeColors) =>
     },
     bookItemActions: {
       alignItems: 'flex-end',
+    },
+    summaryPillBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primarySoft,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    summaryPillBtnText: {
+      color: colors.primary,
+      fontSize: 11,
+      fontWeight: '800',
     },
     uploadBookBtn: {
       flexDirection: 'row',

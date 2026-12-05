@@ -6,65 +6,19 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 0. Revisão Geral Pré-Release `v1.7.0-beta.3` (Regras, Ficha/PDF, APK Android, Web/PWA & E2E 228/228):
-- **Título**: `fix(rules,ui,mobile,web): corrige auditoria pre-release em regras, ficha/PDF, Android APK e PWA`
-- **Descrição**:
-  - Corrige fórmulas canônicas e estatísticas efetivas em `progression.ts`, `abilityCost.ts`, `abilitySummarizer.ts`, `damageModifiers.ts`, `protections.ts`, `inventoryItems.ts`, `weapons.ts`, `dice.ts` e `characterEffectiveStats.ts` (Afinidade estrita em `NEX >= 50%`, DT sem inflação por *Universitário*/*Encarar a Morte*, círculos `1/3/6/10 PE`, *Experimento* + *Exorcizado* + *Elmo do Colosso*, `Bateria Potente` em Taser, *Fogo Amigo*, carga sem dupla contagem com *Sagacidade* e preservação de tags na Armaria)
-  - Garante paridade Ficha Ao Vivo, PDF, VTT e IA em `sheetPrinter.ts`, `PrintSheetModal.tsx`, `table.tsx`, `AttackPreparationModal.tsx` e `AiKnowledgeRetrieval.ts`, além de `getAttackWeaponInfo`, `-1d20` em *Diplomacia* por *Experimento*, `hasOpenModalRef` e contraste de tema claro/escuro em `src/app/(tabs)/characters.tsx`
-  - Endurece compatibilidade Android APK e Desktop PWA em `UpdateNotificationModal.tsx` (`BackHandler` respeitando atualização obrigatória), `PreRollPenaltyModal.tsx`, `CreateAgentModal.tsx`, `public/index.html` (`theme-color`) e `scripts/build_web_pc.js` (bloqueando `--deploy --include-local-pdfs`)
-  - Zera todas as 27 falhas dos Tiers E2E 2–4 (**228/228 aprovados**) e amplia testes unitários (**1.040/1.040 aprovados** em `npm run test:all`, `test:db` com 1.711 entidades, `npm run build:pc` e export Android Hermes `.hbc` validados)
-- **Comando Git Pronto**:
-```bash
-git add public/index.html scripts/build_web_pc.js "src/app/(tabs)/characters.tsx" "src/app/(tabs)/table.tsx" src/components/AttackPreparationModal.tsx src/components/CreateAgentModal.tsx src/components/LevelUpModal.tsx src/components/PreRollPenaltyModal.tsx src/components/PrintSheetModal.tsx src/components/UpdateNotificationModal.tsx src/services/ai/AiKnowledgeRetrieval.ts src/utils/abilityCost.ts src/utils/abilitySummarizer.ts src/utils/characterEffectiveStats.ts src/utils/damageModifiers.ts src/utils/dice.ts src/utils/inventoryItems.ts src/utils/progression.ts src/utils/protections.ts src/utils/sheetPrinter.ts src/utils/weapons.ts tests/ai.test.ts tests/characterEffectiveStats.test.ts tests/desktopPwaSupport.test.ts tests/frontendDynamicDamageRolls.test.tsx tests/inventoryItems.test.ts tests/progression.test.ts tests/weapons.test.ts tests/e2e/tier2_boundaries.test.tsx tests/e2e/tier3_combinations.test.tsx tests/e2e/tier4_scenarios.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/REGISTRO_AUDITORIA_MODIFICADORES.md docs/COMMITS_PENDENTES.md
-git commit -m "fix(rules,ui,mobile,web): corrige auditoria pre-release em regras, ficha/PDF, Android APK e PWA" \
-  -m "- Corrige Afinidade >=50%, DT sem Universitário/Encarar a Morte, círculos 1/3/6/10 PE, Experimento/Elmo/Taser/Fogo Amigo e carga sem dupla contagem" \
-  -m "- Alinha getAttackWeaponInfo, badge -1d20 de Experimento, AttackPreparationModal, PrintSheetModal/sheetPrinter, table.tsx e AiKnowledgeRetrieval" \
-  -m "- Endurece BackHandler/SafeArea Android APK, theme-color e trava --deploy --include-local-pdfs em build_web_pc.js" \
-  -m "- Valida 1.040/1.040 testes unitários, 228/228 E2E Tiers 1-4, test:db (1.711 entidades), build:pc e expo export android" \
-  -m "- Atualiza docs/ATUALIZACOES_PENDENTES.md, docs/REGISTRO_AUDITORIA_MODIFICADORES.md e docs/COMMITS_PENDENTES.md"
-```
-
-### 1. Revisão Completa de Sobreviventes e Ocultistas (`SOL-ERR-001..004` / `SOL-MEL-001..002`):
-- **Título**: `feat(rules,characters): revisa criacao e evolucao completa de sobreviventes e ocultistas`
-- **Descrição**:
-  - Implementa progressão fiel dos 5 Estágios de Sobrevivente (*Durão*, *Esperto*, *Esotérico*, atributo máx 3, *Cicatrizado*, `1 PE/rodada` fixo e patente `Civil`) + *Treinamento Especial* para ingressar na Ordem em NEX 5% (*Sobrevivendo ao Horror* p. 31–33)
-  - Habilita aprendizado de novo ritual em todos os avanços de NEX do Ocultista (*Escolhido pelo Outro Lado*) e cota dupla nos marcos de *Graduado* (*Saber Ampliado* — *Livro Base* p. 42, 45)
-  - Corrige Sanidade inicial de *Cultista Arrependido* para `-Math.floor(baseSan / 2)` (`-10` Ocultista, `-8` Especialista, `-6` Combatente, `-4` Sobrevivente — *Livro Base* p. 28)
-  - Adiciona kit inicial automático/opcional de *Componentes Ritualísticos* (Cat. 0) na criação do Ocultista, filtros por Elemento, trava de 1º Círculo na busca da criação, bloqueio de rituais já conhecidos no `LevelUpModal` e destaque de *Cultista Arrependido*
-  - Amplia cobertura automatizada (`1.018/1.018` testes aprovados em `npm run test:all`) e atualiza governança
-- **Comando Git Pronto**:
-```bash
-git add src/types/compendium.ts src/utils/progression.ts src/components/CreateAgentModal.tsx src/components/LevelUpModal.tsx "src/app/(tabs)/characters.tsx" tests/progression.test.ts tests/createAgentModal.test.tsx tests/levelUpModal.test.tsx tests/prerequisiteAlert.test.tsx docs/SOLICITACOES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "feat(rules,characters): revisa criacao e evolucao completa de sobreviventes e ocultistas" \
-  -m "- Implementa os 5 Estagios de Sobrevivente, trilhas Durao/Esperto/Esoterico, patente Civil, limite fixo de 1 PE/rodada e Treinamento Especial para NEX 5% (SH p. 31-33)" \
-  -m "- Habilita novo ritual em todos os avancos de NEX do Ocultista (Escolhido pelo Outro Lado) e ritual extra de Graduado (Saber Ampliado)" \
-  -m "- Corrige desconto de Sanidade inicial de Cultista Arrependido para metade da classe (-10 Ocultista, -4 Sobrevivente)" \
-  -m "- Adiciona kit opcional de Componentes Ritualisticos (Cat. 0) na criacao, filtros por Elemento, bloqueio de rituais repetidos e banner de Cultista Arrependido" \
-  -m "- Amplia testes unitarios e de interface (1.018/1.018 aprovados) e registra governanca"
-```
-
-### 2. Auditoria e Implementação de Modificadores da Ficha (Fases 1–5):
-- **Título**: `feat(rules,characters): aplica modificadores de itens, origens, poderes e trilhas na ficha ao vivo`
-- **Descrição**:
-  - Liga ao cálculo vivo da ficha (`characterEffectiveStats.ts`) o que antes só existia no PDF e adiciona toggles de penalidade pré-rolagem (Proteção Pesada, Sobrecarga, falta de Kit) e Rajada/Compensador
-  - Corrige regras canônicas (Universitário, Sangue de Ferro com Afinidade, Ninja Urbano, Energética, Consumidora, Dum Dum `+1x`, Hell Hunters, Meus Bebês/Laboratório de Campo)
-  - Corrige 6 entidades OCR no `compendium_seed.json` e sinaliza `maldicao_ligeira` como ausente dos livros oficiais
-  - Implementa passivos de origens/classes/trilhas/poderes/itens, seletores estruturais, reduções de categoria `-I`, Aliados, Monstruoso/Possuído, armas versáteis e toggles situacionais
-  - Valida com `test:all` (1.035/1.035), E2E Fases 1–5 (93/93) e `test:db`; tiers E2E 2–4 ainda com 27 falhas pendentes de triagem
-- **Comando Git Pronto** (revisar `git status` antes: parte do diff pode ser anterior à tarefa):
-```bash
-git add src tests data docs/REGISTRO_AUDITORIA_MODIFICADORES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "feat(rules,characters): aplica modificadores de itens, origens, poderes e trilhas na ficha ao vivo" \
-  -m "- Liga bonus de itens e passivos ao calculo vivo da ficha e adiciona toggles de penalidade pre-rolagem (Protecao Pesada, Sobrecarga, Kit) e Rajada/Compensador" \
-  -m "- Corrige regras canonicas: Universitario, Sangue de Ferro com Afinidade, Ninja Urbano, Energetica, Consumidora, Dum Dum +1x, Hell Hunters e Profissao +5" \
-  -m "- Corrige 6 entidades OCR no seed e sinaliza maldicao_ligeira como ausente dos livros oficiais" \
-  -m "- Implementa seletores estruturais, reducoes de categoria -I, Aliados, Monstruoso/Possuido, armas versateis e toggles situacionais" \
-  -m "- Valida com test:all (1.035/1.035) e E2E Fases 1-5 (93/93)"
-```
+*(Nenhum commit pendente na fila atual — alterações integradas na release `v1.8.0-beta.1`)*
 
 ---
 
 ## 📜 Histórico de Commits Recentes
+
+### ✅ 2. Resumo de Novidades por Livro / PDF ("O Que Traz") (`v1.8.0-beta.1`):
+- **Título**: `feat(books,compendium): adiciona resumo estruturado de novidades por livro e PDF`
+- **Resumo**: Cria `src/utils/bookWhatsNew.ts`, expõe `categoryCounts` em `CatalogBookInfo`, cria `BookWhatsNewModal`/`BookWhatsNewContent` (com prévia segura sem vazar entidades bloqueadas, proteção anti-bubbling na Web e `BackHandler` Android), integra badges e **Ver Resumo** em `books.tsx` (memoizado) + **O que traz** e atalho pós-upload em `PdfUploadAccessModal.tsx`, adiciona testes em `tests/bookWhatsNew.test.ts` e `tests/frontendBooks.test.tsx` e atualiza governança para `v1.8.0-beta.1`.
+
+### ✅ 1. Adição do Suplemento *Arquivos Secretos #11 (v1.1)* ao Compêndio, Leitor de PDFs e Regras (`v1.8.0-beta.1`):
+- **Título**: `feat(compendium,pdf,rules): extrai e integra Arquivos Secretos #11 (v1.1) ao compendio e leitor`
+- **Resumo**: Extrai e indexa integralmente `Arquivos-Secretos-11-v1.1.pdf` (118 páginas, 57 novas entidades → 11 livros, 1.389 páginas, 1.768 entidades), adiciona parsers em `scripts/parse_entities.py`, filtra PDFs não-oficiais em `extract_raw_pages.py`/`extract_all.py`, registra assinatura SHA-256 em `PdfAccessService.ts`, aplica `-2 SAN` permanente de *Ex-Carcaça Vermelha* (inclusive por `originId`/habilidade) em `progression.ts` e atualiza contadores globais e testes.
 
 ### ✅ 1. Preparação da Release v1.7.0-beta.3 (versionCode 15):
 ```bash

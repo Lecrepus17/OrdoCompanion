@@ -202,6 +202,8 @@ export class OfflineDataRepository implements IDataRepository {
   private unlockedBooksMap: Map<string, UnlockedBookRecord> = new Map();
   private bookFileNameByIdMap: Map<string, string> = new Map();
   private entityCountByBookMap: Map<string, number> = new Map();
+  private entityCategoryCountsByBookMap: Map<string, Partial<Record<EntityCategory, number>>> =
+    new Map();
   private defaultUnlockedCountByBookMap: Map<string, number> = new Map();
   private booksPagesMap: Map<string, BookWithPages> = new Map();
   private bookPagesByNumMap: Map<string, BookPage> = new Map();
@@ -227,11 +229,13 @@ export class OfflineDataRepository implements IDataRepository {
       this.booksList = sortBooksCanonical(compData.books || []);
       this.bookFileNameByIdMap.clear();
       this.entityCountByBookMap.clear();
+      this.entityCategoryCountsByBookMap.clear();
       this.defaultUnlockedCountByBookMap.clear();
 
       for (const b of this.booksList) {
         this.bookFileNameByIdMap.set(b.id, b.fileName);
         this.entityCountByBookMap.set(b.id, 0);
+        this.entityCategoryCountsByBookMap.set(b.id, {});
         this.defaultUnlockedCountByBookMap.set(b.id, 0);
       }
 
@@ -246,6 +250,7 @@ export class OfflineDataRepository implements IDataRepository {
           ent.bookId,
           (this.entityCountByBookMap.get(ent.bookId) || 0) + 1
         );
+        this.incrementBookCategoryCount(ent.bookId, ent.category);
         if (isDefaultUnlockedBaseEntity(enriched)) {
           this.defaultUnlockedCountByBookMap.set(
             ent.bookId,
@@ -353,6 +358,7 @@ export class OfflineDataRepository implements IDataRepository {
                 de.bookId,
                 (this.entityCountByBookMap.get(de.bookId) || 0) + 1
               );
+              this.incrementBookCategoryCount(de.bookId, de.category);
             }
           }
         } catch {}
@@ -400,6 +406,12 @@ export class OfflineDataRepository implements IDataRepository {
       this.entityClassesCache.set(ent.id, cached);
     }
     return cached;
+  }
+
+  private incrementBookCategoryCount(bookId: string, category: EntityCategory): void {
+    const map = this.entityCategoryCountsByBookMap.get(bookId) || {};
+    map[category] = (map[category] || 0) + 1;
+    this.entityCategoryCountsByBookMap.set(bookId, map);
   }
 
   private invalidateEntityCache(id?: string): void {
@@ -537,6 +549,7 @@ export class OfflineDataRepository implements IDataRepository {
     }
 
     let count = 0;
+    this.entityCategoryCountsByBookMap.set(cleanBook.id, {});
     for (const ent of entities) {
       const enriched: CompendiumEntity = {
         ...ent,
@@ -545,6 +558,7 @@ export class OfflineDataRepository implements IDataRepository {
         sourcePdf: cleanBook.fileName,
       };
       this.dynamicEntitiesMap.set(enriched.id, enriched);
+      this.incrementBookCategoryCount(cleanBook.id, enriched.category);
       count++;
     }
     this.entityCountByBookMap.set(cleanBook.id, count);
@@ -603,6 +617,7 @@ export class OfflineDataRepository implements IDataRepository {
     this.booksPagesMap.delete(bookId);
     this.bookFileNameByIdMap.delete(bookId);
     this.entityCountByBookMap.delete(bookId);
+    this.entityCategoryCountsByBookMap.delete(bookId);
 
     // 3. Remove entidades dinâmicas associadas ao livro
     for (const [eid, ent] of Array.from(this.dynamicEntitiesMap.entries())) {
@@ -670,7 +685,7 @@ export class OfflineDataRepository implements IDataRepository {
       merged.push(edited ? { ...dynEnt, ...edited, isEdited: true } : dynEnt);
     }
 
-    // 3. Entidades dos 10 livros oficiais — livros liberados + núcleo essencial padrão do Livro Base
+    // 3. Entidades dos 11 livros oficiais — livros liberados + núcleo essencial padrão do Livro Base
     for (const [id, seedEnt] of this.seedEntitiesMap.entries()) {
       if (!this.isEntityUnlocked(seedEnt)) continue;
       const edited = this.editedEntitiesMap.get(id);
@@ -1036,6 +1051,7 @@ export class OfflineDataRepository implements IDataRepository {
         entityCount: totalCount,
         unlockedEntityCount: unlocked ? totalCount : defaultCount,
         hasDefaultUnlockedEntities: defaultCount > 0,
+        categoryCounts: this.entityCategoryCountsByBookMap.get(b.id) || {},
         localPdfAvailable: localAvail,
         driveFileId: rec?.driveFileId,
         driveSynced: Boolean(rec?.driveFileId),
@@ -1061,6 +1077,7 @@ export class OfflineDataRepository implements IDataRepository {
         entityCount: totalCount,
         unlockedEntityCount: unlocked ? totalCount : 0,
         hasDefaultUnlockedEntities: false,
+        categoryCounts: this.entityCategoryCountsByBookMap.get(db.id) || {},
         localPdfAvailable: localAvail,
         driveFileId: rec?.driveFileId,
         driveSynced: Boolean(rec?.driveFileId),
@@ -1474,6 +1491,7 @@ export class OfflineDataRepository implements IDataRepository {
           this.booksPagesMap.delete(delId);
           this.bookFileNameByIdMap.delete(delId);
           this.entityCountByBookMap.delete(delId);
+          this.entityCategoryCountsByBookMap.delete(delId);
           hasChanges = true;
         }
         if (this.unlockedBooksMap.has(delId)) {
