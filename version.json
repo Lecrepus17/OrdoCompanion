@@ -1,21 +1,15 @@
 {
-  "version": "1.7.0-beta.3",
+  "version": "1.8.0-beta.1",
   "minVersion": "1.0.0-beta.1",
-  "releaseName": "Ordo Companion v1.7.0-beta.3",
+  "releaseName": "Ordo Companion v1.8.0-beta.1",
   "releaseDate": "2026-12-05",
-  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.7.0-beta.3",
-  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.7.0-beta.3/OrdoCompanion.apk",
+  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.8.0-beta.1",
+  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.8.0-beta.1/OrdoCompanion.apk",
   "webUrl": "https://ordo-companion.expo.app",
   "changelog": [
-    "🛡️ Pontos de Determinação (PD) — *Sobrevivendo ao Horror*: Agora é possível ativar por ficha a regra opcional oficial *\"Jogando sem Sanidade\"* (p. 105–106), unificando PE e Sanidade em uma única barra de PD (mantendo PV separado) na criação do agente, subida de NEX, combates/rituais/habilidades, tela do Mestre, Mesa Virtual, impressão da ficha *Sobrevivendo ao Horror* e contexto da IA G.L.I.T.C.H.",
-    "🌐 Versão Web sem Modal de Atualização Manual (`SOL-ERR-001`)",
-    "🚀 Automação de Deploy Web & Guia Oficial de Acesso/Download (`SOL-MEL-001` / `SOL-MEL-002`)",
-    "🥊 Soqueira & Armas Especiais na Armaria (`#ORD-6553L7`)",
-    "🖨️ Impressão de Fichas PDF Calibrada & Tipografia Ordem (`#ORD-3902LE`, `#ORD-46569C`, `#ORD-19123H`, `#ORD-5112AB`)",
-    "🛠️ Estabilidade da Armaria e Modais na Web (`#ORD-52534U`)",
-    "🧬 Modificadores Automáticos na Ficha (Auditoria de Modificadores — Fases 1–5)",
-    "🛡️ Blindagem Pré-Release v1.7.0-beta.3 (Regras, Ficha/PDF, APK Android & Web/PWA)",
-    "🕯️ Revisão Canônica de Sobreviventes & Ocultistas (`SOL-ERR-001..004` / `SOL-MEL-001..002`)"
+    "✨ Resumo de Novidades por Livro / PDF (\"O Que Traz\"): Cada livro oficial e qualquer PDF adicionado no aplicativo agora possui um painel completo de novidades (`Ver Resumo` na aba Livros e `O que traz` no gerenciador de PDFs), listando taglines, contadores por categoria, Missões & Dossiês, Novas Mecânicas & Regras, e listas resumidas clicáveis de Origens (nome, página, perícias e poder), Classes, Trilhas, Rituais, Poderes, Armas, Itens (Amaldiçoados, Regalias para Veículos, Aliados, Doenças/Venenos e Equipamentos), Condições e Ameaças — além de atalho direto após o upload de um PDF.",
+    "📚 Novo Livro Integrado — Arquivos Secretos #11 (v1.1): Extraídas e indexadas integralmente todas as 118 páginas e 57 novas entidades do suplemento *Arquivos Secretos #11* (totalizando 11 livros, 1.389 páginas e 1.768 entidades no compêndio), incluindo 3 novas origens (*Gaudério Abutre*, *Carancho do Asfalto* e *Ex-Carcaça Vermelha*), 2 poderes paranormais de Sangue (*Carcaça Protetora* e *Corrente do Mal*), 11 novas regalias para veículos, 3 aliados (*Bruna Machado*, *Nicole Oliva da Silva* e *Rômulo Machado*), o item amaldiçoado único Cria do Capiroto, 5 fichas de ameaças (*Bruna Machado*, *Rômulo Machado*, *Emanuel Schneider*, *Valentina Schneider* e *Carcaça Vermelha*) e todas as regras de *Mestrando nas Estradas*, *Ambientes Paranormais*, *Rituais e Dano em Testes Estendidos* e *Limite de Dados*.",
+    "🔐 Reconhecimento Automático de PDF e Regra de Sanidade: Adicionada assinatura SHA-256 oficial de `Arquivos-Secretos-11-v1.1.pdf` no leitor/desbloqueio offline e aplicada a penalidade canônica permanente de `-2 SAN` da origem *Ex-Carcaça Vermelha* (*Metal e Sangue*) no cálculo de fichas."
   ],
   "forceUpdate": false
 }

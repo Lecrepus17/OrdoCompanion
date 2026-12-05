@@ -12,6 +12,17 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ 1. Preparação da Release v1.8.0-beta.1 (versionCode 16):
+```bash
+git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(release): prepara versao v1.8.0-beta.1 (versionCode 16)" \
+  -m "- Atualiza versao em package.json, app.json e version.json para 1.8.0-beta.1" \
+  -m "- Incrementa android.versionCode para 16 em app.json" \
+  -m "- Gera docs/RELEASE_NOTES.md e arquiva notas da v1.8.0-beta.1 em docs/HISTORICO_RELEASES.md" \
+  -m "- Reseta docs/ATUALIZACOES_PENDENTES.md para o proximo ciclo e atualiza docs/COMMITS_PENDENTES.md"
+git tag v1.8.0-beta.1
+```
+
 ### ✅ 2. Resumo de Novidades por Livro / PDF ("O Que Traz") (`v1.8.0-beta.1`):
 - **Título**: `feat(books,compendium): adiciona resumo estruturado de novidades por livro e PDF`
 - **Resumo**: Cria `src/utils/bookWhatsNew.ts`, expõe `categoryCounts` em `CatalogBookInfo`, cria `BookWhatsNewModal`/`BookWhatsNewContent` (com prévia segura sem vazar entidades bloqueadas, proteção anti-bubbling na Web e `BackHandler` Android), integra badges e **Ver Resumo** em `books.tsx` (memoizado) + **O que traz** e atalho pós-upload em `PdfUploadAccessModal.tsx`, adiciona testes em `tests/bookWhatsNew.test.ts` e `tests/frontendBooks.test.tsx` e atualiza governança para `v1.8.0-beta.1`.
