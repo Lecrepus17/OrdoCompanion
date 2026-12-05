@@ -28,7 +28,7 @@ REQUIRED_CATEGORIES = {
 EXPECTED_EXACT_COUNTS = {
     "class": 4,
     "skill": 28,
-    "origin": 59,
+    "origin": 62,
     "track": 35,
     "ritual": 107,
     "condition": 39,
@@ -63,9 +63,10 @@ def test_database() -> None:
 
     # 3. Books verification
     books = comp.get("books", [])
-    assert len(books) == 10, f"Expected exactly 10 books, got {len(books)}"
+    assert len(books) == 11, f"Expected exactly 11 books, got {len(books)}"
     book_ids = {b["id"] for b in books}
-    assert len(book_ids) == 10, f"Duplicate book ids found: {book_ids}"
+    assert len(book_ids) == 11, f"Duplicate book ids found: {book_ids}"
+    assert "arquivos_secretos_11" in book_ids, "Missing book: arquivos_secretos_11"
     assert set(pages_db["books"].keys()) == book_ids, "Book IDs between compendium and pages DB mismatch"
 
     # 4. Entities verification

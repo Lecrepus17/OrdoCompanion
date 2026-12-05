@@ -43,8 +43,8 @@ describe('Auditoria Completa da Criação Assistida de Agente', () => {
   });
 
   describe('1. Fidelidade dos Dados do Compêndio', () => {
-    test('todas as 59 origens oficiais devem estar presentes e possuir perícias, nome e descrição de poder', () => {
-      assert.strictEqual(originsList.length, 59, 'Devem existir exatamente 59 origens no compêndio');
+    test('todas as 62 origens oficiais devem estar presentes e possuir perícias, nome e descrição de poder', () => {
+      assert.strictEqual(originsList.length, 62, 'Devem existir exatamente 62 origens no compêndio');
 
       originsList.forEach((orig) => {
         assert.ok(orig.name, `Origem ${orig.id} deve ter nome`);
@@ -200,7 +200,7 @@ describe('Auditoria Completa da Criação Assistida de Agente', () => {
       assert.ok(getByText('Escolha a Origem'));
 
       // Pesquisar uma origem específica
-      const searchInput = getByPlaceholder(/Pesquisar entre as 59 origens/i);
+      const searchInput = getByPlaceholder(/Pesquisar entre as 62 origens/i);
       await changeInputText(searchInput, 'Acadêmico');
 
       // Card de Acadêmico deve exibir perícias e poder com descrição
@@ -227,7 +227,7 @@ describe('Auditoria Completa da Criação Assistida de Agente', () => {
       assert.ok(getByText(/Etapa 2 de 6 • Origem/i));
 
       // Pesquisar por uma origem: ex. Agente de Saúde
-      const searchInput = getByPlaceholder(/Pesquisar entre as 59 origens/i);
+      const searchInput = getByPlaceholder(/Pesquisar entre as 62 origens/i);
       await changeInputText(searchInput, 'Agente de Saúde');
 
       // Popup não deve estar visível inicialmente
@@ -654,7 +654,7 @@ describe('Auditoria Completa da Criação Assistida de Agente', () => {
 
       // 1. Identidade -> 2. Origem
       await fireClick(getByText('Próximo'));
-      const originSearch = getByPlaceholder(/Pesquisar entre as 59 origens/i);
+      const originSearch = getByPlaceholder(/Pesquisar entre as 62 origens/i);
       await changeInputText(originSearch, 'Cultista Arrependido');
       await fireClick(getByTestId('origin-card-origin__livro_base__cultista_arrependido'));
       await fireClick(getByText('Próximo'));

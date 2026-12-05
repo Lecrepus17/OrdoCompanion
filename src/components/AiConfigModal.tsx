@@ -633,7 +633,7 @@ export function AiConfigModal({
                   Fallback Offline Inteligente
                 </Text>
                 <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>
-                  Se a conexão falhar ou estiver sem internet, usar a base local de 1.261 páginas automaticamente.
+                  Se a conexão falhar ou estiver sem internet, usar a base local de 1.389 páginas automaticamente.
                 </Text>
               </View>
               <Switch

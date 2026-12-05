@@ -65,6 +65,7 @@ def smart_title(text: str) -> str:
         out = [w.lower() if (i > 0 and w in low_words) else w for i, w in enumerate(words)]
         res = " ".join(out)
         res = re.sub(r"\bT\.i\.", "T.I.", res)
+        res = re.sub(r"\bGps\b", "GPS", res)
         return res
     return cleaned
 
@@ -378,6 +379,10 @@ def parse_origins_from_books(books: List[Dict[str, Any]]) -> List[Dict[str, Any]
         "Sensitivo Rebelde": "Sussurros e Vultos",
         "Treinado pela Hell Hunters": "Treinamento com Arsenal",
         "Veterano de Conflito Armado": "Full Metal Jacket",
+        # Arquivos Secretos #11 (3)
+        "Gaudério Abutre": "Fraternidade Gaudéria",
+        "Carancho do Asfalto": "Sempre vigilantes, sempre juntos",
+        "Ex-Carcaça Vermelha": "Metal e Sangue",
     }
 
     known_origins = [
@@ -524,7 +529,12 @@ def parse_origins_from_books(books: List[Dict[str, Any]]) -> List[Dict[str, Any]
 
             if name_clean in known_origins_powers:
                 power_name = known_origins_powers[name_clean]
-                pdesc = re.sub(rf"^{re.escape(power_name)}[\.:!]\s*", "", after_text, flags=re.IGNORECASE)
+                pdesc = re.sub(
+                    rf"^[\"“]?{re.escape(power_name)}[\.:!]?[\"”]?[\.:!]?\s*",
+                    "",
+                    after_text,
+                    flags=re.IGNORECASE,
+                )
                 power_desc = pdesc.strip()
             else:
                 pm = re.match(r"^([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9][^\.\n!]{1,42}[\.!])\s*([\s\S]+)$", after_text)
@@ -971,6 +981,33 @@ def parse_powers_from_books(books: List[Dict[str, Any]]) -> List[Dict[str, Any]]
                             i = j
                             continue
                     i += 1
+
+    # 4D. Arquivos Secretos #11 - Poderes Paranormais de Sangue exclusivos de Ex-Carcaça Vermelha (p. 111)
+    as11 = next((b for b in books if b["id"] == "arquivos_secretos_11"), None)
+    if as11 and len(as11.get("pages", [])) >= 111:
+        p111_txt = as11["pages"][110]["text"]
+        for pname, pat in [
+            (
+                "Carcaça Protetora",
+                r"•\s*Carcaça Protetora\.\s*([\s\S]+?)(?=\n+\s*•\s*Corrente do Mal\.|\Z)",
+            ),
+            (
+                "Corrente do Mal",
+                r"•\s*Corrente do Mal\.\s*([\s\S]+)$",
+            ),
+        ]:
+            pm = re.search(pat, p111_txt)
+            if pm:
+                add_power(
+                    "arquivos_secretos_11",
+                    as11["title"],
+                    111,
+                    pname,
+                    pm.group(1).strip(),
+                    "Poder Paranormal",
+                    element="Sangue",
+                    prereq="Origem Ex-Carcaça Vermelha (ou Transcender)",
+                )
 
     return powers
 
@@ -1745,7 +1782,7 @@ def parse_weapons_and_items(books: List[Dict[str, Any]]) -> Tuple[List[Dict[str,
                             extra_fields={"itemCategory": rcat, "spaces": rspc},
                         )
 
-                if has_item_kw:
+                if has_item_kw and not (book_id == "arquivos_secretos_11" and pno == 56):
                     for m in re.finditer(
                         r"(?m)^([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÁÉÍÓÚÂÊÔÃÕÇáéíóúâêôãõç \t\-]{2,40})[\.:]\s+([^\n]+(?:\n(?![A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÁÉÍÓÚÂÊÔÃÕÇáéíóúâêôãõç \t\-]{2,40}[\.:]\s)[^\n]+)*)",
                         txt,
@@ -1883,6 +1920,83 @@ def parse_weapons_and_items(books: List[Dict[str, Any]]) -> Tuple[List[Dict[str,
                 if cw_ov:
                     lb_item_entry.update(cw_ov)
                 items.append(lb_item_entry)
+
+    # 6G. Arquivos Secretos #11 - Novas Regalias para Veículos (p. 56), Aliados (p. 92, 96, 97) e Cria do Capiroto (p. 108)
+    as11 = next((b for b in books if b["id"] == "arquivos_secretos_11"), None)
+    if as11:
+        as11_pages = {p["pageNumber"]: p["text"] for p in as11.get("pages", [])}
+        as11_title = as11["title"]
+
+        # p. 56: 11 Novas Regalias para Veículos
+        p56_txt = as11_pages.get(56, "")
+        as11_regalias = [
+            ("Airbag (regalia menor)", "Airbag", True),
+            ("Ar-condicionado (regalia menor)", "Ar-condicionado", True),
+            ("Carregador de aparelhos (regalia menor)", "Carregador de Aparelhos", True),
+            ("Carrinho Lateral", "Carrinho Lateral", False),
+            ("Computador de Bordo", "Computador de Bordo", False),
+            ("Estepe (regalia menor)", "Estepe", True),
+            ("Extintor (regalia menor)", "Extintor", True),
+            ("GPS (regalia menor)", "GPS", True),
+            ("Painéis Solares Avançados", "Painéis Solares Avançados", False),
+            ("Sensores e câmeras (regalia menor)", "Sensores e Câmeras", True),
+            ("Travas elétricas e alarme (regalia menor)", "Travas Elétricas e Alarme", True),
+        ]
+        for idx_r, (raw_key, display_name, is_minor) in enumerate(as11_regalias):
+            pat_name = r"\s+".join(re.escape(tok) for tok in raw_key.split())
+            next_pats = [
+                r"\s+".join(re.escape(tok) for tok in nr[0].split()) + r":"
+                for nr in as11_regalias[idx_r + 1 : idx_r + 3]
+            ]
+            if next_pats:
+                rm = re.search(rf"{pat_name}:\s*([\s\S]+?)(?=\n+(?:{'|'.join(next_pats)})|\Z)", p56_txt)
+            else:
+                rm = re.search(rf"{pat_name}:\s*([\s\S]+)$", p56_txt)
+            if rm:
+                rdesc = re.sub(r"\s+", " ", rm.group(1)).strip()
+                if is_minor:
+                    rdesc = f"Regalia Menor (escolha 3 regalias menores para completar 1 regalia inteira). {rdesc}"
+                add_item("arquivos_secretos_11", as11_title, 56, display_name, rdesc, "Veículo / Regalia")
+
+        # p. 92, 96, 97: Aliados (Bruna Machado, Nicole Oliva da Silva, Rômulo Machado)
+        for ally_pno, ally_title, stop_marker in [
+            (92, "Bruna Machado como Aliada", r"É proposital que Bruna"),
+            (96, "Nicole Oliva da Silva como Aliada", r"\Z"),
+            (97, "Rômulo Machado como Aliado", r"É proposital que\s+Rômulo"),
+        ]:
+            ap_txt = as11_pages.get(ally_pno, "")
+            am = re.search(
+                rf"Em termos de regras,\s*([\s\S]+?)(?=\n+{stop_marker}|\Z)",
+                ap_txt,
+            )
+            if am:
+                adesc = re.sub(r"\s+", " ", "Em termos de regras, " + am.group(1)).strip()
+                add_item("arquivos_secretos_11", as11_title, ally_pno, ally_title, adesc, "Aliado")
+
+        # p. 108: Cria do Capiroto (Item Amaldiçoado Único / Veículo de Sangue, Categoria IV)
+        p108_txt = as11_pages.get(108, "")
+        cm = re.search(r"NOSSA CAPIROTINHA\s*([\s\S]+?)(?=\n+MOTOQUEIRA DO DEMÔNIO|\Z)", p108_txt)
+        if cm:
+            cdesc = re.sub(r"\s+", " ", cm.group(1)).strip()
+            key_capiroto = ("arquivos_secretos_11", "cria do capiroto")
+            if key_capiroto not in seen_items:
+                seen_items.add(key_capiroto)
+                items.append({
+                    "id": make_id("item", "arquivos_secretos_11", "Cria do Capiroto"),
+                    "category": "item",
+                    "subCategory": "Item Amaldiçoado Especial",
+                    "name": "Cria do Capiroto",
+                    "bookId": "arquivos_secretos_11",
+                    "bookTitle": as11_title,
+                    "pageNumber": 108,
+                    "element": "Sangue",
+                    "itemCategory": "IV",
+                    "spaces": "Veículo (Médio)",
+                    "diceFormulas": extract_dice_formulas(cdesc),
+                    "summary": cdesc.split(".")[0].strip() + ".",
+                    "description": cdesc,
+                    "tags": ["Item Amaldiçoado Especial", "Veículo", "Sangue", as11_title, "Item"],
+                })
 
     return weapons, items
 
@@ -2108,6 +2222,12 @@ def parse_creatures_from_books(books: List[Dict[str, Any]]) -> List[Dict[str, An
         ("livro_base", 288, 400): "O Anfitrião",
         ("livro_base", 295, 10): "Enxame de Ratos",
         ("livro_base", 295, 40): "Jacaré",
+        # Arquivos Secretos #11
+        ("arquivos_secretos_11", 105, 60): "Bruna Machado",
+        ("arquivos_secretos_11", 106, 60): "Rômulo Machado",
+        ("arquivos_secretos_11", 106, 80): "Emanuel Schneider",
+        ("arquivos_secretos_11", 108, 80): "Valentina Schneider",
+        ("arquivos_secretos_11", 110, 60): "Carcaça Vermelha",
     }
 
     fallback_creature_attrs = {
@@ -2280,6 +2400,19 @@ def parse_creatures_from_books(books: List[Dict[str, Any]]) -> List[Dict[str, An
                 if len(chunk_text) < 120:
                     chunk_text = full_chunk.strip()
 
+                # Append continuation pages for multi-page statblocks in Arquivos Secretos #11
+                if book_id == "arquivos_secretos_11":
+                    if cname_clean == "Emanuel Schneider" and len(book["pages"]) >= 107:
+                        chunk_text = chunk_text + "\n\n" + book["pages"][106]["text"].strip()
+                        el = "Sangue"
+                    elif cname_clean == "Valentina Schneider" and len(book["pages"]) >= 109:
+                        chunk_text = chunk_text + "\n\n" + book["pages"][108]["text"].strip()
+                        el = "Sangue"
+                    elif cname_clean == "Carcaça Vermelha":
+                        el = "Sangue"
+                    elif cname_clean in ("Bruna Machado", "Rômulo Machado"):
+                        el = "Nenhum"
+
                 # Attribute extraction (horizontal, vertical, and fallback)
                 attrs = {}
                 m_horiz = re.search(r"AGI\s*([0-9\-—]+)\s+FOR\s*([0-9\-—]+)\s+INT\s*([0-9\-—]+)\s+PRE\s*([0-9\-—]+)\s+VIG\s*([0-9\-—]+)", txt)
@@ -2384,6 +2517,38 @@ def parse_rules_and_chapters(books: List[Dict[str, Any]]) -> List[Dict[str, Any]
                 "tags": [subcat, book_title],
             })
 
+    # Regras avulsas em destaque do Arquivos Secretos #11
+    as11 = next((b for b in books if b["id"] == "arquivos_secretos_11"), None)
+    if as11:
+        as11_pages = as11.get("pages", [])
+        as11_title = as11["title"]
+        as11_extra_rules = [
+            ("Nova Regra: Rituais e Dano em Testes Estendidos", 63, 63, "Regra / Capítulo", "Nenhum"),
+            ("Ambientes Paranormais", 101, 104, "Regra / Capítulo", "Variável"),
+            ("Regra Opcional: Limite de Dados", 115, 116, "Regra / Capítulo", "Nenhum"),
+        ]
+        for rtitle, start_p, end_p, rsubcat, rel in as11_extra_rules:
+            if end_p <= len(as11_pages):
+                combined = "\n\n".join(
+                    f"[Página {p}] {as11_pages[p - 1]['text']}"
+                    for p in range(start_p, end_p + 1)
+                    if as11_pages[p - 1]["text"].strip()
+                )
+                first_p = as11_pages[start_p - 1]["text"].strip().replace("\n", " ")[:240]
+                rules.append({
+                    "id": make_id("rule", "arquivos_secretos_11", f"{rtitle}_{start_p}"),
+                    "category": "rule",
+                    "subCategory": rsubcat,
+                    "name": rtitle,
+                    "bookId": "arquivos_secretos_11",
+                    "bookTitle": as11_title,
+                    "pageNumber": start_p,
+                    "element": rel,
+                    "summary": f"{as11_title} (pág. {start_p}) — {first_p}...",
+                    "description": combined,
+                    "tags": [rsubcat, as11_title],
+                })
+
     return rules
 
 
@@ -2470,7 +2635,7 @@ def run_entity_pipeline() -> Dict[str, Any]:
 
     compendium_payload = {
         "version": "1.1.0",
-        "generatedAt": "2026-10-24",
+        "generatedAt": "2026-12-05",
         "stats": stats,
         "books": [
             {

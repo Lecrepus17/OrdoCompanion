@@ -389,11 +389,11 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
       assert.strictEqual(info.extraOriginChoices, 1);
     });
 
-    it('deve conceder exatamente 2 perícias no total para todas as 59 origens do compêndio', async () => {
+    it('deve conceder exatamente 2 perícias no total para todas as 62 origens do compêndio', async () => {
       const fs = await import('fs');
       const seed = JSON.parse(fs.readFileSync('./src/data/seed/compendium_seed.json', 'utf8'));
       const origins = seed.entities.filter((e: any) => e.category === 'origin');
-      assert.strictEqual(origins.length, 59);
+      assert.strictEqual(origins.length, 62);
 
       for (const orig of origins) {
         const info = getOriginSkillsInfo(orig.trainedSkills);
@@ -407,6 +407,43 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
           `Origem ${orig.name} deve conceder exatamente 2 perícias (concedeu ${total})`
         );
       }
+    });
+
+    it('Ex-Carcaça Vermelha (AS #11, p. 111) deve aplicar -2 SAN permanente', () => {
+      const base = calculateMaxStats('Combatente', 5, { AGI: 1, FOR: 2, INT: 1, PRE: 1, VIG: 1 });
+      const withOrigin = calculateMaxStats(
+        'Combatente',
+        5,
+        { AGI: 1, FOR: 2, INT: 1, PRE: 1, VIG: 1 },
+        { origin: 'Ex-Carcaça Vermelha' }
+      );
+      assert.strictEqual(withOrigin.sanMax, base.sanMax - 2);
+      assert.ok(
+        withOrigin.breakdown.sanBonuses.some(
+          (b: { name: string; value: number }) =>
+            b.name.includes('Ex-Carcaça Vermelha') && b.value === -2
+        )
+      );
+
+      const withOriginSlug = calculateMaxStats(
+        'Combatente',
+        5,
+        { AGI: 1, FOR: 2, INT: 1, PRE: 1, VIG: 1 },
+        { origin: 'origin__arquivos_secretos_11__ex_carcaca_vermelha' }
+      );
+      assert.strictEqual(withOriginSlug.sanMax, base.sanMax - 2);
+
+      const detected = detectVitalsModifiers({
+        id: 'char_ex_carcaca',
+        name: 'Teste',
+        className: 'Combatente',
+        nex: 5,
+        attributes: { AGI: 1, FOR: 2, INT: 1, PRE: 1, VIG: 1 },
+        originId: 'origin__arquivos_secretos_11__ex_carcaca_vermelha',
+        abilities: [],
+        skills: {},
+      } as any);
+      assert.strictEqual(detected.hasExCarcacaVermelha, true);
     });
   });
 

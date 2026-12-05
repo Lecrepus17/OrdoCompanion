@@ -23,12 +23,12 @@ if venv_python.exists() and Path(sys.executable).resolve() != venv_python.resolv
 
 sys.path.insert(0, str(ROOT_DIR / "scripts"))
 
-from extract_raw_pages import extract_all_pdfs
+from extract_raw_pages import extract_all_pdfs, is_official_book_pdf
 from parse_entities import run_entity_pipeline
 
 
 def sync_public_pdfs() -> None:
-    """Cria hardlinks (0 bytes extras em disco) em public/pdfs/ para todos os PDFs da pasta pdfs/ (ou raiz)."""
+    """Cria hardlinks (0 bytes extras em disco) em public/pdfs/ para todos os PDFs oficiais da pasta pdfs/ (ou raiz)."""
     public_pdfs_dir = ROOT_DIR / "public" / "pdfs"
     public_pdfs_dir.mkdir(parents=True, exist_ok=True)
     count = 0
@@ -36,9 +36,9 @@ def sync_public_pdfs() -> None:
     pdfs_source_dir = ROOT_DIR / "pdfs"
     source_pdfs: list[Path] = []
     if pdfs_source_dir.exists():
-        source_pdfs.extend(pdfs_source_dir.glob("*.pdf"))
+        source_pdfs.extend(p for p in pdfs_source_dir.glob("*.pdf") if is_official_book_pdf(p.name))
     for p in ROOT_DIR.glob("*.pdf"):
-        if not any(sp.name.lower() == p.name.lower() for sp in source_pdfs):
+        if is_official_book_pdf(p.name) and not any(sp.name.lower() == p.name.lower() for sp in source_pdfs):
             source_pdfs.append(p)
 
     source_names = {p.name for p in source_pdfs}

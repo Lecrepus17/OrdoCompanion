@@ -1164,7 +1164,7 @@ export default function CreateAgentModal({
                 style={styles.searchInput}
                 value={originSearch}
                 onChangeText={setOriginSearch}
-                placeholder="Pesquisar entre as 59 origens..."
+                placeholder="Pesquisar entre as 62 origens..."
                 placeholderTextColor={colors.textMuted}
               />
 

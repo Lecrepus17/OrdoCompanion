@@ -30,7 +30,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
     route: '/(tabs)',
     badge: 'Início',
     summary:
-      'O OrdoCompanion é a central digital definitiva para jogadores e mestres de Ordem Paranormal RPG. Ele une uma base canônica de 1.367 entidades extraídas de 10 livros, leitor com 1.261 páginas de PDFs, fichas automáticas de agentes, oficina de armas, rolador oficial de dados e sincronização segura com Google Drive.',
+      'O OrdoCompanion é a central digital definitiva para jogadores e mestres de Ordem Paranormal RPG. Ele une uma base canônica de 1.768 entidades extraídas de 11 livros, leitor com 1.389 páginas de PDFs, fichas automáticas de agentes, oficina de armas, rolador oficial de dados e sincronização segura com Google Drive.',
     purpose:
       'Proporcionar consultas instantâneas durante as sessões presenciais ou online, dispensando o manuseio demorado de múltiplos PDFs pesados, garantindo cálculos exatos de combate e ficha sem erros de regras.',
     features: [
@@ -54,7 +54,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         title: 'Funcionamento 100% Offline',
         badge: 'Offline Nativo',
         description:
-          'Todos os 1.367 registros, cálculos, fichas de agentes e armas ficam armazenados localmente no seu dispositivo através do AsyncStorage.',
+          'Todos os 1.768 registros, cálculos, fichas de agentes e armas ficam armazenados localmente no seu dispositivo através do AsyncStorage.',
         howToUse: [
           'Você pode abrir e usar o app em qualquer lugar, mesmo sem sinal de internet ou Wi-Fi.',
           'Apenas a renderização de páginas de PDFs remotos e a sincronização com o Google Drive necessitam de conexão quando requisitadas.',
@@ -90,7 +90,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
   {
     id: 'compendium',
     title: 'Compêndio Geral & Busca Instantânea',
-    subtitle: 'Consulte 1.367 entidades oficiais e homebrew em milissegundos',
+    subtitle: 'Consulte 1.768 entidades oficiais e homebrew em milissegundos',
     icon: 'search-outline',
     route: '/(tabs)',
     badge: 'Compêndio',
@@ -149,9 +149,9 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         title: 'Filtro por Livros & Suplementos',
         badge: 'Multilivros',
         description:
-          'Escolha quais dos 10 livros canônicos devem compor a busca atual.',
+          'Escolha quais dos 11 livros canônicos devem compor a busca atual.',
         howToUse: [
-          'Abra o seletor de livros para marcar ou desmarcar: Livro Base, Sobrevivendo ao Horror e Arquivos Secretos 01 a 09.',
+          'Abra o seletor de livros para marcar ou desmarcar: Livro Base, Sobrevivendo ao Horror e Arquivos Secretos 01 a 11.',
           'Útil quando o mestre da mesa permite apenas livros específicos na campanha.',
         ],
       },
@@ -648,21 +648,21 @@ export const MANUAL_SECTIONS: ManualSection[] = [
   {
     id: 'books',
     title: 'Acervo de Livros & Visualizador de PDFs',
-    subtitle: 'Consulte as 1.261 páginas integrais dos 10 livros oficiais',
+    subtitle: 'Consulte as 1.389 páginas integrais dos 11 livros oficiais',
     icon: 'library-outline',
     route: '/(tabs)/books',
     badge: 'Livros & PDFs',
     summary:
-      'Acervo completo com os 10 suplementos oficiais de Ordem Paranormal indexados página por página, com busca textual instantânea e leitor de PDF integrado de alta nitidez.',
+      'Acervo completo com os 11 livros oficiais de Ordem Paranormal indexados página por página, com busca textual instantânea e leitor de PDF integrado de alta nitidez.',
     purpose:
       'Consultar regras originais, tabelas de capítulos e dossiês na íntegra direto no layout original dos livros sem sair do app.',
     features: [
       {
         id: 'bk-catalog',
-        title: 'Catálogo dos 10 Livros Oficiais',
+        title: 'Catálogo dos 11 Livros Oficiais',
         badge: 'Acervo Canônico',
         description:
-          'Acesso indexado ao Livro Base (322 p.), Sobrevivendo ao Horror (226 p.) e Arquivos Secretos 01 ao 09 (713 p.).',
+          'Acesso indexado ao Livro Base (332 p.), Sobrevivendo ao Horror (226 p.) e Arquivos Secretos 01 ao 11 (831 p.).',
         howToUse: [
           'Role o catálogo de capas na aba Livros para escolher qualquer livro.',
           'Toque em "Abrir Livro" para ler a partir da página 1 ou consultar o sumário.',
@@ -670,7 +670,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
       },
       {
         id: 'bk-deep-search',
-        title: 'Busca Textual Profunda nas 1.261 Páginas',
+        title: 'Busca Textual Profunda nas 1.389 Páginas',
         badge: 'Busca em Segundos',
         description:
           'Pesquise qualquer palavra, monstro, citação ou frase no banco integral de páginas de todos os livros.',
@@ -917,7 +917,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
     route: '/entity/editor',
     badge: 'Detalhes & Editor',
     summary:
-      'Tela detalhada para cada um dos 1.367 registros com estatísticas mecânicas completas, e um editor dedicado para confeccionar rituais, monstros, armas, poderes e itens próprios.',
+      'Tela detalhada para cada um dos 1.768 registros com estatísticas mecânicas completas, e um editor dedicado para confeccionar rituais, monstros, armas, poderes e itens próprios.',
     purpose:
       'Permitir visualização técnica detalhada e dar total liberdade para criar conteúdo complementar para suas campanhas de RPG.',
     features: [
@@ -1308,12 +1308,12 @@ export const MANUAL_SECTIONS: ManualSection[] = [
   {
     id: 'oracle',
     title: 'G.L.I.T.C.H. & Inteligência Artificial Paranormal',
-    subtitle: 'Consultas canônicas aos 10 livros, múltiplos provedores de IA, Relíquias do Outro Lado e modo offline',
+    subtitle: 'Consultas canônicas aos 11 livros, múltiplos provedores de IA, Relíquias do Outro Lado e modo offline',
     icon: 'sparkles-outline',
     route: '/(tabs)/oracle',
     badge: 'G.L.I.T.C.H.',
     summary:
-      'O G.L.I.T.C.H. (Guia Lógico de Interferências Transcendentais do Caos Humano) é o assistente inteligente tático do OrdoCompanion. Dotado de arquitetura RAG (Retrieval-Augmented Generation), pesquisa instantaneamente nas 1.261 páginas dos 10 livros canônicos, 1.367 entidades do compêndio e manuais do app. Suporta Google Gemini, Groq Cloud (Llama 3), Ollama e motor offline nativo no celular.',
+      'O G.L.I.T.C.H. (Guia Lógico de Interferências Transcendentais do Caos Humano) é o assistente inteligente tático do OrdoCompanion. Dotado de arquitetura RAG (Retrieval-Augmented Generation), pesquisa instantaneamente nas 1.389 páginas dos 11 livros canônicos, 1.768 entidades do compêndio e manuais do app. Suporta Google Gemini, Groq Cloud (Llama 3), Ollama e motor offline nativo no celular.',
     purpose:
       'Solucionar dúvidas de regras, custos de PE, rituais, criaturas e operação do app em tempo real durante a sessão, fornecendo botões interativos para saltar diretamente para páginas de livros, rolar dados e ver fichas.',
     features: [
@@ -1378,7 +1378,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
           'Quando você não possui internet ou chave de API, o sintetizador interno do OrdoCompanion responde com precisão às dúvidas sobre regras, entidades e tabelas diretamente no aparelho, sem depender de nenhum computador ou servidor externo.',
         howToUse: [
           'Abra as configurações do G.L.I.T.C.H. e selecione o botão "Modo Offline Local (Sem chave)".',
-          'O app utiliza sua base local de 1.367 entidades e 1.261 páginas de regras para responder perguntas frequentes.',
+          'O app utiliza sua base local de 1.768 entidades e 1.389 páginas de regras para responder perguntas frequentes.',
           'Funciona 100% offline no celular, sem precisar de computador, rede Wi-Fi ou configurações técnicas de servidor.',
         ],
       },

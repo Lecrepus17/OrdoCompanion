@@ -113,6 +113,7 @@ const DEFAULT_TEST_UNLOCKED_BOOKS = [
   'arquivos_secretos_06',
   'arquivos_secretos_07',
   'arquivos_secretos_09',
+  'arquivos_secretos_11',
 ];
 
 export function seedDefaultUnlockedBooksForTest(): void {

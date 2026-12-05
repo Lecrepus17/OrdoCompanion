@@ -25,7 +25,7 @@ const REQUIRED_CATEGORIES = new Set([
 const EXPECTED_EXACT_COUNTS: Record<string, number> = {
   class: 4,
   skill: 28,
-  origin: 59,
+  origin: 62,
   track: 35,
   ritual: 107,
   condition: 39,
@@ -44,14 +44,15 @@ describe('Integridade da Base de Dados do Compêndio (databaseIntegrity.test.ts)
   const entities = compendiumSeed.entities as CompendiumEntity[];
   const pagesBooks = booksPagesSeed.books as Record<string, { title: string; pages: unknown[] }>;
 
-  it('deve conter exatamente os 10 livros canônicos do Ordem Paranormal', () => {
-    assert.strictEqual(books.length, 10, 'Deve conter exatamente 10 livros');
+  it('deve conter exatamente os 11 livros canônicos do Ordem Paranormal', () => {
+    assert.strictEqual(books.length, 11, 'Deve conter exatamente 11 livros');
     const bookIds = new Set(books.map((b) => b.id));
-    assert.strictEqual(bookIds.size, 10, 'Os IDs dos livros devem ser únicos');
+    assert.strictEqual(bookIds.size, 11, 'Os IDs dos livros devem ser únicos');
 
-    // Livro base e Sobrevivendo ao Horror devem estar presentes
+    // Livro base, Sobrevivendo ao Horror e Arquivos Secretos #11 devem estar presentes
     assert.ok(bookIds.has('livro_base'), 'Livro base deve existir');
     assert.ok(bookIds.has('sobrevivendo_ao_horror'), 'Sobrevivendo ao Horror deve existir');
+    assert.ok(bookIds.has('arquivos_secretos_11'), 'Arquivos Secretos #11 deve existir');
 
     // Os IDs devem bater com o banco de páginas
     const pagesBookIds = new Set(Object.keys(pagesBooks));
@@ -156,6 +157,18 @@ describe('Integridade da Base de Dados do Compêndio (databaseIntegrity.test.ts)
       'Catalisador Sofisticado e Horrorizado',
       'Pistola Taser',
       'Felino-infernal',
+      // Arquivos Secretos #11
+      'Gaudério Abutre',
+      'Carancho do Asfalto',
+      'Ex-Carcaça Vermelha',
+      'Carcaça Protetora',
+      'Corrente do Mal',
+      'Cria do Capiroto',
+      'Bruna Machado',
+      'Rômulo Machado',
+      'Emanuel Schneider',
+      'Valentina Schneider',
+      'Carcaça Vermelha',
     ];
 
     for (const name of requiredNames) {

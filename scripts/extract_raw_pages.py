@@ -601,6 +601,23 @@ def get_book_sort_key(name: str):
     return (3, 0, lower)
 
 
+def is_official_book_pdf(filename: str) -> bool:
+    lower = filename.lower()
+    if lower.endswith(".docx.pdf"):
+        return False
+    return any(
+        kw in lower
+        for kw in (
+            "livro base",
+            "livro_base",
+            "sobrevivendo",
+            "arquivos secretos",
+            "arquivos-secretos",
+            "arquivos_secretos",
+        )
+    )
+
+
 async def extract_all_pdfs() -> List[Dict[str, Any]]:
     # Search for PDFs in pdfs/ (preferred) and root folder
     pdf_candidates: List[Path] = []
@@ -609,6 +626,15 @@ async def extract_all_pdfs() -> List[Dict[str, Any]]:
     for p in ROOT_DIR.glob("*.pdf"):
         if not any(c.name.lower() == p.name.lower() for c in pdf_candidates):
             pdf_candidates.append(p)
+
+    # Filter out non-official / personal PDFs (e.g. campaign handouts)
+    filtered_candidates: List[Path] = []
+    for p in pdf_candidates:
+        if is_official_book_pdf(p.name):
+            filtered_candidates.append(p)
+        else:
+            print(f"[SKIP] Ignorando PDF não-oficial: {p.name}")
+    pdf_candidates = filtered_candidates
 
     # Deduplicate PDFs by slugified book id: prefer versioned/native digital files (e.g. Sobrevivendo-Ao-Horror-v1)
     grouped: Dict[str, List[Path]] = {}

@@ -50,6 +50,7 @@ export interface CharacterVitalsOptions {
   hasUniversitario?: boolean;
   hasVitima?: boolean;
   hasCultistaArrependido?: boolean;
+  hasExCarcacaVermelha?: boolean;
   hasMergulhador?: boolean;
   hasPersonalidadeEsoterica?: boolean;
   hasAdaptacaoClimatica?: boolean;
@@ -518,7 +519,8 @@ export function calculateMaxStats(
   const normOrigin = (options?.origin || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/_/g, ' ');
   const hasDesgarrado =
     options?.hasDesgarrado ??
     (normOrigin.includes('desgarrado') || normOrigin.includes('calejado'));
@@ -531,6 +533,11 @@ export function calculateMaxStats(
   const hasCultistaArrependido =
     options?.hasCultistaArrependido ??
     (normOrigin.includes('cultista') || normOrigin.includes('tracos'));
+  const hasExCarcacaVermelha =
+    options?.hasExCarcacaVermelha ??
+    (normOrigin.includes('ex-carcaca vermelha') ||
+      normOrigin.includes('ex carcaca vermelha') ||
+      normOrigin.includes('metal e sangue'));
   const hasMergulhador =
     options?.hasMergulhador ??
     (normOrigin.includes('mergulhador') || normOrigin.includes('folego de nadador'));
@@ -670,6 +677,11 @@ export function calculateMaxStats(
   // 12. Cultista Arrependido: metade da Sanidade inicial normal (Livro Base p. 28)
   if (hasCultistaArrependido) {
     sanBonuses.push({ name: 'Cultista Arrependido', value: -Math.floor(baseSan / 2) });
+  }
+
+  // 12B. Ex-Carcaça Vermelha (Metal e Sangue — AS #11, p. 111): -2 SAN permanente
+  if (hasExCarcacaVermelha) {
+    sanBonuses.push({ name: 'Ex-Carcaça Vermelha (Metal e Sangue)', value: -2 });
   }
 
   // 13. Adaptação Climática: +2 em Fortitude
@@ -827,6 +839,10 @@ export function detectVitalsModifiers(
   let hasUniversitario = originStr.includes('universit') || originStr.includes('dedica');
   let hasVitima = originStr.includes('vitima') || originStr.includes('cicatrizes');
   let hasCultistaArrependido = originStr.includes('cultista') || originStr.includes('tracos');
+  let hasExCarcacaVermelha =
+    originStr.includes('ex-carcaca vermelha') ||
+    originStr.includes('ex carcaca vermelha') ||
+    originStr.includes('metal e sangue');
   let hasMergulhador = originStr.includes('mergulhador') || originStr.includes('folego de nadador');
   let hasPolicial = originStr.includes('policial') || originStr.includes('patrulha');
 
@@ -872,6 +888,14 @@ export function detectVitalsModifiers(
     }
     if (n.includes('tracos do outro lado') || d.includes('tracos do outro lado') || n.includes('cultista')) {
       hasCultistaArrependido = true;
+    }
+    if (
+      n.includes('metal e sangue') ||
+      d.includes('metal e sangue') ||
+      n.includes('ex-carcaca vermelha') ||
+      n.includes('ex carcaca vermelha')
+    ) {
+      hasExCarcacaVermelha = true;
     }
     if (n.includes('mergulhador') || n.includes('folego de nadador') || d.includes('folego de nadador')) {
       hasMergulhador = true;
@@ -1101,6 +1125,7 @@ export function detectVitalsModifiers(
     hasUniversitario,
     hasVitima,
     hasCultistaArrependido,
+    hasExCarcacaVermelha,
     hasMergulhador,
     hasPersonalidadeEsoterica,
     hasAdaptacaoClimatica,

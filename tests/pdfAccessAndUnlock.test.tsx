@@ -79,9 +79,9 @@ describe('Controle de Acesso por Origem de PDF, Upload, Extração .py e Código
     assert.strictEqual(repo.getEntityById('ritual__livro_base__decadencia'), undefined);
     assert.ok(repo.getEntityById('class__livro_base__combatente'));
 
-    // O catálogo completo ainda conhece os 10 livros registrados como bloqueados no leitor
+    // O catálogo completo ainda conhece os 11 livros registrados como bloqueados no leitor
     const catalog = repo.getAllCatalogBooks();
-    assert.strictEqual(catalog.length, 10);
+    assert.strictEqual(catalog.length, 11);
     assert.ok(catalog.every((b) => b.isUnlocked === false));
     assert.ok(catalog.every((b) => b.entityCount > 0));
     const livroBaseCatalog = catalog.find((b) => b.id === 'livro_base')!;
@@ -206,7 +206,7 @@ describe('Controle de Acesso por Origem de PDF, Upload, Extração .py e Código
     assert.strictEqual(
       check.matchedSignature,
       null,
-      'Não deve coincidir com nenhum dos 10 livros pré-registrados'
+      'Não deve coincidir com nenhum dos 11 livros pré-registrados'
     );
 
     const extracted = await processUnregisteredPdfWithPythonPipeline({
@@ -291,11 +291,11 @@ describe('Controle de Acesso por Origem de PDF, Upload, Extração .py e Código
     const records = await repo.unlockAllBooks('master_code');
     await cacheUnlockedBooksOffline(records.map((r) => r.bookId));
 
-    assert.strictEqual(repo.getBooks().length, 10, 'Todos os 10 livros atuais devem ser liberados');
+    assert.strictEqual(repo.getBooks().length, 11, 'Todos os 11 livros atuais devem ser liberados');
     assert.ok(repo.getAllEntities().length >= 1300, 'Todas as entidades devem estar liberadas');
     assert.ok(
       KNOWN_PDF_SIGNATURES.every((sig) => localPdfStorage.hasPdfOffline(sig.id)),
-      'Todos os 10 livros devem estar marcados e disponíveis no cache offline'
+      'Todos os 11 livros devem estar marcados e disponíveis no cache offline'
     );
 
     // Verifica que o SmartMergeEngine preserva e sincroniza os livros desbloqueados no Google Drive do usuário
@@ -308,7 +308,7 @@ describe('Controle de Acesso por Origem de PDF, Upload, Extração .py e Código
 
     const mergeRes = SmartMergeEngine.merge(localBackup, emptyRemoteBackup);
     assert.strictEqual(mergeRes.hasRemoteChangesToUpload, true);
-    assert.strictEqual(Object.keys(mergeRes.merged.unlockedBooks || {}).length, 10);
+    assert.strictEqual(Object.keys(mergeRes.merged.unlockedBooks || {}).length, 11);
   });
 
   test('5. Interface Frontend: Tela de Livros deve abrir o modal de disponibilização de PDFs e permitir liberar com Senha Mestre', async () => {
@@ -326,7 +326,7 @@ describe('Controle de Acesso por Origem de PDF, Upload, Extração .py e Código
     // Verifica elementos do modal antes da Senha Mestre (núcleo essencial do Livro Base ativo)
     assert.ok(getByText(/Gerenciar Acesso aos Livros & PDFs/i));
     assert.ok(getByText(/Liberação por Senha do Mestre/i));
-    assert.ok(getByText(/0 de 10 livros liberados • 68 entidades ativas/i));
+    assert.ok(getByText(/0 de 11 livros liberados • 68 entidades ativas/i));
     assert.ok(getByText(/Núcleo Essencial Ativo • PDF Bloqueado/i));
 
     // Insere senha do Mestre e clica em Liberar Tudo
@@ -336,8 +336,8 @@ describe('Controle de Acesso por Origem de PDF, Upload, Extração .py e Código
     const verifyBtn = getByTestId('btn-verify-admin-unlock-code');
     await fireClick(verifyBtn);
 
-    // Agora todos os 10 livros devem estar liberados na biblioteca!
-    assert.ok(queryByText(/10 de 10 livros liberados/i));
+    // Agora todos os 11 livros devem estar liberados na biblioteca!
+    assert.ok(queryByText(/11 de 11 livros liberados/i));
 
     // Verifica que o botão de abrir pasta do Google Drive está disponível
     const gdriveBtn = getByTestId('btn-open-master-gdrive');

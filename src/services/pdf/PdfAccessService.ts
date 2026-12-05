@@ -36,7 +36,7 @@ const IDB_NAME = 'ordo_companion_pdfs_db_v1';
 const IDB_STORE = 'user_pdfs';
 
 /**
- * Catálogo oficial dos 10 livros registrados com seus hashes SHA-256, tamanhos,
+ * Catálogo oficial dos 11 livros registrados com seus hashes SHA-256, tamanhos,
  * contagens de páginas e aliases para identificação automática no upload.
  */
 export const KNOWN_PDF_SIGNATURES: KnownPdfSignature[] = [
@@ -139,6 +139,22 @@ export const KNOWN_PDF_SIGNATURES: KnownPdfSignature[] = [
     sha256: '5cf0033c054b22e732033a6ca83361b36eb0666440e4a63e2a24d80eb76d958c',
     aliases: ['arquivos_secretos_09', 'arquivos secretos 09', 'arquivos secretos 9', 'arquivos secretos #09'],
     sampleKeywords: ['arquivos secretos', 'novembro 2023'],
+  },
+  {
+    id: 'arquivos_secretos_11',
+    title: 'Arquivos Secretos #11',
+    fileName: 'Arquivos-Secretos-11-v1.1.pdf',
+    pageCount: 118,
+    fileSize: 80612059,
+    sha256: 'b6024a8c9fe14334f0e6e8d1ccae81e2e415eb5f23327d89b506413dc16ec970',
+    aliases: [
+      'arquivos_secretos_11',
+      'arquivos secretos 11',
+      'arquivos secretos #11',
+      'arquivos-secretos-11-v1.1',
+      'arquivos secretos 11 v1.1',
+    ],
+    sampleKeywords: ['arquivos secretos', 'carcacas vermelhas', 'carancho do asfalto', 'mestrando nas estradas'],
   },
 ];
 

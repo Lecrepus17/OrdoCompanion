@@ -1608,7 +1608,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     cloudSyncManager.scheduleAutoSync();
     return {
       ok: true,
-      message: 'Todos os 10 livros canônicos e o compêndio foram liberados com sucesso!',
+      message: 'Todos os 11 livros canônicos e o compêndio foram liberados com sucesso!',
     };
   }, []);
 
