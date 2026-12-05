@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeColors, useTheme, useThemedStyles } from '../theme';
 import {
   applySelectedPenalties,
@@ -39,6 +40,7 @@ export const PreRollPenaltyModal: React.FC<PreRollPenaltyModalProps> = ({
   onCancel,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
   const [enabledMap, setEnabledMap] = useState<Record<string, boolean>>({});
 
@@ -87,7 +89,16 @@ export const PreRollPenaltyModal: React.FC<PreRollPenaltyModalProps> = ({
       onRequestClose={onCancel}
       statusBarTranslucent
     >
-      <View style={styles.overlay} testID="pre-roll-penalty-modal">
+      <View
+        style={[
+          styles.overlay,
+          {
+            paddingTop: Math.max(insets.top + 8, 16),
+            paddingBottom: Math.max(insets.bottom + 8, 16),
+          },
+        ]}
+        testID="pre-roll-penalty-modal"
+      >
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
           activeOpacity={1}

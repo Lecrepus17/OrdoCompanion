@@ -39,12 +39,18 @@ export const UpdateNotificationModal: React.FC<UpdateNotificationModalProps> = (
   useEffect(() => {
     if (Platform.OS === 'web' || typeof document !== 'undefined' || !visible) return;
     const onBackPress = () => {
+      if (updateInfo?.isMandatory) {
+        return true;
+      }
+      if (updateInfo?.latestVersion) {
+        void updateCheckerService.dismissUpdate(updateInfo.latestVersion);
+      }
       onDismiss();
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [visible, onDismiss]);
+  }, [visible, updateInfo?.isMandatory, updateInfo?.latestVersion, onDismiss]);
 
   // Na Web, aplicações atualizam pelo próprio servidor/Service Worker; nunca exibe modal de atualização manual
   if (Platform.OS === 'web' || !visible || !updateInfo) {

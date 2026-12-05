@@ -761,18 +761,20 @@ export function calculateMaxStats(
     : Math.max(1, baseSan + sanFromNex + totalSanBonuses);
   const pdMax = Math.max(1, basePd + pdFromNex + totalPdBonuses);
 
-  let peRound = isSobrevivente ? 1 : getPeRoundLimit(nex);
+  const basePeRound = isSobrevivente ? 1 : getPeRoundLimit(nex);
+  let peRound = basePeRound;
   if (hasUniversitario) {
     peRound += 1;
+  }
+  if (options?.hasEncararAMorte) {
+    peRound += options.hasEncararAMorteAffinity ? 3 : 1;
   }
   const dtAttr =
     options?.hasMonstruosoDtSwap && options?.monstruosoPeAttrKey
       ? attrs[options.monstruosoPeAttrKey]
       : attrs.PRE;
-  const dtRituals = 10 + peRound + dtAttr;
-  if (options?.hasEncararAMorte) {
-    peRound += options.hasEncararAMorteAffinity ? 3 : 1;
-  }
+  // LB p. 31 / p. 116: Universitário e Encarar a Morte aumentam PE por turno, sem afetar DT de efeitos
+  const dtRituals = 10 + basePeRound + dtAttr;
   const defense = 10 + attrs.AGI;
 
   return {
@@ -903,8 +905,6 @@ export function detectVitalsModifiers(
       hasSangueDeFerro = true;
       if (
         n.includes('afinidade') ||
-        d.includes('afinidade: você recebe +5 em fortitude') ||
-        d.includes('afinidade: voce recebe +5 em fortitude') ||
         (character.affinity === 'Sangue' && (character.nex ?? 0) >= 50)
       ) {
         hasSangueDeFerroAffinity = true;
@@ -1136,6 +1136,7 @@ export function calculateCharacterVitals(
   const detected = detectVitalsModifiers(character, getEntityById);
   const mergedOptions: CharacterVitalsOptions = {
     ...detected,
+    transcendedCount: character.transcendedCount,
     useDeterminationPoints: Boolean(character.useDeterminationPoints),
     ...optionsOverride,
   };
@@ -2431,6 +2432,7 @@ export interface PassiveAbilityBonusesResult {
   preAttributeBonus?: number;
   ritualDtBonus?: number;
   hasTeoricoDaConspiracao?: boolean;
+  hasExperimento?: boolean;
   hasCascaGrossa: boolean;
   hasMonstruosoEnergiaBlockRd?: boolean;
   hasMagnata: boolean;
@@ -2440,7 +2442,11 @@ export interface PassiveAbilityBonusesResult {
 
 export function extractPassiveAbilitySkillAndDefenseBonuses(
   character: CharacterSheet,
-  getEntityById?: (id: string) => CompendiumEntity | undefined
+  getEntityById?: (id: string) => CompendiumEntity | undefined,
+  options?: {
+    effectivePvMax?: number;
+    effectiveAttributes?: CharacterAttributes;
+  }
 ): PassiveAbilityBonusesResult {
   const norm = (s?: string) =>
     (s || '')
@@ -2486,6 +2492,31 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
   }
   if (originStr.includes('profetizado') || originStr.includes('luta ou fuga')) {
     addSkillBonus('Vontade', 2);
+  }
+
+  // Granadeiro Blaster (NEX 10% - Meus Bebês): +5 em Profissão se já for treinado
+  const isGranadeiroMeusBebes =
+    (trackStr.includes('granadeiro blaster') && nex >= 10) || hasTextMatch(/meus bebes/);
+  if (isGranadeiroMeusBebes && (character.skills?.['Profissão']?.degree || 0) >= 5) {
+    addSkillBonus('Profissão', 5);
+  }
+
+  // Experimento (SaH): +2 na perícia física escolhida (quando registrada em abilities)
+  const hasExperimento =
+    originStr.includes('experimento') || hasTextMatch(/mutacao \(experimento\)/);
+  if (hasExperimento) {
+    const physicalSkill = OFFICIAL_SKILLS_LIST.find((sk) => {
+      if (sk.attr !== 'FOR' && sk.attr !== 'AGI' && sk.attr !== 'VIG') return false;
+      const skNorm = norm(sk.name);
+      return (character.abilities || []).some((ab) => {
+        const abNorm = norm(`${ab.name} ${ab.description || ''}`);
+        if (!abNorm.includes('mutacao') && !abNorm.includes('experimento')) return false;
+        return new RegExp(`\\+2\\s*(?:em\\s+)?${skNorm}\\b`).test(abNorm);
+      });
+    });
+    if (physicalSkill) {
+      addSkillBonus(physicalSkill.name, 2);
+    }
   }
 
   // Cindy (Aliada - AS#03): +5 em Diplomacia, Enganação e Intimidação quando equipada no inventário
@@ -2564,7 +2595,12 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
     hasTextMatch(/\bmascate\b/) || (trackStr.includes('muambeiro') && nex >= 10);
   const hasMochileiro = hasTextMatch(/\bmochileiro\b/);
 
-  const effectiveIntForPassives = Math.max(0, (character.attributes?.INT || 0) + intAttributeBonus);
+  const effectiveIntForPassives = Math.max(
+    0,
+    options?.effectiveAttributes?.INT !== undefined
+      ? options.effectiveAttributes.INT
+      : (character.attributes?.INT || 0) + intAttributeBonus
+  );
   let loadBonus = 0;
   if (hasInventarioOrganizado) {
     loadBonus += effectiveIntForPassives;
@@ -2609,7 +2645,7 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
     displacementBonusMeters += 6;
   }
   if (detectedVitalsMods.monstruosoVariant === 'combatente' && nex >= 10 && normMonstAffinity === 'conhecimento') {
-    defenseOtherBonus += character.attributes?.INT ?? 0;
+    defenseOtherBonus += effectiveIntForPassives;
   }
   const hasMonstruosoEnergiaBlockRd =
     detectedVitalsMods.monstruosoVariant === 'combatente' && nex >= 10 && normMonstAffinity === 'energia';
@@ -2681,7 +2717,12 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
   }
 
   // Tropa de Choque 99% (Inquebrável - LB p. 25): +5 Defesa e RD 5 enquanto Machucado
-  const refPvMax = (character.pvMax ?? 0) > 0 ? character.pvMax : vitals.pvMax;
+  const refPvMax =
+    options?.effectivePvMax && options.effectivePvMax > 0
+      ? options.effectivePvMax
+      : (character.pvMax ?? 0) > 0
+      ? character.pvMax
+      : vitals.pvMax;
   const isMachucado =
     refPvMax > 0 && (character.pvCurrent ?? refPvMax) <= Math.floor(refPvMax / 2);
   if (hasInquebravel && isMachucado) {
@@ -2694,7 +2735,9 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
   const agiAttributeBonus = 0;
   if (hasTextMatch(/sangue fervente/) && isMachucado) {
     const hasSangueFerventeAffinity =
-      abilityTexts.some((t) => t.includes('sangue fervente') && t.includes('afinidade')) ||
+      (character.abilities || []).some(
+        (ab) => norm(ab.name).includes('sangue fervente') && norm(ab.name).includes('afinidade')
+      ) ||
       (norm(character.affinity) === 'sangue' && nex >= 50);
     forAttributeBonus += hasSangueFerventeAffinity ? 2 : 1;
   }
@@ -2702,6 +2745,31 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
   // Sangue Prazeroso (AS#01): RD 5 enquanto Machucado
   if (hasTextMatch(/sangue prazeroso/) && isMachucado) {
     resistancesList.push('RD 5');
+  }
+
+  // Experimento (SaH): RD 2 geral
+  if (hasExperimento) {
+    resistancesList.push('RD 2');
+  }
+
+  // Exorcizado (AS#07): RD 5 contra elemento escolhido em O Que Restou
+  const hasExorcizado =
+    originStr.includes('exorcizado') || hasTextMatch(/o que restou/);
+  if (hasExorcizado) {
+    const exorcizadoElements = ['Sangue', 'Morte', 'Conhecimento', 'Energia', 'Medo'] as const;
+    for (const ab of character.abilities || []) {
+      const abNorm = norm(`${ab.name} ${ab.description || ''}`);
+      if (!abNorm.includes('exorcizado') && !abNorm.includes('o que restou')) continue;
+      const matchedEl = exorcizadoElements.find(
+        (el) =>
+          new RegExp(`exorcizado\\s*[:\\-]\\s*${norm(el)}|rd\\s*5\\s+contra\\s+${norm(el)}`).test(
+            abNorm
+          )
+      );
+      if (matchedEl) {
+        resistancesList.push(`${matchedEl} 5`);
+      }
+    }
   }
 
   // Teórico da Conspiração (Eu Já Sabia - LB p. 31): RD Mental = INT
@@ -2807,6 +2875,7 @@ export function extractPassiveAbilitySkillAndDefenseBonuses(
     preAttributeBonus,
     ritualDtBonus,
     hasTeoricoDaConspiracao,
+    hasExperimento,
     hasCascaGrossa,
     hasMonstruosoEnergiaBlockRd,
     hasMagnata,

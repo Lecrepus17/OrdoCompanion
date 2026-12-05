@@ -656,8 +656,7 @@ export function isProtectionInventoryEntry(it: {
     low.includes('proteção leve') ||
     low.includes('proteção pesada') ||
     low.includes('escudo') ||
-    low.includes('capacete tático') ||
-    low.includes('elmo do colosso')
+    low.includes('capacete tático')
   );
 }
 

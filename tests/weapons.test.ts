@@ -654,5 +654,72 @@ describe('Sistema de Armas e Modificações (weapons.ts)', () => {
       assert.strictEqual(checkModificationCompatibility('mira_laser', ctx).compatible, false);
       assert.strictEqual(checkModificationCompatibility('municao_dumdum', ctx).compatible, false);
     });
+
+    it('deve preservar tags de redução de categoria, isenção de patente, quantidade e linkedParanormalPowerId ao sincronizar arma no inventário', () => {
+      const cw: CustomWeapon = {
+        id: 'cw_preserve_1',
+        name: 'Katana Favorita',
+        baseWeaponName: 'Katana',
+        weaponType: 'Corpo a corpo',
+        proficiency: 'Tática',
+        handedness: 'Uma Mão',
+        baseDamage: '1d10',
+        baseCritical: '19/x2',
+        baseRange: 'Corpo a corpo',
+        baseDamageType: 'C',
+        baseSpaces: 1,
+        baseCategory: 'I',
+        modifications: ['certeira'],
+        finalDamage: '1d10',
+        finalCritical: '19/x2',
+        finalRange: 'Corpo a corpo',
+        finalSpaces: 1,
+        finalCategory: 'II',
+        attackBonus: 2,
+        damageBonus: 0,
+        element: 'Nenhum',
+        specialRules: '',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      };
+
+      const existingWeaponItem = {
+        id: 'inv_wpn_preserve',
+        name: 'Katana Favorita',
+        category: 'I' as const,
+        spaces: 1,
+        quantity: 2,
+        categoryReductionTag: 'aniquilador_favorita' as const,
+        isPatentExempt: true,
+        linkedParanormalPowerId: 'power_test_link',
+      };
+
+      const res = buildInventoryItemsFromCustomWeapon(cw, {
+        existingWeaponItem,
+      });
+      assert.strictEqual(res.weaponItem.quantity, 2);
+      assert.strictEqual(res.weaponItem.categoryReductionTag, 'aniquilador_favorita');
+      assert.strictEqual(res.weaponItem.isPatentExempt, true);
+      assert.strictEqual(res.weaponItem.linkedParanormalPowerId, 'power_test_link');
+    });
+
+    it('deve permitir margem de ameaça mínima até 1 sem limitar artificialmente em 10 ou 12', () => {
+      assert.deepStrictEqual(parseCritical('5/x2'), { threat: 5, mult: 2 });
+      assert.deepStrictEqual(parseCritical('1/x3'), { threat: 1, mult: 3 });
+
+      const stats = calculateWeaponStats(
+        {
+          damage: '1d8',
+          critical: '11/x2',
+          range: 'Corpo a corpo',
+          spaces: 1,
+          category: 'I',
+          damageType: 'C',
+          weaponType: 'Corpo a corpo',
+        },
+        ['perigosa']
+      );
+      assert.strictEqual(stats.finalCritical, '9/x2');
+    });
   });
 });

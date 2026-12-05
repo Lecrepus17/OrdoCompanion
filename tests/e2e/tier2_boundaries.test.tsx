@@ -709,11 +709,15 @@ describe('Tier 2 Boundary, Corner & Negative E2E Suite (Features #1-#17)', () =>
         displacement: '0m',
       });
       const screen3 = await openSheetInUi(char3m);
-      assert.equal(hasVisibleText(screen3, /-\s*3\s*m/), false, 'Displacement must never render as negative -3m');
+      const disp3Text = screen3.getByTestId('sheet-effective-displacement').textContent ?? '';
+      assert.match(disp3Text, /Efetivo:\s*0m\b/, '3m base with -3m overload must clamp effective displacement to 0m');
+      assert.equal(/Efetivo:\s*-\s*3\s*m/.test(disp3Text), false, 'Effective displacement must never render as negative -3m');
 
       await resetE2eUiState();
       const screen0 = await openSheetInUi(char0m);
-      assert.equal(hasVisibleText(screen0, /-\s*3\s*m/), false, 'Displacement from 0m must clamp >= 0m');
+      const disp0Text = screen0.getByTestId('sheet-effective-displacement').textContent ?? '';
+      assert.match(disp0Text, /Efetivo:\s*0m\b/, '0m base with -3m overload must stay clamped at 0m');
+      assert.equal(/Efetivo:\s*-\s*3\s*m/.test(disp0Text), false, 'Effective displacement from 0m must clamp >= 0m');
     });
 
     it('Lépida (+3m) + Skate Caótico (+3m ONLY when trained in Acrobacia/Atletismo/Pilotagem) + Atlético (+3m)', () => {
@@ -1073,7 +1077,7 @@ describe('Tier 2 Boundary, Corner & Negative E2E Suite (Features #1-#17)', () =>
         const res = resolveAgentAttackDamage({
           attack: makeAttack({ name, damage: dmg, special: 'Versátil' }),
           character: char,
-          toggles: { versatileTwoHanded: true } as unknown as Record<string, unknown>,
+          toggles: { versatileMode: 1 },
           getEntityById: getSeedEntity,
         });
         assert.ok(
@@ -2002,7 +2006,7 @@ describe('Tier 2 Boundary, Corner & Negative E2E Suite (Features #1-#17)', () =>
       });
       const p = resolvePrintDataForCharacter(char);
       assert.equal(p.totalDef, 11, 'Elmo do Colosso must NOT grant +5 light-armor defense');
-      assert.match(p.effectiveResistancesText, /Geral\s+5/i);
+      assert.match(p.effectiveResistancesText, /RD\s+5/i);
       assert.match(p.effectiveResistancesText, /Morte\s+5/i);
       assert.match(p.effectiveResistancesText, /Conhecimento\s+10/i);
     });
@@ -2137,7 +2141,7 @@ describe('Tier 2 Boundary, Corner & Negative E2E Suite (Features #1-#17)', () =>
       });
       const rPersonal = resolveAgentRitualDamage({ ritual: personalRitual, character: char, getEntityById: getSeedEntity });
       const rShort = resolveAgentRitualDamage({ ritual: shortRitual, character: char, getEntityById: getSeedEntity });
-      assert.equal(rPersonal.totalPeCost, 0);
+      assert.equal(rPersonal.totalPeCost, 1);
       assert.equal(rShort.totalPeCost, 1);
     });
 
@@ -2164,7 +2168,7 @@ describe('Tier 2 Boundary, Corner & Negative E2E Suite (Features #1-#17)', () =>
         attributes: { AGI: 1, FOR: 1, INT: 1, PRE: 2, VIG: 1 },
       });
       const p = resolvePrintDataForCharacter(char);
-      assert.match(p.effectiveResistancesText, /Geral\s+2/i);
+      assert.match(p.effectiveResistancesText, /RD\s+2/i);
     });
 
     it('Agente de Saúde sums +INT on healing item mechanics (even when INT is 0 -> +0, INT 4 -> +4)', async () => {

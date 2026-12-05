@@ -218,6 +218,16 @@ Decisões do usuário:
 - `docs/ATUALIZACOES_PENDENTES.md` atualizado (resumo de usuário + testes) e commit `#2` registrado em `docs/COMMITS_PENDENTES.md`.
 - Commit criado com o escopo das 5 Fases; as 27 falhas acima seguem **pendentes de verificação**.
 
+### Resolução Pré-Release & Veredito Final `v1.7.0-beta.3` (2026-12-04)
+- **Resolução integral dos Tiers E2E 2–4**: Todas as **27 falhas herdadas** foram diagnosticadas e zeradas com correções de produto e alinhamento de testes (`tier2_boundaries`, `tier3_combinations`, `tier4_scenarios` -> **228/228 aprovados** em 27 suítes, `0` falhas):
+  - **Código corrigido nesta auditoria**: corte estrito de Afinidade em `NEX >= 50%` (`Sangue de Ferro`/`Sangue Fervente`), isolamento de `basePeRound` na DT de rituais (*Universitário*/*Encarar a Morte* não inflam DT), círculos `1/3/6/10 PE`, `Inquebrável` (`+5 Defesa`), *Elmo do Colosso* fora de proteção leve, empilhamento de RD (*Experimento* + itens), remoção de dupla contagem em `extraIntLoad` (*Inventário Organizado* + *Sagacidade*), `A Antena`/`A Primeira Adaga`/`Labirinto`/`Fogo Amigo`/`Bateria Potente`, ameaça crítica até `1`, preservação de tags na Armaria, `getAttackWeaponInfo` priorizando `customWeaponId` e armas corpo a corpo com alcance `'—'`, badge `-1d20` em *Diplomacia* (*Experimento*), `AttackPreparationModal` alinhado em PE/turno, proteção contra `NaN%` em `table.tsx`, cabeçalho `Sobrevivente` + soma `(degree + bonus)` em `AiKnowledgeRetrieval.ts`, `BackHandler` respeitando atualização obrigatória em `UpdateNotificationModal.tsx`, `SafeAreaInsets` e `theme-color` no PWA, e bloqueio `--deploy --include-local-pdfs` em `scripts/build_web_pc.js`.
+- **Portões finais verificados pós-edição**:
+  - `npm run test:all`: `tsc --noEmit` (`0` erros), **1.040/1.040** testes unitários aprovados (227 suítes, `0` falhas), `test:db` íntegro (`10` livros, `1.711` entidades únicas).
+  - E2E Completo (`tier1_features_p1_p2`, `tier1_features_p3_p5`, `tier2_boundaries`, `tier3_combinations`, `tier4_scenarios`): **228/228 aprovados** (`0` falhas).
+  - `npm run build:pc`: export Web/PWA OK (1.073 módulos, `dist/pdfs/` removido, artefatos PWA/`/oauthredirect` validados).
+  - `npx expo export --platform android`: export Android Hermes `.hbc` OK (1.432 módulos).
+- **Veredito**: ✅ **Aprovado para commit e preparo de release (`npm run release 1.7.0-beta.3`)**.
+
 ## 4. Estado do repositório ao parar
 A execução foi interrompida por **cota esgotada (HTTP 429)** no agente coordenador (`4888124b-...`), com reset de ~3h. **Nada foi commitado nem validado.** Verificar com `git status`/`git diff`.
 

@@ -41,7 +41,7 @@ export default function PrintSheetModal({
   onClose,
 }: PrintSheetModalProps) {
   const { colors } = useTheme();
-  const { openManual } = useApp();
+  const { openManual, customWeapons, getEntityById } = useApp();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
   const [sheetType, setSheetType] = useState<SheetType>('livro_base');
@@ -68,8 +68,10 @@ export default function PrintSheetModal({
       originEntity,
       classEntity,
       trackEntity,
+      customWeapons,
+      getEntityById,
     });
-  }, [character, visible, sheetType, pageView, originEntity, classEntity, trackEntity]);
+  }, [character, visible, sheetType, pageView, originEntity, classEntity, trackEntity, customWeapons, getEntityById]);
 
   const resolvedPrintData = useMemo(() => {
     if (!character) return null;
@@ -77,8 +79,10 @@ export default function PrintSheetModal({
       originEntity,
       classEntity,
       trackEntity,
+      customWeapons,
+      getEntityById,
     });
-  }, [character, originEntity, classEntity, trackEntity]);
+  }, [character, originEntity, classEntity, trackEntity, customWeapons, getEntityById]);
 
   const trainedSkills = useMemo(() => {
     if (!resolvedPrintData) return [];
@@ -103,6 +107,8 @@ export default function PrintSheetModal({
         originEntity,
         classEntity,
         trackEntity,
+        customWeapons,
+        getEntityById,
       });
     } catch (err) {
       console.error('Erro ao imprimir ficha:', err);
@@ -119,6 +125,8 @@ export default function PrintSheetModal({
       originEntity,
       classEntity,
       trackEntity,
+      customWeapons,
+      getEntityById,
     });
   };
 

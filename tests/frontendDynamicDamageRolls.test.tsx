@@ -208,9 +208,9 @@ describe('Frontend — Modificadores Dinâmicos de Dano, Preparação de Golpe e
     const agenteLimitado = buildTestCharacter({
       id: 'char_low_pe',
       classId: 'combatente',
-      nex: 25, // Ataque Especial até 3 PE
-      peRound: 2, // Força aviso de limite ao escolher 3 PE
-      peCurrent: 1, // Força aviso de PE insuficiente ao escolher 3 PE
+      nex: 5, // Limite canônico: 1 PE/turno (Ataque Especial até 2 PE)
+      peRound: 1, // Força aviso de limite ao escolher 2 PE
+      peCurrent: 1, // Força aviso de PE insuficiente ao escolher 2 PE
       attacks: [
         {
           id: 'atk_low',
@@ -232,7 +232,7 @@ describe('Frontend — Modificadores Dinâmicos de Dano, Preparação de Golpe e
     await fireClick(screen.getByText(/Ataques \(1\)/));
     await fireClick(screen.getByTestId('sheet-attack-prepare-atk_low'));
 
-    await fireClick(screen.getByTestId('prep-ataque-especial-pe-3'));
+    await fireClick(screen.getByTestId('prep-ataque-especial-pe-2'));
 
     assert.ok(screen.getByTestId('prep-pe-limit-warning'));
     assert.ok(screen.getByTestId('prep-pe-current-warning'));

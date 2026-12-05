@@ -738,13 +738,13 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         assert.strictEqual(dg50.pvMax, base50.pvMax + 10);
       });
 
-      it('Universitário (Dedicação): +1 PE inicial e +1 em NEX ímpares (15%, 25%...), além de +1 limite de PE por turno', () => {
-        // NEX 5%: +1 PE, peRound aumenta para 2 (base é 1), DT aumenta em +1
+      it('Universitário (Dedicação): +1 PE inicial e +1 em NEX ímpares (15%, 25%...), além de +1 limite de PE por turno sem afetar DT', () => {
+        // NEX 5%: +1 PE, peRound aumenta para 2 (base é 1), DT NÃO muda (LB p. 31)
         const uni5 = calculateMaxStats('Especialista', 5, testAttrs, { origin: 'Universitário' });
         const base5 = calculateMaxStats('Especialista', 5, testAttrs);
         assert.strictEqual(uni5.peMax, base5.peMax + 1);
         assert.strictEqual(uni5.peRound, 2); // 1 + 1
-        assert.strictEqual(uni5.dtRituals, 10 + 2 + testAttrs.PRE);
+        assert.strictEqual(uni5.dtRituals, 10 + 1 + testAttrs.PRE);
 
         // NEX 50% (10 passos: 5, 15, 25, 35, 45 -> +5 PE), peRound 11 (10 + 1)
         const uni50 = calculateMaxStats('Especialista', 50, testAttrs, { origin: 'Universitário' });
@@ -1072,7 +1072,7 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
         // Total esperado = 70 + 33 = 103 PE
         assert.strictEqual(stats.peMax, 103);
         assert.strictEqual(stats.peRound, 11);
-        assert.strictEqual(stats.dtRituals, 25); // 10 + 11 + 4
+        assert.strictEqual(stats.dtRituals, 24); // 10 + 10 + 4 (Universitário +1 PE/turno não afeta DT - LB p. 31)
         assert.strictEqual(stats.skillBonuses['Vontade'], 2);
       });
 

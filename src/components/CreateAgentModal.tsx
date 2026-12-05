@@ -1057,7 +1057,7 @@ export default function CreateAgentModal({
         </View>
 
         {/* Step Content */}
-        <ScrollView contentContainerStyle={styles.bodyScroll}>
+        <ScrollView contentContainerStyle={styles.bodyScroll} keyboardShouldPersistTaps="handled">
           {/* ======================================================== */}
           {/* ETAPA 1: IDENTIDADE                                      */}
           {/* ======================================================== */}

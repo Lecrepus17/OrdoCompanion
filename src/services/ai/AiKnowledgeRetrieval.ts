@@ -2,6 +2,7 @@ import { CharacterSheet, CompendiumEntity } from '../../types/compendium';
 import { AiCitation, AiConfig, ConcreteRelicPersona, isRoleplayCapablePersona } from '../../types/ai';
 import { defaultRepository, normalizeText } from '../../repositories/OfflineDataRepository';
 import { MANUAL_SECTIONS, ManualSection, searchManual } from '../../data/manualData';
+import { getPeRoundLimit } from '../../utils/progression';
 import { buildPersonaSystemPrompt } from './prompts';
 
 export interface RetrievedKnowledge {
@@ -310,20 +311,28 @@ export function retrieveAiKnowledge(
 
   // 5. Injeção de Contexto do Agente Ativo (se houver)
   if (activeAgent) {
+    const agentNex = activeAgent.nex ?? 5;
+    const isSobrevivente =
+      (activeAgent.classId || '').toLowerCase().includes('sobrevivente') || agentNex === 0;
+    const nexStageLabel = isSobrevivente
+      ? `NEX: ${agentNex}% (Sobrevivente — Estágio ${activeAgent.survivorStage || 1})`
+      : `NEX: ${agentNex}%`;
+    const peLimit =
+      activeAgent.peRound || (isSobrevivente ? 1 : getPeRoundLimit(agentNex));
     systemPrompt += `CONTEXTO DO AGENTE EM JOGO ATUALMENTE:
 - Nome: ${activeAgent.name || 'Sem nome'} (Jogador: ${activeAgent.player || 'Agente'})
 - Classe / Trilha: ${activeAgent.classId || 'Nenhuma'} (${activeAgent.trackId || 'Sem trilha'})
-- NEX: ${activeAgent.nex || 5}% | Origem: ${activeAgent.originId || 'Não informada'} | Patente: ${activeAgent.rank || 'Recruta'}
+- ${nexStageLabel} | Origem: ${activeAgent.originId || 'Não informada'} | Patente: ${activeAgent.rank || 'Recruta'}
 - Atributos: AGI ${activeAgent.attributes?.AGI ?? 1}, FOR ${activeAgent.attributes?.FOR ?? 1}, INT ${activeAgent.attributes?.INT ?? 1}, PRE ${activeAgent.attributes?.PRE ?? 1}, VIG ${activeAgent.attributes?.VIG ?? 1}
 - Status: PV ${activeAgent.pvCurrent ?? 0}/${activeAgent.pvMax ?? 0}, ${
       activeAgent.useDeterminationPoints
         ? `PD ${activeAgent.pdCurrent ?? 0}/${activeAgent.pdMax ?? 0} (Regra Opcional: Pontos de Determinação — Sobrevivendo ao Horror)`
         : `SAN ${activeAgent.sanCurrent ?? 0}/${activeAgent.sanMax ?? 0}, PE ${activeAgent.peCurrent ?? 0}/${activeAgent.peMax ?? 0}`
     }, Defesa Bônus ${activeAgent.defenseBonus ?? 0}
-- Limite de ${activeAgent.useDeterminationPoints ? 'PD' : 'PE'} por Turno: ${Math.max(1, Math.floor((activeAgent.nex || 5) / 5))}
+- Limite de ${activeAgent.useDeterminationPoints ? 'PD' : 'PE'} por Turno: ${peLimit}
 - Perícias Treinadas: ${Object.entries(activeAgent.skills || {})
       .filter(([_, v]) => v?.degree && v.degree > 0)
-      .map(([k, v]) => `${k} (+${v.bonus || v.degree})`)
+      .map(([k, v]) => `${k} (+${(v.degree || 0) + (v.bonus || 0)})`)
       .join(', ') || 'Nenhuma registrada'}
 Use este contexto para dar respostas personalizadas ao agente quando a pergunta for aplicável a ele!\n\n`;
   }

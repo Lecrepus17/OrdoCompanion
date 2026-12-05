@@ -1,3 +1,4 @@
+import './setup';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import compendiumSeedRaw from '../src/data/seed/compendium_seed.json';

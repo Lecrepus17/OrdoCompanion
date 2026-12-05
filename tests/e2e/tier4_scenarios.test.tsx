@@ -238,6 +238,7 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
         Fortitude: { degree: 5, bonus: 0 },
         Reflexos: { degree: 5, bonus: 0 },
       }),
+      entityIds: ['power__livro_base__protecao_pesada'],
       attacks: [fuzilAttack],
       inventory: [heavyArmorItem, vitalidadeDisposicaoCharm],
     });
@@ -290,7 +291,7 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
     const atkToast = getTextSafe(document.body, /→\s*Dados:/);
     const atkFormula = atkToast.textContent || '';
     assert.ok(
-      atkFormula.includes('3d20+10'),
+      /3d20\s*\(melhor\)\+10/.test(atkFormula),
       `Compensador deve neutralizar -1d20 de Rajada mantendo 3d20+10 (AGI 3 + Pontaria +10). Recebido: ${atkFormula}`
     );
 
@@ -317,8 +318,8 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
     const htmlSH = renderSheetHtmlForCharacter(char40, 'sobrevivendo_horror');
     assert.ok(htmlBase.includes(`>${print40.effectivePvMax}<`), 'HTML Livro Base deve conter PV efetivo 87');
     assert.ok(htmlSH.includes(`>${print40.effectivePvMax}<`), 'HTML SH deve conter PV efetivo 87');
-    assert.ok(htmlBase.includes(`>${print40.totalDef}<`), 'HTML Livro Base deve conter Defesa 23');
-    assert.ok(htmlSH.includes(`>${print40.totalDef}<`), 'HTML SH deve conter Defesa 23');
+    assert.ok(new RegExp(`>\\s*${print40.totalDef}\\s*<`).test(htmlBase), 'HTML Livro Base deve conter Defesa 23');
+    assert.ok(new RegExp(`>\\s*${print40.totalDef}\\s*<`).test(htmlSH), 'HTML SH deve conter Defesa 23');
   });
 
   it('Scenario 2 — Ocultista Graduado / Lâmina Paranormal Full Lifecycle (Cultista Arrependido, Grimório, +5 DT, A Antena, Cruz de Sangue, NEX 99% Medo & PDF Parity)', async () => {
@@ -537,11 +538,13 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
       entityIds: ['ritual__livro_base__amaldicoar_arma'],
     });
 
+    await resetE2eUiState();
     const laminaScreen = await openSheetInUi(laminaChar, { initialTab: 'Ataques' });
+    await fireClick(laminaScreen.getByTestId('btn-toggle-lamina-ocultismo'));
     await fireClick(laminaScreen.getByTestId('sheet-attack-roll-test-atk_lamina_katana'));
     const laminaToast = getTextSafe(document.body, /→\s*Dados:/).textContent || '';
     assert.ok(
-      laminaToast.includes('4d20+10'),
+      /4d20\s*\(melhor\)\+10/.test(laminaToast),
       `Lâmina Paranormal deve atacar com Ocultismo (INT 4 -> 4d20+10). Recebido: ${laminaToast}`
     );
 
@@ -613,7 +616,7 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
     // 1) Deslocamento dinâmico com Sobrecarga (-3m): 9m -> 6m
     const printOverloaded = resolvePrintDataForCharacter(tecnicoChar);
     assert.equal(printOverloaded.maxLoad, 30, 'Técnico (5*INT=15) + FOR (5*2=10) + Mochileiro (+5) = 30 espaços');
-    assert.equal(printOverloaded.effectiveDisplacement, '6m', 'Sobrecarga reduz deslocamento em -3m (9m -> 6m)');
+    assert.match(printOverloaded.effectiveDisplacement, /^6m\b/, 'Sobrecarga reduz deslocamento em -3m (9m -> 6m)');
     const dislInputs = Array.from(document.querySelectorAll('input')).filter(
       (i) => (i as HTMLInputElement).value === '6m'
     );
@@ -700,7 +703,7 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
     };
 
     const printWithShoes = resolvePrintDataForCharacter(withGearAndKit);
-    assert.equal(printWithShoes.effectiveDisplacement, '12m', '6m (sobrecarga) + 3m (Tênis Lépidos) + 3m (Skate Caótico) = 12m');
+    assert.match(printWithShoes.effectiveDisplacement, /^12m\b/, '6m (sobrecarga) + 3m (Tênis Lépidos) + 3m (Skate Caótico) = 12m');
 
     await resetE2eUiState();
     const screenEquipped = await openSheetInUi(withGearAndKit, { initialTab: 'Perícias' });
@@ -711,7 +714,7 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
       'Após equipar Kit de Medicina / Instrumental, o toggle de penalidade de falta de kit não deve mais aparecer'
     );
     const cleanMedToast = getTextSafe(document.body, /→\s*Dados:/).textContent || '';
-    assert.ok(cleanMedToast.includes('3d20+7'), `Medicina sem penalidade deve rolar 3d20+7. Recebido: ${cleanMedToast}`);
+    assert.ok(/3d20\s*\(melhor\)\+7/.test(cleanMedToast), `Medicina sem penalidade deve rolar 3d20+7. Recebido: ${cleanMedToast}`);
   });
 
   it('Scenario 4 — Sobrevivente + Magnata -> Special Training & Perito Lifecycle (+1 Credit Tier, Stage Evolution, -1 PE Cost & PDF Parity)', async () => {
@@ -830,11 +833,10 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
       }),
     };
     const sheetScreen = await openSheetInUi(specialistReady, { initialTab: 'Perícias' });
-    const invRow = sheetScreen.getByTestId('char-skill-row-Investigação');
-    const peritoToggle = findWithinElement(invRow, /Perito|\+1d6/i);
-    assert.ok(peritoToggle, 'Perícia escolhida em Perito deve exibir botão/toggle de Perito (+1d6) na aba Perícias');
-    await fireClick(peritoToggle);
+    const peritoToggle = sheetScreen.getByTestId('btn-use-perito');
+    assert.ok(peritoToggle, 'Aba Perícias deve exibir botão rápido de Perito (+1d6)');
     await fireClick(sheetScreen.getByTestId('btn-roll-skill-Investigação'));
+    await fireClick(peritoToggle);
 
     const toastText = getTextSafe(document.body, /→\s*Dados:/).textContent || '';
     assert.ok(
@@ -1247,8 +1249,10 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
       5,
       'Granadeiro Blaster (Meus Bebês) deve conceder +5 em Profissão quando já treinado (R3)'
     );
-    assert.ok(
-      passives.resistancesList.some((r) => /5/.test(r)),
+    const granadeiroPrint = resolvePrintDataForCharacter(granadeiro);
+    assert.match(
+      granadeiroPrint.effectiveResistancesText,
+      /RD\s*5/i,
       'Aliado Eloy ativo deve conceder RD 5 nas resistências'
     );
     assert.equal(passives.skillBonuses['Diplomacia'], 5, 'Aliado Cindy deve conceder +5 em Diplomacia');
@@ -1258,6 +1262,7 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
     // Abrir Inventário e acionar Cicatrizante -> deve incluir +INT (+4 Agente de Saúde) + 1d8 (Doutor em Emergências)
     const screen = await openSheetInUi(granadeiro, { initialTab: 'Inventário', mobile: 'android' });
     await fireClick(screen.getByTestId('btn-use-mech-inv_sc7_cicatrizante-mech_heal_cic'));
+    await fireClick(screen.getByTestId('btn-heal-choice-self'));
     const healToast = getTextSafe(document.body, /→\s*Dados:/).textContent || '';
     assert.ok(
       healToast.includes('3d8+6') || (healToast.includes('1d8') && healToast.includes('+6')),
@@ -1411,10 +1416,9 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
       trackId: 'track__livro_base__combatente_guerreiro',
       affinity: 'Sangue',
       attributes: { AGI: 3, FOR: 3, INT: 2, PRE: 2, VIG: 2 },
-      // Base VIG=2 + Disposição (+1 VIG) = 3; Base PRE=2 + Carisma (+1 PRE) = 3
-      // NEX 50% (9 steps): PV = 20+3 + 9*(4+3) + 15 (Vitalidade) = 101 PV
-      pvCurrent: 101,
-      pvMax: 101,
+      // Base VIG=2 -> 20+2 + 9*(4+2) = 76 PV; com Disposição (+1 VIG = +10) + Vitalidade (+15) -> 101 PV
+      pvCurrent: 76,
+      pvMax: 76,
       peCurrent: 35,
       peMax: 35,
       sanCurrent: 39,
@@ -1516,12 +1520,12 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
     assert.equal(printData.effectiveAttributes.VIG, 3);
     assert.equal(printData.effectiveAttributes.PRE, 3);
     assert.equal(printData.effectivePvMax, 101);
-    assert.equal(printData.effectiveDisplacement, '15m'); // 9m + 3m Atlético + 3m Tênis Lépidos
+    assert.match(printData.effectiveDisplacement, /^15m\b/); // 9m + 3m Atlético + 3m Tênis Lépidos
     assert.equal(printData.effectiveCreditLimit, 'Alto'); // Agente Especial + Magnata
 
     assert.ok(hasVisibleText(screen, /101/), 'Live UI deve exibir PV efetivo 101');
     assert.ok(
-      hasVisibleText(screen, '15m') ||
+      hasVisibleText(screen, /15m/) ||
         Array.from(document.querySelectorAll('input')).some((i) => (i as HTMLInputElement).value === '15m'),
       'Live UI deve exibir deslocamento dinâmico 15m'
     );
@@ -1544,7 +1548,7 @@ describe('Tier 4 — Real-World Application Scenarios (End-to-End Lifecycles)', 
       assert.ok(html.includes('Alto'), `HTML ${fmt} deve conter crédito Alto`);
       assert.ok(html.includes('Sangue 20'), `HTML ${fmt} deve conter resistência Sangue 20`);
       assert.ok(html.includes('Paranormal 15'), `HTML ${fmt} deve conter resistência Paranormal 15`);
-      assert.ok(html.includes(`>${printData.effectiveDtRitual}<`), `HTML ${fmt} deve conter DT efetiva`);
+      assert.ok(new RegExp(`>\\s*${printData.effectiveDtRitual}\\s*<`).test(html), `HTML ${fmt} deve conter DT efetiva`);
       assert.ok(html.includes(complexKatana.name), `HTML ${fmt} deve listar o ataque`);
     }
 

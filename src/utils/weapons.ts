@@ -836,7 +836,7 @@ export function parseCritical(critStr: string): { threat: number; mult: number }
     const [tPart, mPart] = clean.split('/');
     const t = parseInt(tPart.replace(/\D/g, ''), 10) || 20;
     const m = parseInt(mPart.replace(/\D/g, ''), 10) || 2;
-    return { threat: Math.min(20, Math.max(12, t)), mult: Math.max(2, m) };
+    return { threat: Math.min(20, Math.max(1, t)), mult: Math.max(2, m) };
   }
 
   if (clean.startsWith('x')) {
@@ -849,7 +849,7 @@ export function parseCritical(critStr: string): { threat: number; mult: number }
     if (num <= 5) {
       return { threat: 20, mult: num };
     }
-    return { threat: Math.min(20, Math.max(12, num)), mult: 2 };
+    return { threat: Math.min(20, Math.max(1, num)), mult: 2 };
   }
 
   return { threat: 20, mult: 2 };
@@ -1052,7 +1052,7 @@ export function calculateWeaponStats(
       finalMult += m.criticalMultiplierIncrease;
     }
   }
-  finalThreat = Math.max(10, finalThreat);
+  finalThreat = Math.max(1, finalThreat);
   const finalCritical = formatCritical(finalThreat, finalMult);
 
   // --- DANO ---
@@ -1734,6 +1734,7 @@ export function buildInventoryItemsFromCustomWeapon(
   const { attackId, includeAmmo = true, existingWeaponItem, existingAmmoItem } = options;
 
   const weaponItem: CharacterInventoryItem = {
+    ...(existingWeaponItem || {}),
     id: existingWeaponItem?.id || `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     name: weapon.name,
     category: normalizeCategoryBadge(weapon.finalCategory || weapon.weaponCategory),
@@ -1755,6 +1756,7 @@ export function buildInventoryItemsFromCustomWeapon(
   if (hasAmmo) {
     const ammoTitle = weapon.ammoName || `${weapon.ammoType || 'Munição'} (${weapon.name})`;
     ammoItem = {
+      ...(existingAmmoItem || {}),
       id: existingAmmoItem?.id || `inv_ammo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name: ammoTitle,
       category: normalizeCategoryBadge(weapon.ammoCategory),

@@ -14,7 +14,11 @@ import {
   WeaponType,
 } from '../types/compendium';
 import { calculateInventoryMechanicsSummary } from './inventoryItems';
-import { getPeRoundLimit } from './progression';
+import {
+  calculateCharacterVitals,
+  detectVitalsModifiers,
+  getPeRoundLimit,
+} from './progression';
 import { parseCritical } from './weapons';
 
 const SEED_ENTITY_MAP = new Map<string, CompendiumEntity>(
@@ -336,8 +340,12 @@ export function detectAgentDamageModifiers(
       if (parenMatch && parenMatch[1].trim()) {
         ritualPrediletoNames.push(parenMatch[1].trim());
       }
+      const colonMatch = n.match(/ritual\s+predileto\s*[:\-]\s*([^(\n.;,]+)/);
+      if (colonMatch && colonMatch[1].trim()) {
+        ritualPrediletoNames.push(colonMatch[1].trim());
+      }
       const descMatch = d.match(
-        /(?:ritual\s+escolhido\s*[:\-]|reduz\s+o\s+custo\s+do\s+ritual)\s+([^.\n,;]+?)(?:\s+em\s*-?\d+|\s*$)/
+        /(?:ritual\s+escolhido\s*[:\-]|ritual\s+predileto\s*[:\-]|reduz\s+o\s+custo\s+do\s+ritual)\s+([^.\n,;]+?)(?:\s+em\s*-?\d+|\s*$)/
       );
       if (descMatch && descMatch[1].trim()) {
         ritualPrediletoNames.push(descMatch[1].trim());
@@ -348,7 +356,9 @@ export function detectAgentDamageModifiers(
     if (n.includes('parareligiosidade')) hasParareligiosidade = true;
 
     if (!operarioWeaponName && (n.includes('ferramenta de trabalho') || n.includes('operario'))) {
-      const match = rawDesc.match(/arma escolhida:\s*([^.\n]+)/i);
+      const match =
+        rawName.match(/(?:ferramenta de trabalho|arma escolhida)\s*[:\-]\s*([^(\n.;,]+)/i) ||
+        rawDesc.match(/(?:ferramenta de trabalho|arma escolhida)\s*[:\-]\s*([^(\n.;,]+)/i);
       if (match && match[1]) {
         operarioWeaponName = match[1].trim();
       }
@@ -1447,7 +1457,8 @@ export function resolveAgentAttackDamage(options: {
     displayDamage = `${displayDamage} (Energia • ignora RD)`;
   }
 
-  const peRound = character.peRound || getPeRoundLimit(character.nex ?? 5);
+  const vitalsForLimit = calculateCharacterVitals(character, getEntityById);
+  const peRound = Math.max(character.peRound || 0, vitalsForLimit.peRound);
   const currentEffort = character.useDeterminationPoints
     ? (character.pdCurrent ?? 0) + (character.pdTemp ?? 0)
     : (character.peCurrent ?? 0) + (character.peTemp ?? 0);
@@ -1549,7 +1560,12 @@ export function resolveAgentRitualDamage(options: {
   const tier = options.tier || toggles.ritualTier || 'padrao';
   const profile = options.profile || detectAgentDamageModifiers(character, getEntityById);
 
-  const peRound = character.peRound || getPeRoundLimit(character.nex ?? 5);
+  const vitalsMods = detectVitalsModifiers(character, getEntityById);
+  const vitalsForLimit = calculateCharacterVitals(character, getEntityById);
+  const basePeRound = vitalsMods.className?.toLowerCase().includes('sobrevivente')
+    ? 1
+    : getPeRoundLimit(character.nex ?? 5);
+  const peRound = Math.max(character.peRound || 0, vitalsForLimit.peRound);
   const ritualNameNorm = normalizeStr(ritual.name);
   const hasEquippedSeloForRitual =
     Boolean(profile.hasCriptologistaSeloSupremo) &&
@@ -1572,23 +1588,31 @@ export function resolveAgentRitualDamage(options: {
   const especialistaDtBonus =
     ritualElemNorm && (profile.especialistaElementoList || []).includes(ritualElemNorm) ? 2 : 0;
   const cajadoDtBonus = profile.hasCajadoCruzSangueFull && ritualElemNorm === 'sangue' ? 1 : 0;
-  const antenaDtBonus = profile.hasAntena ? 3 : 0;
-  const primeiraAdagaDtBonus = profile.hasPrimeiraAdaga ? 2 : 0;
-  const labirintoDtBonus = profile.hasAllyLabirinto ? 3 : 0;
+  const dtAttrKey =
+    vitalsMods.hasMonstruosoDtSwap && vitalsMods.monstruosoPeAttrKey
+      ? vitalsMods.monstruosoPeAttrKey
+      : 'PRE';
+  const dtAttrValue =
+    dtAttrKey === 'FOR'
+      ? profile.forValue
+      : dtAttrKey === 'AGI'
+      ? profile.agiValue
+      : dtAttrKey === 'INT'
+      ? profile.intValue
+      : dtAttrKey === 'VIG'
+      ? profile.vigValue
+      : profile.preValue;
   const dtResistance =
     10 +
-    peRound +
-    profile.preValue +
+    basePeRound +
+    dtAttrValue +
     dtCatalystBonus +
     invDtBonus +
     maskDtBonus +
     graduadoDtBonus +
     seloSupremoDtBonus +
     especialistaDtBonus +
-    cajadoDtBonus +
-    antenaDtBonus +
-    primeiraAdagaDtBonus +
-    labirintoDtBonus;
+    cajadoDtBonus;
 
   const { formula: baseFormula, peCost: extractedPeCost } = extractRitualDiceFormula(ritual, tier);
   const useFreeAdvanced = Boolean(

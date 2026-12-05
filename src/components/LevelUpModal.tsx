@@ -811,6 +811,7 @@ export default function LevelUpModal({
     const hypotheticalChar: CharacterSheet = {
       ...character,
       nex: targetNex,
+      trackId: selectedTrackId || character.trackId,
       attributes: effectiveAttrs,
       affinity: selectedAffinity,
       entityIds: [
@@ -841,7 +842,7 @@ export default function LevelUpModal({
     return Boolean(detectVitalsModifiers(character, getEntityById).hasUniversitario);
   }, [character, getEntityById]);
   const specialTargetPeRound = getPeRoundLimit(5) + (specialHasUniversitario ? 1 : 0);
-  const specialTargetDt = 10 + specialTargetPeRound + (character?.attributes?.PRE ?? 1);
+  const specialTargetDt = 10 + getPeRoundLimit(5) + (character?.attributes?.PRE ?? 1);
 
   const pvDelta =
     isSurvivor && survivorMode === 'special_training'
@@ -1182,7 +1183,8 @@ export default function LevelUpModal({
 
     const nextPvMax = character.pvMax + pvDelta;
     const nextPeMax = character.peMax + peDelta;
-    const nextSanMax = character.sanMax + sanDelta;
+    const nextSanMax =
+      !doNotIncreaseNex && targetVitals.sanMax === 1 ? 1 : character.sanMax + sanDelta;
     const nextPdMax = basePdMax + pdDelta;
 
     const nextPvCurrent = applyToCurrent
@@ -1191,9 +1193,12 @@ export default function LevelUpModal({
     const nextPeCurrent = applyToCurrent
       ? Math.min(nextPeMax, character.peCurrent + peDelta)
       : character.peCurrent;
-    const nextSanCurrent = applyToCurrent
-      ? Math.min(nextSanMax, character.sanCurrent + sanDelta)
-      : character.sanCurrent;
+    const nextSanCurrent =
+      nextSanMax === 1
+        ? Math.min(1, character.sanCurrent)
+        : applyToCurrent
+        ? Math.min(nextSanMax, character.sanCurrent + sanDelta)
+        : character.sanCurrent;
     const nextPdCurrent = applyToCurrent
       ? Math.min(nextPdMax, basePdCurrent + pdDelta)
       : basePdCurrent;
@@ -1518,9 +1523,14 @@ export default function LevelUpModal({
       };
     }
 
+    const nextTranscendedCount =
+      (character.transcendedCount || 0) +
+      (!doNotIncreaseNex && isSelectedPowerParanormal ? 1 : 0);
+
     const updatedSheet: CharacterSheet = {
       ...character,
       transcendEvery5Nex: isTranscendEvery5Enabled,
+      transcendedCount: nextTranscendedCount,
       nex: effectiveNex,
       peRound: newPeRound,
       dtRituals: newDt,

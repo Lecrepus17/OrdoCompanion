@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeColors, useTheme, useThemedStyles } from '../theme';
 import {
   AgentDamageProfile,
@@ -21,7 +22,7 @@ import {
   SituationalDamageToggles,
 } from '../types/compendium';
 import { getAtaqueEspecialBonus, resolveAgentAttackDamage } from '../utils/damageModifiers';
-import { getPeRoundLimit } from '../utils/progression';
+import { calculateCharacterVitals } from '../utils/progression';
 import { hasWeaponCompensador } from '../utils/weapons';
 
 export interface AttackPreparationModalProps {
@@ -52,6 +53,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
   onConfirmRoll,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
 
   const [toggles, setToggles] = useState<SituationalDamageToggles>({});
@@ -101,7 +103,10 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
     return null;
   }
 
-  const peRound = character.peRound || getPeRoundLimit(character.nex ?? 5);
+  const peRound = Math.max(
+    character.peRound || 0,
+    calculateCharacterVitals(character).peRound
+  );
   const effortLabel = character.useDeterminationPoints ? 'PD' : 'PE';
   const peCurrent = character.useDeterminationPoints
     ? (character.pdCurrent ?? 0) + (character.pdTemp ?? 0)
@@ -154,7 +159,16 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={styles.overlay} testID="attack-preparation-modal">
+      <View
+        style={[
+          styles.overlay,
+          {
+            paddingTop: Math.max(insets.top + 8, 20),
+            paddingBottom: Math.max(insets.bottom + 8, 20),
+          },
+        ]}
+        testID="attack-preparation-modal"
+      >
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
 
         <View style={styles.card}>
@@ -208,7 +222,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
 
             {/* SEÇÃO 2: MODIFICADORES SITUACIONAIS & GASTO DE PE */}
             <View style={styles.sectionBox}>
-              <Text style={styles.sectionHeader}>2. MODIFICADORES SITUACIONAIS & GASTO DE PE</Text>
+              <Text style={styles.sectionHeader}>2. MODIFICADORES SITUACIONAIS & GASTO DE {effortLabel}</Text>
 
               {/* Modo Versátil / Duplo */}
               {versatileParts.length >= 2 && (
@@ -252,11 +266,11 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                 <View style={styles.subGroup}>
                   <View style={styles.subGroupHeaderRow}>
                     <Text style={styles.subGroupTitle}>
-                      Ataque Especial (Máx {profile.ataqueEspecialMaxPe} PE / +{getAtaqueEspecialBonus(profile.ataqueEspecialMaxPe)})
+                      Ataque Especial (Máx {profile.ataqueEspecialMaxPe} {effortLabel} / +{getAtaqueEspecialBonus(profile.ataqueEspecialMaxPe)})
                     </Text>
                     {profile.hasExDuraoDiscount && (
                       <View style={styles.exDuraoBadge} testID="prep-ex-durao-badge">
-                        <Text style={styles.exDuraoBadgeText}>-1 PE (ex-Durão)</Text>
+                        <Text style={styles.exDuraoBadgeText}>-1 {effortLabel} (ex-Durão)</Text>
                       </View>
                     )}
                   </View>
@@ -267,7 +281,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                       const rawBonus = pe > 0 ? getAtaqueEspecialBonus(pe) : 0;
                       const displayPe =
                         pe === 0 ? 0 : profile.hasExDuraoDiscount ? Math.max(1, pe - 1) : pe;
-                      const label = pe === 0 ? '0 PE' : `${displayPe} PE (+${rawBonus})`;
+                      const label = pe === 0 ? `0 ${effortLabel}` : `${displayPe} ${effortLabel} (+${rawBonus})`;
                       return (
                         <TouchableOpacity
                           key={pe}
@@ -352,7 +366,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                       color={toggles.ataqueFurtivoActive ? colors.primary : colors.textSecondary}
                     />
                     <Text style={styles.toggleText}>
-                      Ataque Furtivo (+{profile.ataqueFurtivoDice} • 1 PE)
+                      Ataque Furtivo (+{profile.ataqueFurtivoDice} • 1 {effortLabel})
                     </Text>
                   </TouchableOpacity>
 
@@ -399,7 +413,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                         size={20}
                         color={toggles.assassinarActive ? colors.primary : colors.textSecondary}
                       />
-                      <Text style={styles.toggleText}>Assassinar (Dobra Furtivo • +3 PE)</Text>
+                      <Text style={styles.toggleText}>Assassinar (Dobra Furtivo • +3 {effortLabel})</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -422,7 +436,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                     size={20}
                     color={toggles.destruidorActive ? colors.primary : colors.textSecondary}
                   />
-                  <Text style={styles.toggleText}>Destruidor (+1 Multiplicador Crítico • 2 PE)</Text>
+                  <Text style={styles.toggleText}>Destruidor (+1 Multiplicador Crítico • 2 {effortLabel})</Text>
                 </TouchableOpacity>
               )}
 
@@ -743,7 +757,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
                 <View style={styles.warningBanner}>
                   <Ionicons name="warning" size={15} color="#EF4444" />
                   <Text style={styles.warningText} testID="prep-pe-limit-warning">
-                    Excede o Limite de PE por Turno (máx {peRound})
+                    Excede o Limite de {effortLabel} por Turno (máx {peRound})
                   </Text>
                 </View>
               )}
@@ -774,7 +788,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
 
               {Boolean(resolved.attackBonusFromToggles) && (
                 <View style={styles.projStatRow}>
-                  <Text style={styles.projLabel}>Bônus de Ataque (PE):</Text>
+                  <Text style={styles.projLabel}>Bônus de Ataque ({effortLabel}):</Text>
                   <Text style={[styles.projValue, { color: colors.success }]}>
                     +{resolved.attackBonusFromToggles}
                   </Text>
@@ -806,8 +820,10 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
               onPress={() => onConfirmRoll({ mode: 'attack', resolved, toggles })}
               testID="prep-btn-roll-attack"
             >
-              <Ionicons name="dice" size={16} color="#FFF" />
-              <Text style={styles.footerBtnText}>Ataque</Text>
+              <Ionicons name="dice" size={15} color="#FFF" />
+              <Text style={styles.footerBtnText} numberOfLines={1} adjustsFontSizeToFit>
+                Ataque
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -816,10 +832,10 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
               onPress={() => onConfirmRoll({ mode: 'damage', resolved, toggles })}
               testID="prep-btn-roll-damage"
             >
-              <Ionicons name="flash" size={16} color="#FFF" />
-              <Text style={styles.footerBtnText}>
+              <Ionicons name="flash" size={15} color="#FFF" />
+              <Text style={styles.footerBtnText} numberOfLines={1} adjustsFontSizeToFit>
                 {resolved.totalPeCost > 0
-                  ? `Dano (-${resolved.totalPeCost} PE)`
+                  ? `Dano (-${resolved.totalPeCost} ${effortLabel})`
                   : 'Rolar Dano'}
               </Text>
             </TouchableOpacity>
@@ -830,8 +846,10 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
               onPress={() => onConfirmRoll({ mode: 'crit', resolved, toggles })}
               testID="prep-btn-roll-crit"
             >
-              <Ionicons name="flame" size={16} color="#FFF" />
-              <Text style={styles.footerBtnText}>Crítico</Text>
+              <Ionicons name="flame" size={15} color="#FFF" />
+              <Text style={styles.footerBtnText} numberOfLines={1} adjustsFontSizeToFit>
+                Crítico
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1133,8 +1151,8 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       justifyContent: 'center',
       alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 8,
+      gap: 4,
+      paddingHorizontal: 6,
     },
     footerBtnDisabled: {
       opacity: 0.45,

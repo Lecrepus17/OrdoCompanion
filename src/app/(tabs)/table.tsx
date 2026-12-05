@@ -651,7 +651,7 @@ export default function TableScreen() {
                                     styles.barFill,
                                     {
                                       backgroundColor: '#EF4444',
-                                      width: `${Math.min(100, Math.max(0, (ag.pvCurrent / ag.pvMax) * 100))}%`,
+                                      width: `${Math.min(100, Math.max(0, (ag.pvCurrent / Math.max(1, ag.pvMax || 1)) * 100))}%`,
                                     },
                                   ]}
                                 />
@@ -693,7 +693,7 @@ export default function TableScreen() {
                                         styles.barFill,
                                         {
                                           backgroundColor: '#F59E0B',
-                                          width: `${Math.min(100, Math.max(0, (ag.peCurrent / ag.peMax) * 100))}%`,
+                                          width: `${Math.min(100, Math.max(0, (ag.peCurrent / Math.max(1, ag.peMax || 1)) * 100))}%`,
                                         },
                                       ]}
                                     />
@@ -712,7 +712,7 @@ export default function TableScreen() {
                                         styles.barFill,
                                         {
                                           backgroundColor: '#38BDF8',
-                                          width: `${Math.min(100, Math.max(0, (ag.sanCurrent / ag.sanMax) * 100))}%`,
+                                          width: `${Math.min(100, Math.max(0, (ag.sanCurrent / Math.max(1, ag.sanMax || 1)) * 100))}%`,
                                         },
                                       ]}
                                     />

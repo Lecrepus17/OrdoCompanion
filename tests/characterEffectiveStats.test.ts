@@ -8,7 +8,11 @@ import {
   resolveEffectiveCreditLimit,
 } from '../src/utils/characterEffectiveStats';
 import { resolveSheetPrintSkillsAndStats } from '../src/utils/sheetPrinter';
-import { calculateInventoryMechanicsSummary } from '../src/utils/inventoryItems';
+import {
+  calculateInventoryMechanicsSummary,
+  calculateItemSaveDt,
+} from '../src/utils/inventoryItems';
+import { resolveAbilityDisplayCost } from '../src/utils/abilityCost';
 import {
   detectAgentDamageModifiers,
   resolveAgentAttackDamage,
@@ -367,5 +371,143 @@ describe('characterEffectiveStats.ts — Paridade Live/PDF e Modificadores Fase 
       hasWeaponCompensador({ name: 'Submetralhadora', special: 'Balístico' }, undefined),
       false
     );
+  });
+
+  it('regressões pré-release: afinidade >= 50%, DT sem inflação de PE/turno, carga sem dupla contagem, RD empilhada, custos de círculo e DT de itens', () => {
+    // 1. Sangue de Ferro abaixo de 50% NEX não ativa Afinidade mesmo citando "Afinidade:" no texto
+    const preAffChar = makeAgent({
+      nex: 45,
+      affinity: 'Sangue',
+      attributes: { AGI: 2, FOR: 2, INT: 2, PRE: 2, VIG: 2 },
+      abilities: [
+        {
+          id: 'ab_sf',
+          name: 'Sangue de Ferro',
+          type: 'poder',
+          originPage: 'Livro Base',
+          cost: 'Passiva',
+          description: '+2 PV por 5% NEX. Afinidade: +5 em Fortitude.',
+        },
+        {
+          id: 'ab_em',
+          name: 'Encarar a Morte',
+          type: 'poder',
+          originPage: 'Livro Base',
+          cost: 'Passiva',
+          description: '+1 limite de PE/turno (+3 com Afinidade).',
+        },
+      ],
+      originId: 'origin__livro_base__universitario',
+      peRound: 9,
+    });
+    const effPre = resolveCharacterEffectiveStats(preAffChar);
+    assert.strictEqual(effPre.passiveBonuses.skillBonuses['Fortitude'] || 0, 0);
+    // Universitário e Encarar a Morte NÃO devem inflar effectiveDtRitual (base 45% -> 9 PE/turno + 2 PRE = 21)
+    assert.strictEqual(effPre.effectiveDtRitual, 21);
+
+    // 2. Inventário Organizado + Sagacidade (+1 INT) não deve duplicar +1 INT no maxLoad
+    const orgChar = makeAgent({
+      nex: 20,
+      attributes: { AGI: 1, FOR: 1, INT: 2, PRE: 1, VIG: 1 },
+      abilities: [
+        {
+          id: 'ab_org',
+          name: 'Inventário Organizado',
+          type: 'poder',
+          originPage: 'Livro Base',
+          cost: 'Passiva',
+          description: 'Soma seu Intelecto ao limite de espaços.',
+        },
+      ],
+      inventory: [
+        {
+          id: 'inv_sag',
+          name: 'Vestimenta Sagacidade',
+          itemType: 'vestimenta',
+          category: 'II',
+          spaces: 1,
+          equipped: true,
+          modifications: ['curse_acc_sagacidade'],
+          details: 'Sagacidade (+1 INT)',
+        },
+      ],
+    });
+    const effOrg = resolveCharacterEffectiveStats(orgChar);
+    assert.strictEqual(effOrg.effectiveAttributes.INT, 3);
+    assert.strictEqual(effOrg.maxLoad, 8); // 5 (FOR 1) + 3 (INT 3 efetivo) = 8
+
+    // 3. Experimento + Exorcizado + Elmo do Colosso (sem +5 defesa leve, RD empilhada = 7)
+    const expChar = makeAgent({
+      nex: 25,
+      originId: 'origin__sobrevivendo_ao_horror__experimento',
+      attributes: { AGI: 2, FOR: 1, INT: 1, PRE: 1, VIG: 1 },
+      abilities: [
+        {
+          id: 'ab_exo',
+          name: 'O Que Restou (Exorcizado: Energia)',
+          type: 'poder',
+          originPage: 'Arquivos Secretos',
+          cost: 'Passiva',
+          description: 'RD 5 contra Energia.',
+        },
+      ],
+      inventory: [
+        {
+          id: 'inv_elmo',
+          name: 'Elmo do Colosso',
+          sourceEntityId: 'item__arquivos_secretos_03__elmo_do_colosso',
+          category: 'II',
+          spaces: 1,
+          equipped: true,
+          details: 'Concede RD 5.',
+        },
+      ],
+    });
+    const effExp = resolveCharacterEffectiveStats(expChar);
+    assert.strictEqual(effExp.totalDef, 12); // 10 + AGI 2 (Elmo não dá +5 de proteção leve)
+    assert.match(effExp.effectiveResistancesText, /RD\s+7/i);
+    assert.match(effExp.effectiveResistancesText, /Energia\s+5/i);
+
+    // 4. Custos canônicos de círculo de ritual (1/2/3/4 -> 1/3/6/10 PE)
+    assert.strictEqual(resolveAbilityDisplayCost({ category: 'ritual', circle: 1 }), '1 PE');
+    assert.strictEqual(resolveAbilityDisplayCost({ category: 'ritual', circle: 2 }), '3 PE');
+    assert.strictEqual(resolveAbilityDisplayCost({ category: 'ritual', circle: 3 }), '6 PE');
+    assert.strictEqual(resolveAbilityDisplayCost({ category: 'ritual', circle: 4 }), '10 PE');
+
+    // 5. DT de itens: Bateria Potente em Taser (+5 DT) e Fogo Amigo
+    const taserChar = makeAgent({
+      nex: 50,
+      peRound: 10,
+      attributes: { AGI: 2, FOR: 1, INT: 4, PRE: 2, VIG: 1 },
+    });
+    const taserDt = calculateItemSaveDt(taserChar, 'VIG', undefined, {
+      id: 'inv_taser',
+      name: 'Taser',
+      category: 'I',
+      spaces: 1,
+      modifications: ['mod_acc_bateria_potente'],
+      details: 'Bateria Potente',
+    });
+    assert.ok(taserDt);
+    assert.strictEqual(taserDt.dt, 26); // 10 + 10 (50%) + 1 (VIG) + 5 (Bateria Potente)
+
+    const techChar = makeAgent({
+      nex: 50,
+      peRound: 10,
+      attributes: { AGI: 2, FOR: 1, INT: 4, PRE: 2, VIG: 1 },
+      abilities: [
+        {
+          id: 'ab_fa',
+          name: 'Fogo Amigo',
+          type: 'poder',
+          originPage: 'Arquivos Secretos',
+          cost: 'Passiva',
+          description: 'Soma INT na DT de explosivos.',
+        },
+      ],
+    });
+    const amigoDt = calculateItemSaveDt(techChar, 'AGI');
+    assert.ok(amigoDt);
+    assert.strictEqual(amigoDt.dt, 26); // 10 + 10 (50%) + 2 (AGI) + 4 (INT)
   });
 });

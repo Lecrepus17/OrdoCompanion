@@ -115,10 +115,13 @@ export function mergeResistanceTexts(texts: Array<string | undefined>): string {
         const cleanLabel = m[1].trim();
         const val = parseInt(m[2], 10);
         if (!cleanLabel || !Number.isFinite(val) || val <= 0) continue;
-        const normKey = normalizeStr(cleanLabel);
+        const rawNorm = normalizeStr(cleanLabel);
+        const isGenericRd = rawNorm === 'geral' || rawNorm === 'rd' || rawNorm === 'dano';
+        const normKey = isGenericRd ? 'rd' : rawNorm;
+        const displayLabel = isGenericRd ? 'RD' : cleanLabel;
         const existing = byType.get(normKey);
         if (!existing || val > existing.value) {
-          byType.set(normKey, { label: existing?.label || cleanLabel, value: val });
+          byType.set(normKey, { label: existing?.label || displayLabel, value: val });
         }
       } else {
         freeform.add(part);
@@ -264,12 +267,12 @@ export function resolveCharacterEffectiveStats(
     return SEED_ENTITY_MAP.get(id);
   };
 
-  const passiveBonuses = extractPassiveAbilitySkillAndDefenseBonuses(
+  const passiveBonusesInitial = extractPassiveAbilitySkillAndDefenseBonuses(
     effectiveChar,
     resolveEntity
   );
   const itemSkillBonuses = calculateActiveItemSkillBonuses(char.inventory || [], {
-    maxClothingLimit: passiveBonuses.hasMochileiro ? 3 : 2,
+    maxClothingLimit: passiveBonusesInitial.hasMochileiro ? 3 : 2,
   });
 
   // Passivos de armas equipadas / ataques vinculados e modificações/maldições de armas
@@ -350,29 +353,28 @@ export function resolveCharacterEffectiveStats(
   }
 
   const invSummary = calculateInventoryMechanicsSummary(char.inventory || [], {
-    hasInventarioOrganizado: passiveBonuses.hasInventarioOrganizado,
+    hasInventarioOrganizado: passiveBonusesInitial.hasInventarioOrganizado,
     skills: effectiveChar.skills,
     character: effectiveChar,
     getEntityById: resolveEntity,
   });
 
-  const effectiveAttributes = {
+  const initialEffectiveAttributes = {
     AGI:
       (char.attributes?.AGI ?? 0) +
       invSummary.attributeBonusesFromItems.AGI +
-      (passiveBonuses.agiAttributeBonus || 0),
+      (passiveBonusesInitial.agiAttributeBonus || 0),
     FOR:
       (char.attributes?.FOR ?? 0) +
-      invSummary.attributeBonusesFromItems.FOR +
-      (passiveBonuses.forAttributeBonus || 0),
+      invSummary.attributeBonusesFromItems.FOR,
     INT:
       (char.attributes?.INT ?? 0) +
       invSummary.attributeBonusesFromItems.INT +
-      (passiveBonuses.intAttributeBonus || 0),
+      (passiveBonusesInitial.intAttributeBonus || 0),
     PRE:
       (char.attributes?.PRE ?? 0) +
       invSummary.attributeBonusesFromItems.PRE +
-      (passiveBonuses.preAttributeBonus || 0),
+      (passiveBonusesInitial.preAttributeBonus || 0),
     VIG: (char.attributes?.VIG ?? 0) + invSummary.attributeBonusesFromItems.VIG,
   };
 
@@ -392,13 +394,17 @@ export function resolveCharacterEffectiveStats(
   const vitalsMods = detectVitalsModifiers(effectiveChar, resolveEntity);
   const vitalsBase = calculateCharacterVitals(effectiveChar, resolveEntity);
   const vitalsEffective = calculateCharacterVitals(
-    { ...effectiveChar, attributes: effectiveAttributes },
+    { ...effectiveChar, attributes: initialEffectiveAttributes },
     resolveEntity,
-    { bibliotecarioIntAlreadyApplied: (passiveBonuses.intAttributeBonus || 0) > 0 }
+    { bibliotecarioIntAlreadyApplied: (passiveBonusesInitial.intAttributeBonus || 0) > 0 }
   );
 
   const peRodada = Math.max(char.peRound || 0, vitalsEffective.peRound);
-  const nivelCalculado = Math.max(1, Math.floor((char.nex || 5) / 5));
+  const isSobreviventeClass =
+    normalizeStr(vitalsMods.className).includes('sobrevivente') || (char.nex ?? 5) === 0;
+  const nivelCalculado = isSobreviventeClass
+    ? Math.max(1, Math.min(5, char.survivorStage || 1))
+    : getPeRoundLimit(char.nex ?? 5);
 
   const baseClassPv = vitalsBase.breakdown.basePv + vitalsBase.breakdown.pvFromNex;
   const baseClassPe = vitalsBase.breakdown.basePe + vitalsBase.breakdown.peFromNex;
@@ -409,7 +415,8 @@ export function resolveCharacterEffectiveStats(
   const sanPowersTotal = vitalsBase.breakdown.sanBonuses.reduce((acc, b) => acc + b.value, 0);
 
   const vigPvAttrDelta =
-    invSummary.attributeBonusesFromItems.VIG > 0
+    invSummary.attributeBonusesFromItems.VIG > 0 ||
+    (vitalsMods.monstruosoMortePvBonus && invSummary.attributeBonusesFromItems.FOR > 0)
       ? vitalsEffective.pvMax - vitalsBase.pvMax
       : 0;
 
@@ -418,12 +425,52 @@ export function resolveCharacterEffectiveStats(
   const itemSanBonusTotal = invSummary.totalSanBonusFromItems;
   const itemPdBonusTotal = invSummary.totalPeBonusFromItems;
 
-  const effectivePvMax = Math.max(
+  let effectivePvMax = Math.max(
     1,
     (char.pvMax || 0) +
       ((char.pvMax || 0) === baseClassPv ? pvPowersTotal : 0) +
       itemPvBonusTotal
   );
+  if (vitalsMods.hasVitalidadeSofrida) {
+    const isStaleDefaultPv = (char.pvMax || 0) === 21 && (char.nex ?? 5) > 5;
+    const unswappedBasePv = calculateMaxStats(
+      vitalsMods.className || 'Especialista',
+      effectiveChar.nex ?? 5,
+      effectiveChar.attributes || { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 },
+      { ...vitalsMods, hasVitalidadeSofrida: false }
+    ).pvMax;
+    const rawClassOnlyPv = calculateMaxStats(
+      vitalsMods.className || 'Especialista',
+      effectiveChar.nex ?? 5,
+      effectiveChar.attributes || { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 },
+      { className: vitalsMods.className, nex: effectiveChar.nex ?? 5, attributes: effectiveChar.attributes }
+    ).pvMax;
+    if (
+      isStaleDefaultPv ||
+      (char.pvMax || 0) === unswappedBasePv ||
+      (char.pvMax || 0) === rawClassOnlyPv
+    ) {
+      effectivePvMax = Math.max(1, vitalsEffective.pvMax + invSummary.totalPvBonusFromItems);
+    }
+  }
+
+  // Segunda passagem de passivos com effectivePvMax e effectiveAttributes reais
+  const passiveBonuses = extractPassiveAbilitySkillAndDefenseBonuses(
+    effectiveChar,
+    resolveEntity,
+    {
+      effectivePvMax,
+      effectiveAttributes: initialEffectiveAttributes,
+    }
+  );
+
+  const effectiveAttributes = {
+    ...initialEffectiveAttributes,
+    FOR:
+      (char.attributes?.FOR ?? 0) +
+      invSummary.attributeBonusesFromItems.FOR +
+      (passiveBonuses.forAttributeBonus || 0),
+  };
 
   let effectivePeMax = Math.max(
     1,
@@ -460,12 +507,29 @@ export function resolveCharacterEffectiveStats(
   const baseClassPd = vitalsBase.breakdown.basePd + vitalsBase.breakdown.pdFromNex;
   const pdPowersTotal = vitalsBase.breakdown.pdBonuses.reduce((acc, b) => acc + b.value, 0);
   const rawPdMax = char.pdMax ?? vitalsBase.pdMax;
-  const effectivePdMax = Math.max(
+  let effectivePdMax = Math.max(
     1,
     rawPdMax +
       (rawPdMax === baseClassPd ? pdPowersTotal : 0) +
       itemPdBonusTotal
   );
+  if (vitalsMods.hasMonstruosoPeSwap || vitalsMods.hasRacionalidadeInflexivel) {
+    const isStaleDefaultPd = rawPdMax === 3 && (char.nex ?? 5) > 5;
+    const unswappedBasePd = calculateMaxStats(
+      vitalsMods.className || 'Especialista',
+      effectiveChar.nex ?? 5,
+      effectiveChar.attributes || { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 },
+      {
+        ...vitalsMods,
+        hasMonstruosoPeSwap: false,
+        monstruosoPeAttrKey: undefined,
+        hasRacionalidadeInflexivel: false,
+      }
+    ).pdMax;
+    if (isStaleDefaultPd || rawPdMax === unswappedBasePd) {
+      effectivePdMax = Math.max(1, vitalsBase.pdMax + itemPdBonusTotal);
+    }
+  }
 
   const protInventoryItems = (char.inventory || []).filter((it) => {
     if (it.equipped === false || (it.quantity ?? 1) <= 0) return false;
@@ -515,13 +579,15 @@ export function resolveCharacterEffectiveStats(
     effectiveDefenseEquip +
     effectiveDefenseOther;
 
-  const rawBaseDt =
-    10 + (char.peRound || getPeRoundLimit(char.nex || 5)) + (char.attributes?.PRE || 0);
-  const dtManualOffset = char.dtRituals ? char.dtRituals - rawBaseDt : 0;
-  const peRoundForDt = Math.max(
-    char.peRound || 0,
-    vitalsEffective.peRound - (passiveBonuses.encararAMortePeBonus || 0)
-  );
+  const basePeRoundForDt = isSobreviventeClass ? 1 : getPeRoundLimit(char.nex ?? 5);
+  const rawSavedBaseDt =
+    10 + (char.peRound || basePeRoundForDt) + (char.attributes?.PRE || 0);
+  const canonicalBaseDt = 10 + basePeRoundForDt + (char.attributes?.PRE || 0);
+  const dtManualOffset =
+    !char.dtRituals || char.dtRituals === rawSavedBaseDt || char.dtRituals === canonicalBaseDt
+      ? 0
+      : char.dtRituals - canonicalBaseDt;
+  const peRoundForDt = basePeRoundForDt;
   const dtAttrKey =
     vitalsMods.hasMonstruosoDtSwap && vitalsMods.monstruosoPeAttrKey
       ? vitalsMods.monstruosoPeAttrKey
@@ -537,11 +603,26 @@ export function resolveCharacterEffectiveStats(
 
   const effectiveProtectionText =
     (char.protection || '').trim() || equippedProtections.protectionText;
+  const extractMaxGenericRd = (block?: string): number => {
+    const merged = mergeResistanceTexts([block]);
+    const match = merged.match(/\bRD\s+(\d+)\b/i);
+    return match ? parseInt(match[1], 10) || 0 : 0;
+  };
+  const manualOrPassiveGenericRd = Math.max(
+    extractMaxGenericRd(char.resistances),
+    extractMaxGenericRd(passiveBonuses.resistancesList.join(', '))
+  );
+  const itemOrProtGenericRd = Math.max(
+    extractMaxGenericRd(equippedProtections.resistancesText),
+    extractMaxGenericRd(invSummary.itemResistancesList.join(', '))
+  );
+  const stackedGenericRd = manualOrPassiveGenericRd + itemOrProtGenericRd;
   const effectiveResistancesText = mergeResistanceTexts([
     char.resistances,
     equippedProtections.resistancesText,
     ...(invSummary.itemResistancesList || []),
     ...(passiveBonuses.resistancesList || []),
+    stackedGenericRd > 0 ? `RD ${stackedGenericRd}` : undefined,
     passiveBonuses.hasTeoricoDaConspiracao &&
     invSummary.attributeBonusesFromItems.INT > 0 &&
     effectiveAttributes.INT > 0
@@ -549,16 +630,13 @@ export function resolveCharacterEffectiveStats(
       : undefined,
   ]);
 
-  const extraIntLoad =
-    (passiveBonuses.hasInventarioOrganizado ? invSummary.attributeBonusesFromItems.INT : 0) +
-    (passiveBonuses.hasInventarioOtimizado ? 5 * invSummary.attributeBonusesFromItems.INT : 0);
+  // Inventário Organizado / Otimizado já somam INT efetivo dentro de passiveBonuses.loadBonus (Pass 2)
   const baseFor = effectiveAttributes.FOR;
   const maxLoad =
     (baseFor <= 0 ? 2 : baseFor * 5) +
     (char.maxLoadBonus || 0) +
     invSummary.totalLoadBonusFromItems +
-    passiveBonuses.loadBonus +
-    extraIntLoad;
+    passiveBonuses.loadBonus;
   const currentLoad = invSummary.totalSpacesUsed;
   const curLoad = formatSpacesLabel(currentLoad);
   const isOverloaded = currentLoad > maxLoad;
@@ -588,12 +666,19 @@ export function resolveCharacterEffectiveStats(
   }
 
   const rawDisp = (char.displacement || '').trim();
-  const isDefaultDisp =
-    !rawDisp || /^9\s*m(?:\s*\(\s*6\s*(?:□|q|quadrados?)?\s*\))?$/i.test(rawDisp);
+  const dispMatch = rawDisp.match(/^(-?\d+(?:[.,]\d+)?)\s*m(?:\b|\s*\()/i);
+  const parsedDispMeters = dispMatch
+    ? parseFloat(dispMatch[1].replace(',', '.'))
+    : !rawDisp
+    ? 9
+    : null;
 
   let effectiveDisplacement: string;
-  if (isDefaultDisp && displacementDelta !== 0) {
-    const effectiveMeters = Math.max(1.5, 9 + displacementDelta);
+  if (
+    parsedDispMeters !== null &&
+    (displacementDelta !== 0 || parsedDispMeters < 0)
+  ) {
+    const effectiveMeters = Math.max(0, Math.max(0, parsedDispMeters) + displacementDelta);
     const metersStr = Number.isInteger(effectiveMeters)
       ? String(effectiveMeters)
       : String(effectiveMeters).replace('.', ',');
@@ -609,10 +694,18 @@ export function resolveCharacterEffectiveStats(
     passiveBonuses.hasMagnata
   );
 
+  const isExorcista40 =
+    (normalizeStr(effectiveChar.trackId).includes('exorcista') ||
+      normalizeStr(trackEntityResolved?.name).includes('exorcista')) &&
+    (effectiveChar.nex ?? 5) >= 40;
+
   const skills: Record<string, ResolvedPrintSkillEntry> = {};
   for (const sk of OFFICIAL_SKILLS_LIST) {
     const entry = char.skills?.[sk.name];
-    const degree = entry?.degree || 0;
+    let degree = entry?.degree || 0;
+    if (sk.name === 'Religião' && isExorcista40 && degree < 10) {
+      degree = 10;
+    }
     const savedBonus = entry?.bonus || 0;
     const passiveBonus = passiveBonuses.skillBonuses[sk.name] || 0;
     const itemBonusInfo = itemSkillBonuses.effectiveBonuses[sk.name];
@@ -699,7 +792,7 @@ export interface ResolvedAttackTestMeta {
 }
 
 export function resolveAttackTestMeta(
-  _char: CharacterSheet,
+  char: CharacterSheet,
   attack: CharacterAttack,
   effectiveStats: ResolvedCharacterEffectiveStats,
   options?: { useLaminaOcultismo?: boolean }
@@ -730,7 +823,46 @@ export function resolveAttackTestMeta(
   const attrKey: keyof CharacterAttributes =
     resolvedSkill?.attr || skillDef?.attr || (attack.range === 'Corpo a corpo' ? 'FOR' : 'AGI');
   const attrVal = effectiveStats.effectiveAttributes[attrKey];
-  const totalBonus = (resolvedSkill?.totalBonus ?? 0) + (attack.attackBonus || 0);
+
+  let operarioAttackBonus = 0;
+  const hasOperario =
+    normalizeStr(char.originId).includes('operario') ||
+    (char.abilities || []).some((ab) => {
+      const n = normalizeStr(ab.name);
+      return n.includes('ferramenta de trabalho') || n.includes('operario');
+    });
+  if (hasOperario) {
+    let opWeapon = normalizeStr(char.operarioWeaponName);
+    if (!opWeapon) {
+      for (const ab of char.abilities || []) {
+        const abName = normalizeStr(ab.name);
+        const abDesc = normalizeStr(ab.description);
+        if (abName.includes('ferramenta de trabalho') || abName.includes('operario')) {
+          const m =
+            (ab.name || '').match(/(?:ferramenta de trabalho|arma escolhida)\s*[:\-]\s*([^(\n.;,]+)/i) ||
+            (ab.description || '').match(/(?:ferramenta de trabalho|arma escolhida)\s*[:\-]\s*([^(\n.;,]+)/i);
+          if (m && m[1]) {
+            opWeapon = normalizeStr(m[1]);
+            break;
+          }
+          if (abDesc) {
+            opWeapon = abDesc;
+          }
+        }
+      }
+    }
+    if (!opWeapon && char.notes) {
+      const m = char.notes.match(/ferramenta de trabalho\s*[:\-]\s*([^\n.,;]+)/i);
+      if (m && m[1]) opWeapon = normalizeStr(m[1]);
+    }
+    const atkNameNorm = normalizeStr(attack.name);
+    if (opWeapon && atkNameNorm && (atkNameNorm.includes(opWeapon) || opWeapon.includes(atkNameNorm))) {
+      operarioAttackBonus = 1;
+    }
+  }
+
+  const totalBonus =
+    (resolvedSkill?.totalBonus ?? 0) + (attack.attackBonus || 0) + operarioAttackBonus;
 
   const diceDesc =
     attrVal <= 0 ? `${2 + Math.abs(attrVal)}d20 (menor)` : `${attrVal}d20`;

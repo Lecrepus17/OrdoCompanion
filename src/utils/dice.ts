@@ -42,7 +42,7 @@ export function rollOrdemTest(
   // Regra Oficial de Ordem Paranormal RPG:
   // "Desastre: Se todos os dados rolados resultarem em 1, você comete um desastre."
   const isFumble = diceResults.length > 0 && diceResults.every((d) => d === 1);
-  const effectiveThreat = Math.min(20, Math.max(12, criticalThreat || 20));
+  const effectiveThreat = Math.min(20, Math.max(1, criticalThreat || 20));
   const isCritical = chosenDie >= effectiveThreat;
 
   return {

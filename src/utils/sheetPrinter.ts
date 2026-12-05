@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import * as Print from 'expo-print';
-import { CharacterSheet, CompendiumEntity } from '../types/compendium';
+import { CharacterSheet, CompendiumEntity, CustomWeapon } from '../types/compendium';
 import compendiumSeedRaw from '../data/seed/compendium_seed.json';
 import {
   summarizeAbility,
@@ -14,17 +14,24 @@ import {
 import {
   formatSpacesLabel,
   InventoryMechanicsSummary,
+  resolveEffectiveItemCategoryAndLoad,
 } from './inventoryItems';
 import {
   PassiveAbilityBonusesResult,
+  RANK_ITEM_LIMITS,
 } from './progression';
 import {
   getSkillTotalBonus,
   getSkillTrainingRoman,
   mergeResistanceTexts,
+  resolveAttackTestMeta,
   resolveCharacterEffectiveStats,
   ResolvedPrintSkillEntry,
 } from './characterEffectiveStats';
+import {
+  detectAgentDamageModifiers,
+  resolveAgentAttackDamage,
+} from './damageModifiers';
 import {
   BASE_FRONT_B64,
   BASE_BACK_B64,
@@ -41,6 +48,8 @@ export interface GenerateSheetOptions {
   originEntity?: CompendiumEntity | null;
   classEntity?: CompendiumEntity | null;
   trackEntity?: CompendiumEntity | null;
+  customWeapons?: CustomWeapon[];
+  getEntityById?: (id: string) => CompendiumEntity | undefined;
 }
 
 export const OFFICIAL_SKILLS_PRINT: Array<{
@@ -164,6 +173,8 @@ export function resolveSheetPrintSkillsAndStats(
     originEntity?: CompendiumEntity | null;
     classEntity?: CompendiumEntity | null;
     trackEntity?: CompendiumEntity | null;
+    customWeapons?: CustomWeapon[];
+    getEntityById?: (id: string) => CompendiumEntity | undefined;
   }
 ): ResolvedSheetPrintData {
   const effective = resolveCharacterEffectiveStats(char, options);
@@ -202,6 +213,8 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
     originEntity,
     classEntity,
     trackEntity,
+    customWeapons,
+    getEntityById,
   } = options;
 
   if (!char) return '';
@@ -231,6 +244,8 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
     originEntity,
     classEntity,
     trackEntity,
+    customWeapons,
+    getEntityById,
   });
   const {
     peRodada,
@@ -279,11 +294,15 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
   }
 
   // Include any linked rituals or powers from entityIds not already in list
+  const entityMetaById = new Map<string, { circle?: number | string }>();
   if (char.entityIds && char.entityIds.length > 0) {
     const seedEntities = (compendiumSeedRaw as any)?.entities || [];
     char.entityIds.forEach((eid) => {
-      const ent = seedEntities.find((e: any) => e.id === eid);
+      const ent =
+        (getEntityById ? getEntityById(eid) : undefined) ||
+        seedEntities.find((e: any) => e.id === eid);
       if (ent && (ent.category === 'ritual' || ent.category === 'power')) {
+        entityMetaById.set(ent.id, { circle: ent.circle });
         const alreadyIn = allAbilities.some(
           (a) => a.id === eid || a.name.toLowerCase() === ent.name.toLowerCase()
         );
@@ -310,8 +329,35 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
     });
   }
 
-  // Attacks list (up to 5)
-  const attacksList = (char.attacks || []).slice(0, 5);
+  // Attacks list (up to 5) com resolução efetiva 1:1 com a ficha ao vivo
+  const customWeaponMap = new Map<string, CustomWeapon>(
+    (customWeapons || []).map((cw) => [cw.id, cw])
+  );
+  const agentDmgProfile = detectAgentDamageModifiers(
+    char,
+    getEntityById,
+    resolved.effectiveAttributes
+  );
+  const attacksList = (char.attacks || []).slice(0, 5).map((atk) => {
+    const linkedCw = atk.customWeaponId ? customWeaponMap.get(atk.customWeaponId) : undefined;
+    const testMeta = resolveAttackTestMeta(char, atk, resolved as any);
+    const dmgRes = resolveAgentAttackDamage({
+      attack: atk,
+      character: char,
+      customWeapon: linkedCw,
+      profile: agentDmgProfile,
+      getEntityById,
+    });
+    return {
+      ...atk,
+      test: testMeta.displayLabel,
+      damage: dmgRes.displayDamage || atk.damage,
+      critical: dmgRes.formattedCritical || atk.critical,
+    };
+  });
+  const defaultItemLimits =
+    RANK_ITEM_LIMITS[(char.rank || 'Recruta') as keyof typeof RANK_ITEM_LIMITS] ||
+    RANK_ITEM_LIMITS['Recruta'];
 
   // Inventory list (up to 22 items across 2 columns)
   const invList = char.inventory || [];
@@ -631,6 +677,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
                 description: ab.description,
                 summary: descSummary,
                 category: ab.type === 'ritual' ? 'ritual' : 'power',
+                circle: entityMetaById.get(ab.id)?.circle,
               });
               const descStyle = getDescStyle(descSummary);
               const nameStyle = (ab.name || '').length > 22 ? 'font-size: 9px;' : 'font-size: 10px;';
@@ -662,16 +709,16 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
 
           <!-- Limites de Itens (I, II, III, IV) -->
           <div class="field center num-display" style="left: 13.25%; top: 68.1%; width: 5.45%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
-            ${char.itemLimits?.cat1 ?? 2}
+            ${char.itemLimits?.cat1 ?? defaultItemLimits.cat1}
           </div>
           <div class="field center num-display" style="left: 20.0%; top: 68.1%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
-            ${char.itemLimits?.cat2 ?? 0}
+            ${char.itemLimits?.cat2 ?? defaultItemLimits.cat2}
           </div>
           <div class="field center num-display" style="left: 26.75%; top: 68.1%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
-            ${char.itemLimits?.cat3 ?? 0}
+            ${char.itemLimits?.cat3 ?? defaultItemLimits.cat3}
           </div>
           <div class="field center num-display" style="left: 33.44%; top: 68.1%; width: 5.45%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
-            ${char.itemLimits?.cat4 ?? 0}
+            ${char.itemLimits?.cat4 ?? defaultItemLimits.cat4}
           </div>
 
           <!-- Limite de Crédito -->
@@ -692,7 +739,8 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
             .map((it, idx) => {
               const top = 73.8 + idx * 2.00;
               const qty = it.quantity !== undefined ? it.quantity : 1;
-              const rawSpaces = it.spaces ?? 1;
+              const effItem = resolveEffectiveItemCategoryAndLoad(it, char, getEntityById);
+              const rawSpaces = effItem.effectiveSpaces;
               const unitSpaces = hasInventarioOrganizado && rawSpaces === 0.5 ? 0.25 : rawSpaces;
               const itemSpaces = formatSpacesLabel(unitSpaces * qty);
               const label = `${qty > 1 ? `${qty}x ` : ''}${it.name}`;
@@ -701,7 +749,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
                   ${escapeHtml(label)}
                 </div>
                 <div class="field center" style="left: 35.35%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
-                  ${escapeHtml(it.category || '0')}
+                  ${escapeHtml(effItem.effectiveCategory)}
                 </div>
                 <div class="field center" style="left: 41.55%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
                   ${itemSpaces}
@@ -714,7 +762,8 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
             .map((it, idx) => {
               const top = 73.8 + idx * 2.00;
               const qty = it.quantity !== undefined ? it.quantity : 1;
-              const rawSpaces = it.spaces ?? 1;
+              const effItem = resolveEffectiveItemCategoryAndLoad(it, char, getEntityById);
+              const rawSpaces = effItem.effectiveSpaces;
               const unitSpaces = hasInventarioOrganizado && rawSpaces === 0.5 ? 0.25 : rawSpaces;
               const itemSpaces = formatSpacesLabel(unitSpaces * qty);
               const label = `${qty > 1 ? `${qty}x ` : ''}${it.name}`;
@@ -723,7 +772,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
                   ${escapeHtml(label)}
                 </div>
                 <div class="field center" style="left: 77.7%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
-                  ${escapeHtml(it.category || '0')}
+                  ${escapeHtml(effItem.effectiveCategory)}
                 </div>
                 <div class="field center" style="left: 83.9%; top: ${top}%; width: 5.1%; height: 1.58%; font-size: 10px;">
                   ${itemSpaces}
@@ -755,6 +804,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
               description: ab.description,
               summary: descSummary,
               category: ab.type === 'ritual' ? 'ritual' : 'power',
+              circle: entityMetaById.get(ab.id)?.circle,
             });
             const descStyle = getDescStyle(descSummary);
             const nameStyle = (ab.name || '').length > 22 ? 'font-size: 9px;' : 'font-size: 10px;';
@@ -785,16 +835,16 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
 
         <!-- Limite de Itens -->
         <div class="field center num-display" style="left: 11.83%; top: 51.29%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
-          ${char.itemLimits?.cat1 ?? 2}
+          ${char.itemLimits?.cat1 ?? defaultItemLimits.cat1}
         </div>
         <div class="field center num-display" style="left: 18.58%; top: 51.29%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
-          ${char.itemLimits?.cat2 ?? 0}
+          ${char.itemLimits?.cat2 ?? defaultItemLimits.cat2}
         </div>
         <div class="field center num-display" style="left: 25.26%; top: 51.29%; width: 5.45%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
-          ${char.itemLimits?.cat3 ?? 0}
+          ${char.itemLimits?.cat3 ?? defaultItemLimits.cat3}
         </div>
         <div class="field center num-display" style="left: 32.01%; top: 51.29%; width: 5.39%; height: 2.63%; font-weight: 800; font-size: 13.5px;">
-          ${char.itemLimits?.cat4 ?? 0}
+          ${char.itemLimits?.cat4 ?? defaultItemLimits.cat4}
         </div>
 
         <!-- Limite de Crédito -->
@@ -815,7 +865,8 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
           .map((it, idx) => {
             const top = 57.0 + idx * 2.00;
             const qty = it.quantity !== undefined ? it.quantity : 1;
-            const rawSpaces = it.spaces ?? 1;
+            const effItem = resolveEffectiveItemCategoryAndLoad(it, char, getEntityById);
+            const rawSpaces = effItem.effectiveSpaces;
             const unitSpaces = hasInventarioOrganizado && rawSpaces === 0.5 ? 0.25 : rawSpaces;
             const itemSpaces = formatSpacesLabel(unitSpaces * qty);
             const label = `${qty > 1 ? `${qty}x ` : ''}${it.name}`;
@@ -824,7 +875,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
                 ${escapeHtml(label)}
               </div>
               <div class="field center" style="left: 33.85%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
-                ${escapeHtml(it.category || '0')}
+                ${escapeHtml(effItem.effectiveCategory)}
               </div>
               <div class="field center" style="left: 40.05%; top: ${top}%; width: 5.1%; height: 1.58%; font-size: 10px;">
                 ${itemSpaces}
@@ -837,7 +888,8 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
           .map((it, idx) => {
             const top = 57.0 + idx * 2.00;
             const qty = it.quantity !== undefined ? it.quantity : 1;
-            const rawSpaces = it.spaces ?? 1;
+            const effItem = resolveEffectiveItemCategoryAndLoad(it, char, getEntityById);
+            const rawSpaces = effItem.effectiveSpaces;
             const unitSpaces = hasInventarioOrganizado && rawSpaces === 0.5 ? 0.25 : rawSpaces;
             const itemSpaces = formatSpacesLabel(unitSpaces * qty);
             const label = `${qty > 1 ? `${qty}x ` : ''}${it.name}`;
@@ -846,7 +898,7 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
                 ${escapeHtml(label)}
               </div>
               <div class="field center" style="left: 76.3%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
-                ${escapeHtml(it.category || '0')}
+                ${escapeHtml(effItem.effectiveCategory)}
               </div>
               <div class="field center" style="left: 82.5%; top: ${top}%; width: 5.05%; height: 1.58%; font-size: 10px;">
                 ${itemSpaces}
@@ -1045,7 +1097,11 @@ export async function printCharacterSheet(options: GenerateSheetOptions): Promis
         iframe.contentWindow?.focus();
         iframe.contentWindow?.print();
         setTimeout(() => {
-          document.body.removeChild(iframe);
+          try {
+            if (iframe.parentNode) {
+              iframe.parentNode.removeChild(iframe);
+            }
+          } catch {}
         }, 3000);
       }, 500);
     } catch (e) {

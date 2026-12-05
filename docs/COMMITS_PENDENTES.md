@@ -6,6 +6,24 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
+### 0. Revisão Geral Pré-Release `v1.7.0-beta.3` (Regras, Ficha/PDF, APK Android, Web/PWA & E2E 228/228):
+- **Título**: `fix(rules,ui,mobile,web): corrige auditoria pre-release em regras, ficha/PDF, Android APK e PWA`
+- **Descrição**:
+  - Corrige fórmulas canônicas e estatísticas efetivas em `progression.ts`, `abilityCost.ts`, `abilitySummarizer.ts`, `damageModifiers.ts`, `protections.ts`, `inventoryItems.ts`, `weapons.ts`, `dice.ts` e `characterEffectiveStats.ts` (Afinidade estrita em `NEX >= 50%`, DT sem inflação por *Universitário*/*Encarar a Morte*, círculos `1/3/6/10 PE`, *Experimento* + *Exorcizado* + *Elmo do Colosso*, `Bateria Potente` em Taser, *Fogo Amigo*, carga sem dupla contagem com *Sagacidade* e preservação de tags na Armaria)
+  - Garante paridade Ficha Ao Vivo, PDF, VTT e IA em `sheetPrinter.ts`, `PrintSheetModal.tsx`, `table.tsx`, `AttackPreparationModal.tsx` e `AiKnowledgeRetrieval.ts`, além de `getAttackWeaponInfo`, `-1d20` em *Diplomacia* por *Experimento*, `hasOpenModalRef` e contraste de tema claro/escuro em `src/app/(tabs)/characters.tsx`
+  - Endurece compatibilidade Android APK e Desktop PWA em `UpdateNotificationModal.tsx` (`BackHandler` respeitando atualização obrigatória), `PreRollPenaltyModal.tsx`, `CreateAgentModal.tsx`, `public/index.html` (`theme-color`) e `scripts/build_web_pc.js` (bloqueando `--deploy --include-local-pdfs`)
+  - Zera todas as 27 falhas dos Tiers E2E 2–4 (**228/228 aprovados**) e amplia testes unitários (**1.040/1.040 aprovados** em `npm run test:all`, `test:db` com 1.711 entidades, `npm run build:pc` e export Android Hermes `.hbc` validados)
+- **Comando Git Pronto**:
+```bash
+git add public/index.html scripts/build_web_pc.js "src/app/(tabs)/characters.tsx" "src/app/(tabs)/table.tsx" src/components/AttackPreparationModal.tsx src/components/CreateAgentModal.tsx src/components/LevelUpModal.tsx src/components/PreRollPenaltyModal.tsx src/components/PrintSheetModal.tsx src/components/UpdateNotificationModal.tsx src/services/ai/AiKnowledgeRetrieval.ts src/utils/abilityCost.ts src/utils/abilitySummarizer.ts src/utils/characterEffectiveStats.ts src/utils/damageModifiers.ts src/utils/dice.ts src/utils/inventoryItems.ts src/utils/progression.ts src/utils/protections.ts src/utils/sheetPrinter.ts src/utils/weapons.ts tests/ai.test.ts tests/characterEffectiveStats.test.ts tests/desktopPwaSupport.test.ts tests/frontendDynamicDamageRolls.test.tsx tests/inventoryItems.test.ts tests/progression.test.ts tests/weapons.test.ts tests/e2e/tier2_boundaries.test.tsx tests/e2e/tier3_combinations.test.tsx tests/e2e/tier4_scenarios.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/REGISTRO_AUDITORIA_MODIFICADORES.md docs/COMMITS_PENDENTES.md
+git commit -m "fix(rules,ui,mobile,web): corrige auditoria pre-release em regras, ficha/PDF, Android APK e PWA" \
+  -m "- Corrige Afinidade >=50%, DT sem Universitário/Encarar a Morte, círculos 1/3/6/10 PE, Experimento/Elmo/Taser/Fogo Amigo e carga sem dupla contagem" \
+  -m "- Alinha getAttackWeaponInfo, badge -1d20 de Experimento, AttackPreparationModal, PrintSheetModal/sheetPrinter, table.tsx e AiKnowledgeRetrieval" \
+  -m "- Endurece BackHandler/SafeArea Android APK, theme-color e trava --deploy --include-local-pdfs em build_web_pc.js" \
+  -m "- Valida 1.040/1.040 testes unitários, 228/228 E2E Tiers 1-4, test:db (1.711 entidades), build:pc e expo export android" \
+  -m "- Atualiza docs/ATUALIZACOES_PENDENTES.md, docs/REGISTRO_AUDITORIA_MODIFICADORES.md e docs/COMMITS_PENDENTES.md"
+```
+
 ### 1. Revisão Completa de Sobreviventes e Ocultistas (`SOL-ERR-001..004` / `SOL-MEL-001..002`):
 - **Título**: `feat(rules,characters): revisa criacao e evolucao completa de sobreviventes e ocultistas`
 - **Descrição**:

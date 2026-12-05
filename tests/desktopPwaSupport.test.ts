@@ -3,6 +3,7 @@ import React from 'react';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanup, renderWithProviders, fireClick } from './frontendTestUtils';
@@ -365,5 +366,18 @@ describe('Desktop PC & PWA Support (SOL-MEL-001)', () => {
     } finally {
       fs.rmSync(tmpDist, { recursive: true, force: true });
     }
+  });
+
+  it('scripts/build_web_pc.js deve bloquear --deploy combinado com --include-local-pdfs e public/index.html deve declarar theme-color', () => {
+    const res = spawnSync(
+      process.execPath,
+      [path.join(rootDir, 'scripts', 'build_web_pc.js'), '--deploy', '--include-local-pdfs'],
+      { cwd: rootDir, encoding: 'utf8' }
+    );
+    assert.notEqual(res.status, 0);
+    assert.match(res.stderr + res.stdout, /include-local-pdfs/i);
+
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'public', 'index.html'), 'utf8');
+    assert.match(indexHtml, /<meta\s+name="theme-color"/i);
   });
 });

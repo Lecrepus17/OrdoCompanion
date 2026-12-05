@@ -15,6 +15,7 @@ import {
   OFFICIAL_PROTECTION_CURSES,
   OFFICIAL_PROTECTION_MODIFICATIONS,
 } from './protections';
+import { getPeRoundLimit } from './progression';
 
 export const ITEM_CATEGORIES_ORDER: ReadonlyArray<'0' | 'I' | 'II' | 'III' | 'IV'> = [
   '0',
@@ -3669,13 +3670,19 @@ export function resolveEffectiveItemCategoryAndLoad(
   const inv = character.inventory || [];
   const normItemName = normalizeReductionText(item.name);
 
-  // Fallback para habilidades que nomeiam o item na descrição (ex: "Ferramenta Favorita: Proteção Pesada")
+  // Fallback para habilidades ou notas que nomeiam o item na descrição (ex: "Ferramenta Favorita: Proteção Pesada", "A Favorita: Acha")
   const hasAbilityNamedItem = (keywordRegex: RegExp): boolean => {
     if (!normItemName) return false;
-    return (character.abilities || []).some((ab) => {
+    const matchedInAbilities = (character.abilities || []).some((ab) => {
       const full = normalizeReductionText(`${ab.name} ${ab.description || ''}`);
       return keywordRegex.test(full) && full.includes(normItemName);
     });
+    if (matchedInAbilities) return true;
+    if (character.notes) {
+      const normNotes = normalizeReductionText(character.notes);
+      return keywordRegex.test(normNotes) && normNotes.includes(normItemName);
+    }
+    return false;
   };
 
   // 1. Engenheiro — Ferramenta Favorita (-I em 1 item não-arma)
@@ -4019,6 +4026,25 @@ export function calculateInventoryMechanicsSummary(
     ) {
       itemResistancesList.push('Conhecimento 10');
     }
+    if (
+      sourceEntityId === 'item__arquivos_secretos_02__a_antena' ||
+      normItemName === 'a antena' ||
+      normItemName.startsWith('a antena ')
+    ) {
+      totalDtBonusFromItems += 3;
+    }
+    if (
+      sourceEntityId === 'item__sobrevivendo_ao_horror__a_primeira_adaga' ||
+      normItemName.includes('primeira adaga')
+    ) {
+      totalDtBonusFromItems += 2;
+    }
+    if (
+      sourceEntityId === 'item__arquivos_secretos_02__labirinto_como_aliado' ||
+      normItemName.includes('labirinto')
+    ) {
+      totalDtBonusFromItems += 3;
+    }
 
     // Melhorias/Maldições personalizadas com bônus passivo de SAN / PV / PE / Defesa / Deslocamento
     for (const cm of item.customModifications || []) {
@@ -4105,16 +4131,18 @@ export function calculateInventoryMechanicsSummary(
 
 /**
  * Calcula a DT de itens explosivos/operacionais (10 + limite de PE por rodada + atributo).
- * Aplica +INT automaticamente quando o agente possui o poder Perito em Explosivos.
+ * Aplica +INT automaticamente quando o agente possui o poder Perito em Explosivos,
+ * +2 adicional com Fogo Amigo (Granadeiro Blaster 65%) e +5 com Bateria Potente em Taser.
  */
 export function calculateItemSaveDt(
   character: CharacterSheet,
   dtFormula?: string,
-  getEntityById?: (id: string) => CompendiumEntity | undefined
+  getEntityById?: (id: string) => CompendiumEntity | undefined,
+  item?: CharacterInventoryItem
 ): { dt: number; label: string } | null {
   if (!dtFormula) return null;
   const clean = dtFormula.trim().toUpperCase();
-  const peRound = character.peRound || Math.max(1, Math.floor((character.nex || 5) / 5));
+  const peRound = character.peRound || getPeRoundLimit(character.nex ?? 5);
 
   const normPower = (s?: string) =>
     (s || '')
@@ -4132,15 +4160,35 @@ export function calculateItemSaveDt(
       return normPower(ent?.name || id).includes('perito em explosivos');
     });
 
+  const trackEnt =
+    getEntityById && character.trackId ? getEntityById(character.trackId) : undefined;
+  const trackStr = normPower(`${character.trackId || ''} ${trackEnt?.name || ''}`);
+  const hasGranadeiroFogoAmigo =
+    (trackStr.includes('granadeiro blaster') && (character.nex ?? 5) >= 65) ||
+    (character.abilities || []).some((ab) => normPower(ab.name).includes('fogo amigo'));
+
   const invSummary = calculateInventoryMechanicsSummary(character.inventory || []);
   const effectiveInt =
     (character.attributes?.INT ?? 0) + invSummary.attributeBonusesFromItems.INT;
-  const peritoBonus = hasPeritoEmExplosivos ? Math.max(0, effectiveInt) : 0;
+  const peritoBonus =
+    hasPeritoEmExplosivos || hasGranadeiroFogoAmigo ? Math.max(0, effectiveInt) : 0;
+  const fogoAmigoBonus = hasPeritoEmExplosivos && hasGranadeiroFogoAmigo ? 2 : 0;
+
+  let bateriaPotenteDtBonus = 0;
+  if (item) {
+    const itemNorm = normPower(item.name);
+    const isTaser =
+      item.sourceEntityId === 'item__livro_base__taser' || itemNorm.includes('taser');
+    const modIds = (item.modifications || []).map((m) => resolveCatalogModOrCurseId(m));
+    if (isTaser && modIds.includes('mod_acc_bateria_potente')) {
+      bateriaPotenteDtBonus = 5;
+    }
+  }
 
   if (clean === 'AGI' || clean === 'INT' || clean === 'PRE' || clean === 'VIG' || clean === 'FOR') {
     const attrVal =
       (character.attributes?.[clean] ?? 0) + invSummary.attributeBonusesFromItems[clean];
-    const dt = 10 + peRound + attrVal + peritoBonus;
+    const dt = 10 + peRound + attrVal + peritoBonus + fogoAmigoBonus + bateriaPotenteDtBonus;
     return {
       dt,
       label: `DT ${clean} ${dt}`,
@@ -4149,7 +4197,7 @@ export function calculateItemSaveDt(
 
   const fixed = parseInt(clean, 10);
   if (Number.isFinite(fixed) && fixed > 0) {
-    const dt = fixed + peritoBonus;
+    const dt = fixed + peritoBonus + fogoAmigoBonus + bateriaPotenteDtBonus;
     return { dt, label: `DT ${dt}` };
   }
 

@@ -123,7 +123,7 @@ describe('G.L.I.T.C.H. - Extração de Palavras-Chave e RAG (AiKnowledgeRetrieva
     assert.ok(knowledge.systemPrompt.includes('Arthur Cervero'));
     assert.ok(knowledge.systemPrompt.includes('Combatente'));
     assert.ok(knowledge.systemPrompt.includes('NEX: 35%'));
-    assert.ok(knowledge.systemPrompt.includes('Luta (+10)'));
+    assert.ok(knowledge.systemPrompt.includes('Luta (+20)'));
   });
 
   test('retrieveAiKnowledge deve incluir instruções personalizadas quando configuradas', () => {
@@ -494,5 +494,46 @@ describe('G.L.I.T.C.H. - Motor Offline de Relíquias (AiOfflineEngine.ts)', () =
     const msgCervero = generateOfflineResponse(queryCervero, knowledgeCervero, 'cervero', true);
     assert.equal(msgCervero.relicPersona, 'cervero');
     assert.ok(msgCervero.content.includes('parceiro') || msgCervero.content.includes('Gaudérios'));
+  });
+
+  test('retrieveAiKnowledge deve formatar Sobrevivente NEX 0% com estágio e somar degree + bonus nas perícias', () => {
+    const survivorChar: CharacterSheet = {
+      id: 'char_ai_surv',
+      name: 'Lucas Sobrevivente',
+      player: 'Tester',
+      classId: 'class__sobrevivendo_ao_horror__sobrevivente',
+      originId: 'origin__livro_base__academico',
+      trackId: '',
+      rank: 'Recruta',
+      affinity: 'Nenhum',
+      nex: 0,
+      survivorStage: 2,
+      peRound: 0,
+      attributes: { AGI: 1, FOR: 1, INT: 2, PRE: 2, VIG: 1 },
+      pvCurrent: 12,
+      pvMax: 12,
+      peCurrent: 4,
+      peMax: 4,
+      sanCurrent: 12,
+      sanMax: 12,
+      defenseBonus: 0,
+      displacement: '9m',
+      protection: '',
+      resistances: '',
+      skills: {
+        Investigação: { degree: 5, bonus: 3 },
+      },
+      inventory: [],
+      attacks: [],
+      abilities: [],
+      entityIds: [],
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const knowledge = retrieveAiKnowledge('Qual meu limite de PE e meu bônus em Investigação?', DEFAULT_AI_CONFIG, survivorChar);
+    assert.ok(knowledge.systemPrompt.includes('Sobrevivente — Estágio 2'));
+    assert.ok(knowledge.systemPrompt.includes('Limite de PE por Turno: 1'));
+    assert.ok(knowledge.systemPrompt.includes('Investigação (+8)'));
   });
 });

@@ -69,6 +69,7 @@ import {
   isParanormalInventoryItem,
   isWeaponInventoryItem,
   normalizeItemCategory,
+  resolveCatalogModOrCurseId,
   resolveEffectiveItemCategoryAndLoad,
   roundSpaces,
 } from '../../utils/inventoryItems';
@@ -151,7 +152,7 @@ const AFFINITIES: ParanormalElement[] = [
 ];
 
 export default function CharactersScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const bottomInset = Math.max(insets.bottom, 10);
@@ -321,13 +322,19 @@ export default function CharactersScreen() {
     pickerModalType ||
       protectionModalVisible ||
       itemEditorVisible ||
+      weaponEditorVisible ||
       levelUpModalVisible ||
       abilityModalVisible ||
       shareModalVisible ||
       printModalVisible ||
       createAgentModalVisible ||
       prepModalAttack ||
-      pendingPenaltyRoll
+      pendingPenaltyRoll ||
+      importChoiceWeapon ||
+      deleteAttackChoice ||
+      importChoiceItem ||
+      healChoiceModal ||
+      critPromptAttack
   );
 
   const activeChar = useMemo(
@@ -511,19 +518,19 @@ export default function CharactersScreen() {
 
   // Helper para resolver informações de arma para checagem de proficiência
   const getAttackWeaponInfo = (atk: CharacterAttack): WeaponProficiencyCheckInput => {
-    if (atk.proficiency) {
-      return {
-        name: atk.name,
-        proficiency: atk.proficiency,
-        weaponType: atk.range === 'Corpo a corpo' ? 'Corpo a corpo' : 'Fogo',
-      };
-    }
+    const inferWeaponTypeFromAttack = (rawRange?: string, skillName?: string): 'Corpo a corpo' | 'Disparo' | 'Fogo' => {
+      const r = (rawRange || '').trim().toLowerCase();
+      if (skillName === 'Luta' || r.includes('corpo') || r === '—' || r === '-' || !r) {
+        return 'Corpo a corpo';
+      }
+      return 'Fogo';
+    };
     if (atk.customWeaponId) {
       const cw = customWeapons.find((w) => w.id === atk.customWeaponId);
       if (cw) {
         return {
           name: cw.name,
-          proficiency: cw.proficiency,
+          proficiency: atk.proficiency || cw.proficiency,
           weaponType: cw.weaponType,
           ammoType: cw.ammoType,
         };
@@ -531,25 +538,38 @@ export default function CharactersScreen() {
     }
     const ent = entities.find((e) => e.name.toLowerCase() === atk.name.toLowerCase());
     if (ent) {
-      const prof = (ent.proficiency ||
+      const prof = (atk.proficiency ||
+        ent.proficiency ||
         (ent.subCategory?.includes('Tática')
           ? 'Tática'
           : ent.subCategory?.includes('Pesada')
           ? 'Pesada'
           : 'Simples')) as any;
-      const isMelee = ent.subCategory?.includes('Corpo') || ent.range === 'Corpo a corpo';
+      const isMelee =
+        ent.subCategory?.includes('Corpo') ||
+        ent.handedness?.includes('Corpo') ||
+        ent.range === 'Corpo a corpo' ||
+        ((!ent.range || ent.range === '—') && atk.skillName === 'Luta');
+      const isDisparo = ent.subCategory?.includes('Disparo');
       const ammo = (ent.description || '').includes('Balas longas') ? 'Balas longas' : undefined;
       return {
         name: ent.name,
         proficiency: prof,
-        weaponType: isMelee ? 'Corpo a corpo' : 'Fogo',
+        weaponType: isMelee ? 'Corpo a corpo' : isDisparo ? 'Disparo' : 'Fogo',
         ammoType: ammo,
+      };
+    }
+    if (atk.proficiency) {
+      return {
+        name: atk.name,
+        proficiency: atk.proficiency,
+        weaponType: inferWeaponTypeFromAttack(atk.range, atk.skillName),
       };
     }
     return {
       name: atk.name,
       proficiency: 'Simples',
-      weaponType: atk.range === 'Corpo a corpo' ? 'Corpo a corpo' : 'Fogo',
+      weaponType: inferWeaponTypeFromAttack(atk.range, atk.skillName),
     };
   };
 
@@ -576,14 +596,15 @@ export default function CharactersScreen() {
         };
       });
 
-      const calc = calculateMultipleEquippedProtections(entries);
+      const calc = calculateMultipleEquippedProtections(entries, {
+        hasTanqueDeGuerra: passiveAbilityBonuses.hasTanqueDeGuerra,
+      });
 
       await updateActiveChar({
         inventory: updated,
         defenseEquip: calc.totalDefenseEquip,
         defenseBonus: calc.totalDefenseEquip + (activeChar.defenseOther || 0),
         protection: calc.protectionText,
-        resistances: calc.resistancesText,
       });
       return;
     }
@@ -1250,7 +1271,9 @@ export default function CharactersScreen() {
     const spendPatch = spendPeWithTempFirst(peCost);
     await updateActiveChar(spendPatch);
     const remaining = isPd ? (spendPatch.pdCurrent ?? 0) : (spendPatch.peCurrent ?? 0);
-    const maxVal = isPd ? (activeChar.pdMax ?? 1) : activeChar.peMax;
+    const maxVal = isPd
+      ? (effectiveStats?.effectivePdMax ?? (activeChar.pdMax ?? 1))
+      : (effectiveStats?.effectivePeMax ?? activeChar.peMax);
     showAlert(`${label} Gasto`, `-${peCost} ${label} usado em "${abilityName}". ${label} restante: ${remaining}/${maxVal}`);
   };
 
@@ -1598,16 +1621,37 @@ export default function CharactersScreen() {
       return `${trimmed}${bonus > 0 ? `+${bonus}` : bonus}`;
     };
 
+    const resolveMechanicFormulaForItem = (
+      targetItem: CharacterInventoryItem,
+      rawFormula?: string
+    ): string => {
+      if (!rawFormula) return '';
+      const normItName = (targetItem.name || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      const isTaser =
+        targetItem.sourceEntityId === 'item__livro_base__taser' || normItName.includes('taser');
+      const hasBateriaPotente = (targetItem.modifications || []).some(
+        (m) => resolveCatalogModOrCurseId(m) === 'mod_acc_bateria_potente'
+      );
+      if (isTaser && hasBateriaPotente) {
+        return rawFormula.replace(/\b1d6\b/i, '1d8');
+      }
+      return rawFormula;
+    };
+
+    const resolvedBaseFormula = resolveMechanicFormulaForItem(item, mechanic.formula);
     let rolledTotal =
-      (mechanic.flatValue || 0) + (mechanic.formula?.trim() ? 0 : tecnicaMedicinalBonus);
-    if (mechanic.formula && mechanic.formula.trim()) {
+      (mechanic.flatValue || 0) + (resolvedBaseFormula.trim() ? 0 : tecnicaMedicinalBonus);
+    if (resolvedBaseFormula && resolvedBaseFormula.trim()) {
       const dtInfo = mechanic.dtFormula
-        ? calculateItemSaveDt(activeChar, mechanic.dtFormula, getEntityById)
+        ? calculateItemSaveDt(activeChar, mechanic.dtFormula, getEntityById, item)
         : null;
       const withDoutorFormula =
         hasDoutorEmEmergencias && isDoutorHealMechanic
-          ? applyDoutorEmEmergenciasBonus(mechanic.formula)
-          : mechanic.formula;
+          ? applyDoutorEmEmergenciasBonus(resolvedBaseFormula)
+          : resolvedBaseFormula;
       const effectiveFormula = applyFlatBonusToHealFormula(
         withDoutorFormula,
         tecnicaMedicinalBonus
@@ -1681,7 +1725,7 @@ export default function CharactersScreen() {
     if (mechanic.type === 'pe_activation' && !mechanic.formula) {
       showAlert(
         `${item.name} Ativado`,
-        `-${peCost} PE aplicados para "${mechanic.label}".${mechanic.notes ? `\n\n${mechanic.notes}` : ''}`
+        `-${peCost} ${effortLabel} aplicados para "${mechanic.label}".${mechanic.notes ? `\n\n${mechanic.notes}` : ''}`
       );
     } else if (isHealingOrTemp && targetMode === 'self' && !mechanic.formula) {
       showAlert(
@@ -1690,10 +1734,10 @@ export default function CharactersScreen() {
       );
     } else if (!mechanic.formula) {
       const dtInfo = mechanic.dtFormula
-        ? calculateItemSaveDt(activeChar, mechanic.dtFormula, getEntityById)
+        ? calculateItemSaveDt(activeChar, mechanic.dtFormula, getEntityById, item)
         : null;
       const infoLines = [
-        peCost > 0 ? `-${peCost} PE gastos.` : '',
+        peCost > 0 ? `-${peCost} ${effortLabel} gastos.` : '',
         mechanic.actionCost ? `Ação: ${mechanic.actionCost}` : '',
         dtInfo ? dtInfo.label : '',
         mechanic.notes || item.details || '',
@@ -1747,11 +1791,10 @@ export default function CharactersScreen() {
 
     const updatedInventory = [...baseInventory, ...newInventoryItems];
 
-    // 3. Atualizar ficha do personagem
+    // 3. Atualizar ficha do personagem (preservando resistências manuais/de origem)
     await updateActiveChar({
       defenseEquip: payload.defenseEquip,
       defenseBonus: payload.defenseEquip + (activeChar.defenseOther || 0),
-      resistances: payload.resistancesText,
       protection: payload.protectionText,
       inventory: updatedInventory,
     });
@@ -2851,7 +2894,11 @@ export default function CharactersScreen() {
                     style={{
                       fontSize: 11,
                       fontWeight: '700',
-                      color: activeChar.useDeterminationPoints ? '#C084FC' : colors.textSecondary,
+                      color: activeChar.useDeterminationPoints
+                        ? isDark
+                          ? '#C084FC'
+                          : '#7E22CE'
+                        : colors.textSecondary,
                     }}
                   >
                     {activeChar.useDeterminationPoints ? 'Modo PD (SH)' : 'Usar PD (SH)'}
@@ -2959,7 +3006,7 @@ export default function CharactersScreen() {
               <View style={styles.tempStatsRow} testID="status-vital-temp-badges">
                 <View style={[styles.tempStatBadge, { borderColor: 'rgba(16, 185, 129, 0.45)', backgroundColor: 'rgba(16, 185, 129, 0.1)' }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.tempStatLabel, { color: '#34D399' }]}>PV TEMPORÁRIOS</Text>
+                    <Text style={[styles.tempStatLabel, { color: isDark ? '#34D399' : '#047857' }]}>PV TEMPORÁRIOS</Text>
                     <Text style={styles.tempStatVal} testID="pv-temp-value">
                       +{activeChar.pvTemp || 0} PV Temp
                     </Text>
@@ -2989,7 +3036,7 @@ export default function CharactersScreen() {
                 {activeChar.useDeterminationPoints ? (
                   <View style={[styles.tempStatBadge, { borderColor: 'rgba(168, 85, 247, 0.45)', backgroundColor: 'rgba(168, 85, 247, 0.1)' }]}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.tempStatLabel, { color: '#C084FC' }]}>PD TEMPORÁRIOS</Text>
+                      <Text style={[styles.tempStatLabel, { color: isDark ? '#C084FC' : '#7E22CE' }]}>PD TEMPORÁRIOS</Text>
                       <Text style={styles.tempStatVal} testID="pd-temp-value">
                         +{activeChar.pdTemp || 0} PD Temp
                       </Text>
@@ -3018,7 +3065,7 @@ export default function CharactersScreen() {
                 ) : (
                   <View style={[styles.tempStatBadge, { borderColor: 'rgba(245, 158, 11, 0.45)', backgroundColor: 'rgba(245, 158, 11, 0.1)' }]}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.tempStatLabel, { color: '#FBBF24' }]}>PE TEMPORÁRIOS</Text>
+                      <Text style={[styles.tempStatLabel, { color: isDark ? '#FBBF24' : '#B45309' }]}>PE TEMPORÁRIOS</Text>
                       <Text style={styles.tempStatVal} testID="pe-temp-value">
                         +{activeChar.peTemp || 0} PE Temp
                       </Text>
@@ -3069,7 +3116,7 @@ export default function CharactersScreen() {
                     testID="sheet-possuido-pp-card"
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.tempStatLabel, { color: '#A78BFA' }]}>
+                      <Text style={[styles.tempStatLabel, { color: isDark ? '#A78BFA' : '#6D28D9' }]}>
                         PONTOS DE POSSESSÃO (PP)
                       </Text>
                       <Text style={styles.tempStatVal} testID="sheet-possuido-pp-value">
@@ -3103,6 +3150,8 @@ export default function CharactersScreen() {
                   (originObj?.name || '').toLowerCase().includes('chef do outro lado') ||
                   (activeChar.abilities || []).some((ab) => /fome do outro lado/i.test(ab.name));
                 if (!isChef) return null;
+                const isPdChef = Boolean(activeChar.useDeterminationPoints);
+                const chefEffortLabel = isPdChef ? 'PD' : 'SAN';
                 return (
                   <View
                     style={[
@@ -3119,25 +3168,32 @@ export default function CharactersScreen() {
                     testID="sheet-chef-fome-card"
                   >
                     <View>
-                      <Text style={[styles.tempStatLabel, { color: '#F87171' }]}>
+                      <Text style={[styles.tempStatLabel, { color: isDark ? '#F87171' : '#B91C1C' }]}>
                         FOME DO OUTRO LADO — PRATO PARANORMAL
                       </Text>
                       <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text, marginTop: 2 }}>
-                        Fome do Outro Lado — Prato Paranormal (-1 SAN / +3% NEX)
+                        Fome do Outro Lado — Prato Paranormal (-1 {chefEffortLabel} / +3% NEX)
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                       <TouchableOpacity
                         style={styles.tempMiniBtn}
                         onPress={() =>
-                          updateActiveChar({
-                            sanMax: Math.max(0, (activeChar.sanMax || 0) - 1),
-                            sanCurrent: Math.max(0, (activeChar.sanCurrent || 0) - 1),
-                          })
+                          updateActiveChar(
+                            isPdChef
+                              ? {
+                                  pdMax: Math.max(0, (activeChar.pdMax ?? 1) - 1),
+                                  pdCurrent: Math.max(0, (activeChar.pdCurrent ?? 0) - 1),
+                                }
+                              : {
+                                  sanMax: Math.max(0, (activeChar.sanMax || 0) - 1),
+                                  sanCurrent: Math.max(0, (activeChar.sanCurrent || 0) - 1),
+                                }
+                          )
                         }
                         testID="btn-chef-apply-san"
                       >
-                        <Text style={styles.tempMiniBtnText}>-1 SAN Permanente</Text>
+                        <Text style={styles.tempMiniBtnText}>-1 {chefEffortLabel} Permanente</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.tempMiniBtn}
@@ -3153,16 +3209,24 @@ export default function CharactersScreen() {
                       <TouchableOpacity
                         style={[styles.tempMiniBtn, { borderColor: '#EF4444' }]}
                         onPress={() =>
-                          updateActiveChar({
-                            sanMax: Math.max(0, (activeChar.sanMax || 0) - 1),
-                            sanCurrent: Math.max(0, (activeChar.sanCurrent || 0) - 1),
-                            nex: Math.min(99, (activeChar.nex || 0) + 3),
-                          })
+                          updateActiveChar(
+                            isPdChef
+                              ? {
+                                  pdMax: Math.max(0, (activeChar.pdMax ?? 1) - 1),
+                                  pdCurrent: Math.max(0, (activeChar.pdCurrent ?? 0) - 1),
+                                  nex: Math.min(99, (activeChar.nex || 0) + 3),
+                                }
+                              : {
+                                  sanMax: Math.max(0, (activeChar.sanMax || 0) - 1),
+                                  sanCurrent: Math.max(0, (activeChar.sanCurrent || 0) - 1),
+                                  nex: Math.min(99, (activeChar.nex || 0) + 3),
+                                }
+                          )
                         }
                         testID="btn-chef-apply-both"
                       >
-                        <Text style={[styles.tempMiniBtnText, { color: '#F87171' }]}>
-                          Aplicar Prato (-1 SAN / +3% NEX)
+                        <Text style={[styles.tempMiniBtnText, { color: isDark ? '#F87171' : '#B91C1C' }]}>
+                          Aplicar Prato (-1 {chefEffortLabel} / +3% NEX)
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -3274,7 +3338,7 @@ export default function CharactersScreen() {
                     marginTop: 8,
                   }}
                 >
-                  <Text style={{ color: '#C084FC', fontWeight: '800', fontSize: 12 }}>
+                  <Text style={{ color: isDark ? '#C084FC' : '#7E22CE', fontWeight: '800', fontSize: 12 }}>
                     {(activeChar.pdCurrent ?? 0) <= 0
                       ? '🧠 DETERMINAÇÃO ZERADA (0 PD)'
                       : `🧠 DETERMINAÇÃO BAIXA (PD < ${Math.ceil((effectiveStats?.effectivePdMax ?? (activeChar.pdMax ?? 1)) / 2)})`}
@@ -3535,13 +3599,18 @@ export default function CharactersScreen() {
                     const effectiveVigVal =
                       effectiveStats?.effectiveAttributes.VIG ??
                       activeChar.attributes.VIG + inventorySummary.attributeBonusesFromItems.VIG;
+                    const fortitudeTestBonus =
+                      (fortitudeEntry.degree || 0) +
+                      fortitudePassiveOrSaved +
+                      (fortitudeItemBonusInfo?.bonus || 0) +
+                      activeMaskTestBonus;
                     executeOrPromptPenaltyRoll({
                       title: 'Fortitude (Bloqueio / RD)',
                       attributeKey: 'VIG',
                       skillName: 'Fortitude',
                       baseDice: effectiveVigVal,
-                      baseBonus: bloqueioRD + activeMaskTestBonus,
-                      baseLabel: `Teste de Fortitude (Bloqueio / RD)${
+                      baseBonus: fortitudeTestBonus,
+                      baseLabel: `Teste de Fortitude (Bloqueio • RD ${bloqueioRD})${
                         fortitudeItemBonusInfo
                           ? ` [Item: +${fortitudeItemBonusInfo.bonus} ${fortitudeItemBonusInfo.sourceItemName}]`
                           : ''
@@ -4053,7 +4122,11 @@ export default function CharactersScreen() {
                   style={{
                     fontSize: 12,
                     fontWeight: '700',
-                    color: effectiveLaminaOcultismo ? '#C084FC' : colors.text,
+                    color: effectiveLaminaOcultismo
+                      ? isDark
+                        ? '#C084FC'
+                        : '#7E22CE'
+                      : colors.text,
                     flex: 1,
                   }}
                 >
@@ -4581,7 +4654,11 @@ export default function CharactersScreen() {
                   (inventorySummary.attributeBonusesFromItems[effectiveAttrKey] || 0);
 
               const protPen = activeChar ? getProtectionDicePenalty(activeChar, effectiveAttrKey) : 0;
-              const effectiveAttrDice = protPen !== 0 ? Math.max(-5, attrVal + protPen) : attrVal;
+              const hasExperimentoDiplomaciaPen =
+                sk.name === 'Diplomacia' && Boolean(effectiveStats?.passiveBonuses.hasExperimento);
+              const rawDiceCount = attrVal + protPen - (hasExperimentoDiplomaciaPen ? 1 : 0);
+              const effectiveAttrDice =
+                protPen !== 0 || hasExperimentoDiplomaciaPen ? Math.max(-5, rawDiceCount) : attrVal;
 
               return (
                 <TouchableOpacity
@@ -4631,7 +4708,7 @@ export default function CharactersScreen() {
                         ]}
                         testID={`sheet-skill-item-penalty-${sk.name}`}
                       >
-                        <Text style={[styles.itemSkillBonusBadgeText, { color: '#FCA5A5' }]}>
+                        <Text style={[styles.itemSkillBonusBadgeText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}>
                           {itemPenaltyInfo.penalty} ({itemPenaltyInfo.sourceItemName})
                         </Text>
                       </View>
@@ -4704,6 +4781,9 @@ export default function CharactersScreen() {
                         ? `${diceDesc}${totalBonus >= 0 ? `+${totalBonus}` : totalBonus}`
                         : diceDesc;
 
+                    const rollSkillDice =
+                      (protPen !== 0 ? attrVal + protPen : attrVal) -
+                      (hasExperimentoDiplomaciaPen ? 1 : 0);
                     const preAppliedTags: string[] = [];
                     let rollLabel = `${sk.name} (${displayBadge})`;
                     if (itemBonusInfo) {
@@ -4718,6 +4798,10 @@ export default function CharactersScreen() {
                     if (protPen !== 0) {
                       rollLabel += ` [Penalidade de Proteção: -2d20]`;
                       preAppliedTags.push('Proteção s/ Proficiência: -2d20');
+                    }
+                    if (hasExperimentoDiplomaciaPen) {
+                      rollLabel += ` [Experimento: -1d20]`;
+                      preAppliedTags.push('Experimento: -1d20');
                     }
 
                     return (
@@ -4778,7 +4862,7 @@ export default function CharactersScreen() {
                             title: sk.name,
                             attributeKey: effectiveAttrKey,
                             skillName: sk.name,
-                            baseDice: protPen !== 0 ? attrVal + protPen : attrVal,
+                            baseDice: rollSkillDice,
                             baseBonus: totalBonus,
                             baseLabel: rollLabel,
                             preAppliedTags,
@@ -4905,59 +4989,21 @@ export default function CharactersScreen() {
               };
 
               const unifiedList: UnifiedAbility[] = [];
-
-              allAbs.forEach((ab) => {
-                const orig = (ab.originPage || '').toLowerCase();
-                const nm = ab.name.toLowerCase();
-                let group: 'class_power' | 'paranormal_power' | 'ritual' | 'general' = 'general';
-
-                if (ab.type === 'ritual' || orig.includes('ritual')) {
-                  group = 'ritual';
-                } else if (
-                  orig.includes('paranormal') ||
-                  orig.includes('sangue') ||
-                  orig.includes('morte') ||
-                  orig.includes('conhecimento') ||
-                  orig.includes('energia') ||
-                  nm.includes('transcender')
-                ) {
-                  group = 'paranormal_power';
-                } else if (
-                  ab.type === 'poder' &&
-                  (orig.includes('combatente') || orig.includes('especialista') || orig.includes('ocultista') || orig.includes('classe'))
-                ) {
-                  group = 'class_power';
-                }
-
-                const extractedElem = (ab.originPage || '').match(/Sangue|Morte|Conhecimento|Energia|Medo/i)?.[0] as
-                  | ParanormalElement
-                  | undefined;
-
-                unifiedList.push({
-                  id: ab.id,
-                  name: ab.name,
-                  originText: ab.originPage || ab.type,
-                  cost: ab.cost,
-                  description: ab.description,
-                  isEntity: false,
-                  categoryGroup: group,
-                  element: extractedElem,
-                  ritualEntity:
-                    group === 'ritual'
-                      ? {
-                          id: ab.id,
-                          name: ab.name,
-                          description: ab.description,
-                          cost: ab.cost,
-                          element: extractedElem,
-                        }
-                      : undefined,
-                });
-              });
+              const seenIds = new Set<string>();
+              const seenNames = new Set<string>();
+              const normUnifiedKey = (s?: string) =>
+                (s || '')
+                  .normalize('NFD')
+                  .replace(/[\u0300-\u036f]/g, '')
+                  .toLowerCase()
+                  .trim();
 
               allEids.forEach((eid) => {
                 const ent = getEntityById(eid);
-                if (!ent) return;
+                if (!ent || seenIds.has(eid)) return;
+                seenIds.add(eid);
+                const nameKey = normUnifiedKey(ent.name);
+                if (nameKey) seenNames.add(nameKey);
                 const sub = (ent.subCategory || '').toLowerCase();
                 const isClass = sub.includes('combatente') || sub.includes('especialista') || sub.includes('ocultista');
                 const isParanormal = sub.includes('paranormal') || (!isClass && ent.element && ent.element !== 'Nenhum');
@@ -4980,6 +5026,62 @@ export default function CharactersScreen() {
                   categoryGroup: group,
                   element: ent.element,
                   ritualEntity: ent.category === 'ritual' ? ent : undefined,
+                });
+              });
+
+              allAbs.forEach((ab) => {
+                const abNameKey = normUnifiedKey(ab.name);
+                if (seenIds.has(ab.id) || (abNameKey && seenNames.has(abNameKey))) {
+                  return;
+                }
+                seenIds.add(ab.id);
+                const orig = (ab.originPage || '').toLowerCase();
+                const nm = ab.name.toLowerCase();
+                let group: 'class_power' | 'paranormal_power' | 'ritual' | 'general' = 'general';
+
+                if (ab.type === 'ritual' || orig.includes('ritual')) {
+                  group = 'ritual';
+                } else if (
+                  orig.includes('paranormal') ||
+                  orig.includes('sangue') ||
+                  orig.includes('morte') ||
+                  orig.includes('conhecimento') ||
+                  orig.includes('energia') ||
+                  nm.includes('transcender')
+                ) {
+                  group = 'paranormal_power';
+                } else if (
+                  ab.type === 'poder' &&
+                  (orig.includes('combatente') || orig.includes('especialista') || orig.includes('ocultista') || orig.includes('classe'))
+                ) {
+                  group = 'class_power';
+                }
+
+                const extractedElem = (
+                  (ab.originPage || '').match(/Sangue|Morte|Conhecimento|Energia|Medo/i)?.[0] ||
+                  (ab.description || '').match(/Sangue|Morte|Conhecimento|Energia|Medo/i)?.[0]
+                ) as ParanormalElement | undefined;
+                const matchedEnt = getEntityById(ab.id);
+
+                unifiedList.push({
+                  id: ab.id,
+                  name: ab.name,
+                  originText: ab.originPage || ab.type,
+                  cost: ab.cost,
+                  description: ab.description,
+                  isEntity: Boolean(matchedEnt),
+                  categoryGroup: group,
+                  element: matchedEnt?.element || extractedElem,
+                  ritualEntity:
+                    group === 'ritual'
+                      ? matchedEnt || {
+                          id: ab.id,
+                          name: ab.name,
+                          description: ab.description,
+                          cost: ab.cost,
+                          element: extractedElem,
+                        }
+                      : undefined,
                 });
               });
 
@@ -5102,7 +5204,7 @@ export default function CharactersScreen() {
                           </View>
                           <View style={styles.ritualModBadge}>
                             <Text style={styles.ritualModBadgeText}>
-                              {resolvedRitual.totalPeCost} PE
+                              {resolvedRitual.totalPeCost} {activeChar.useDeterminationPoints ? 'PD' : 'PE'}
                             </Text>
                           </View>
                           {ritualPowerBadges.map((b, idx) => (
@@ -5709,12 +5811,12 @@ export default function CharactersScreen() {
                             </Text>
                             {isVest && (
                               <View style={[styles.invItemTypeBadge, { borderColor: '#A855F7', backgroundColor: 'rgba(168, 85, 247, 0.12)' }]}>
-                                <Text style={[styles.invItemTypeBadgeText, { color: '#C084FC' }]}>Vestimenta</Text>
+                                <Text style={[styles.invItemTypeBadgeText, { color: isDark ? '#C084FC' : '#7E22CE' }]}>Vestimenta</Text>
                               </View>
                             )}
                             {isUten && (
                               <View style={[styles.invItemTypeBadge, { borderColor: '#38BDF8', backgroundColor: 'rgba(56, 189, 248, 0.12)' }]}>
-                                <Text style={[styles.invItemTypeBadgeText, { color: '#38BDF8' }]}>Utensílio</Text>
+                                <Text style={[styles.invItemTypeBadgeText, { color: isDark ? '#38BDF8' : '#0369A1' }]}>Utensílio</Text>
                               </View>
                             )}
                             {resolvedEffective.reductionBadges.map((badgeLabel) => (
@@ -5728,25 +5830,25 @@ export default function CharactersScreen() {
                                   },
                                 ]}
                               >
-                                <Text style={[styles.invItemTypeBadgeText, { color: '#34D399' }]}>
+                                <Text style={[styles.invItemTypeBadgeText, { color: isDark ? '#34D399' : '#047857' }]}>
                                   {badgeLabel}
                                 </Text>
                               </View>
                             ))}
                             {it.customItemId ? (
                               <View style={[styles.invItemTypeBadge, { borderColor: it.linkMode === 'copied' ? '#10B981' : '#38BDF8', backgroundColor: 'rgba(56, 189, 248, 0.1)' }]}>
-                                <Text style={[styles.invItemTypeBadgeText, { color: it.linkMode === 'copied' ? '#34D399' : '#38BDF8' }]}>
+                                <Text style={[styles.invItemTypeBadgeText, { color: it.linkMode === 'copied' ? (isDark ? '#34D399' : '#047857') : (isDark ? '#38BDF8' : '#0369A1') }]}>
                                   {it.linkMode === 'copied' ? 'Cópia Depósito' : 'Vinculado'}
                                 </Text>
                               </View>
                             ) : null}
                             {depleted ? (
                               <View style={[styles.invItemTypeBadge, { borderColor: '#EF4444', backgroundColor: 'rgba(239, 68, 68, 0.14)' }]} testID={`sheet-inv-depleted-${it.id}`}>
-                                <Text style={[styles.invItemTypeBadgeText, { color: '#FCA5A5' }]}>0 usos</Text>
+                                <Text style={[styles.invItemTypeBadgeText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}>0 usos</Text>
                               </View>
                             ) : hasCharges ? (
                               <View style={[styles.invItemTypeBadge, { borderColor: '#F59E0B', backgroundColor: 'rgba(245, 158, 11, 0.12)' }]}>
-                                <Text style={[styles.invItemTypeBadgeText, { color: '#FCD34D' }]}>
+                                <Text style={[styles.invItemTypeBadgeText, { color: isDark ? '#FCD34D' : '#B45309' }]}>
                                   ⚡ {curCharges}/{it.maxCharges} usos
                                 </Text>
                               </View>
@@ -5784,7 +5886,7 @@ export default function CharactersScreen() {
                             it.name.toLowerCase().includes('dedo decepado')) && (
                             <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                               {it.linkedParanormalPowerName ? (
-                                <Text style={{ fontSize: 11, color: '#C084FC', fontWeight: '700' }}>
+                                <Text style={{ fontSize: 11, color: isDark ? '#C084FC' : '#7E22CE', fontWeight: '700' }}>
                                   Poder vinculado: {it.linkedParanormalPowerName}
                                 </Text>
                               ) : null}
@@ -5801,8 +5903,8 @@ export default function CharactersScreen() {
                                 }}
                                 testID={`btn-dedo-link-power-${it.id}`}
                               >
-                                <Ionicons name="eye-outline" size={13} color="#C084FC" />
-                                <Text style={[styles.invMechBtnText, { color: '#C084FC' }]}>
+                                <Ionicons name="eye-outline" size={13} color={isDark ? '#C084FC' : '#7E22CE'} />
+                                <Text style={[styles.invMechBtnText, { color: isDark ? '#C084FC' : '#7E22CE' }]}>
                                   {it.linkedParanormalPowerName
                                     ? 'Trocar Poder Paranormal'
                                     : 'Vincular Poder Paranormal'}
@@ -5890,8 +5992,22 @@ export default function CharactersScreen() {
                         <View style={styles.invMechanicsRow}>
                           {actionMechanics.map((mech) => {
                             const dtInfo = mech.dtFormula
-                              ? calculateItemSaveDt(activeChar, mech.dtFormula, getEntityById)
+                              ? calculateItemSaveDt(activeChar, mech.dtFormula, getEntityById, it)
                               : null;
+                            const isTaserWithBateria =
+                              (it.sourceEntityId === 'item__livro_base__taser' ||
+                                it.name
+                                  .normalize('NFD')
+                                  .replace(/[\u0300-\u036f]/g, '')
+                                  .toLowerCase()
+                                  .includes('taser')) &&
+                              (it.modifications || []).some(
+                                (m) => resolveCatalogModOrCurseId(m) === 'mod_acc_bateria_potente'
+                              );
+                            const displayedFormula =
+                              mech.formula && isTaserWithBateria
+                                ? mech.formula.replace(/\b1d6\b/i, '1d8')
+                                : mech.formula;
                             const isHeal =
                               mech.type === 'heal_pv' ||
                               mech.type === 'heal_pe' ||
@@ -5900,15 +6016,16 @@ export default function CharactersScreen() {
                               mech.type === 'temp_pv' ||
                               mech.type === 'temp_pe';
                             const isDmg = mech.type === 'damage_roll';
+                            const effortLabel = activeChar.useDeterminationPoints ? 'PD' : 'PE';
                             const effectiveMechPeCost =
                               invReductionCaps.hasFerramentasParanormais && isParanormalItem
                                 ? 0
                                 : mech.peCost || 0;
                             const peCostText =
                               mech.peCost && effectiveMechPeCost === 0
-                                ? ' • 0 PE'
+                                ? ` • 0 ${effortLabel}`
                                 : effectiveMechPeCost > 0
-                                ? ` • -${effectiveMechPeCost} PE`
+                                ? ` • -${effectiveMechPeCost} ${effortLabel}`
                                 : '';
                             return (
                               <TouchableOpacity
@@ -5929,12 +6046,24 @@ export default function CharactersScreen() {
                                 <Ionicons
                                   name={isHeal ? 'medkit' : isDmg ? 'flame' : 'flash'}
                                   size={13}
-                                  color={isHeal ? '#34D399' : isDmg ? '#FCA5A5' : '#FCD34D'}
+                                  color={
+                                    isHeal
+                                      ? isDark
+                                        ? '#34D399'
+                                        : '#047857'
+                                      : isDmg
+                                      ? isDark
+                                        ? '#FCA5A5'
+                                        : '#B91C1C'
+                                      : isDark
+                                      ? '#FCD34D'
+                                      : '#B45309'
+                                  }
                                 />
                                 <Text style={styles.invMechBtnText}>
                                   {depleted
                                     ? 'Esgotado'
-                                    : `${mech.label}${mech.formula ? ` (${mech.formula})` : mech.flatValue ? ` (+${mech.flatValue})` : ''}${peCostText}${dtInfo ? ` • ${dtInfo.label}` : ''}`}
+                                    : `${mech.label}${displayedFormula ? ` (${displayedFormula})` : mech.flatValue ? ` (+${mech.flatValue})` : ''}${peCostText}${dtInfo ? ` • ${dtInfo.label}` : ''}`}
                                 </Text>
                               </TouchableOpacity>
                             );
@@ -6265,6 +6394,11 @@ export default function CharactersScreen() {
               </TouchableOpacity>
             </View>
 
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 10 }}
+            >
             <Text style={styles.weaponChoiceSub}>
               Como deseja adicionar "{importChoiceWeapon?.name}" à ficha de {activeChar?.name}?
             </Text>
@@ -6309,6 +6443,7 @@ export default function CharactersScreen() {
             >
               <Text style={styles.weaponChoiceCancelText}>Voltar</Text>
             </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -6332,6 +6467,11 @@ export default function CharactersScreen() {
               </TouchableOpacity>
             </View>
 
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 10 }}
+            >
             <Text style={styles.weaponChoiceSub}>
               Deseja remover "{deleteAttackChoice?.name}" apenas da ficha de {activeChar?.name} ou também excluí-la da Armaria?
             </Text>
@@ -6389,6 +6529,7 @@ export default function CharactersScreen() {
             >
               <Text style={styles.weaponChoiceCancelText}>Cancelar</Text>
             </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -6601,6 +6742,11 @@ export default function CharactersScreen() {
               </TouchableOpacity>
             </View>
 
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 10 }}
+            >
             <Text style={styles.weaponChoiceSub}>
               Como deseja adicionar "{importChoiceItem?.name}" à ficha de {activeChar?.name}?
             </Text>
@@ -6644,6 +6790,7 @@ export default function CharactersScreen() {
             >
               <Text style={styles.weaponChoiceCancelText}>Voltar</Text>
             </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -6669,6 +6816,11 @@ export default function CharactersScreen() {
               </TouchableOpacity>
             </View>
 
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 10 }}
+            >
             <Text style={styles.weaponChoiceSub}>
               {healChoiceModal?.mechanic.label}
               {healChoiceModal?.mechanic.formula ? ` (${healChoiceModal.mechanic.formula})` : ''}
@@ -6720,6 +6872,7 @@ export default function CharactersScreen() {
             >
               <Text style={styles.weaponChoiceCancelText}>Cancelar</Text>
             </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -6731,7 +6884,10 @@ export default function CharactersScreen() {
         visible={pickerModalType !== null}
         animationType="slide"
         statusBarTranslucent
-        onRequestClose={() => setPickerModalType(null)}
+        onRequestClose={() => {
+          setPickerModalType(null);
+          setDedoPowerPickerItemId(null);
+        }}
       >
         <View style={styles.modalWrap}>
           <View
@@ -6759,7 +6915,13 @@ export default function CharactersScreen() {
                 ? 'Vincular Poder Paranormal (Dedo Decepado)'
                 : 'Selecionar do Compêndio'}
             </Text>
-            <TouchableOpacity onPress={() => setPickerModalType(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity
+              onPress={() => {
+                setPickerModalType(null);
+                setDedoPowerPickerItemId(null);
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Ionicons name="close" size={24} color={colors.text} />
             </TouchableOpacity>
           </View>
@@ -7300,9 +7462,10 @@ export default function CharactersScreen() {
                           ...patch,
                         });
                       } else if (pickerModalType === 'dedo_paranormal_power') {
-                        const nextEntityIds = activeChar.entityIds.includes(item.id)
-                          ? activeChar.entityIds
-                          : [...activeChar.entityIds, item.id];
+                        const targetDedoItem = (activeChar.inventory || []).find(
+                          (invIt) => invIt.id === dedoPowerPickerItemId
+                        );
+                        const prevLinkedPowerId = targetDedoItem?.linkedParanormalPowerId;
                         const nextInv = (activeChar.inventory || []).map((invIt) =>
                           invIt.id === dedoPowerPickerItemId
                             ? {
@@ -7312,6 +7475,20 @@ export default function CharactersScreen() {
                               }
                             : invIt
                         );
+                        const stillReferencedElsewhere =
+                          Boolean(prevLinkedPowerId) &&
+                          prevLinkedPowerId !== item.id &&
+                          nextInv.some((invIt) => invIt.linkedParanormalPowerId === prevLinkedPowerId);
+                        let nextEntityIds = activeChar.entityIds.filter(
+                          (eid) =>
+                            !prevLinkedPowerId ||
+                            prevLinkedPowerId === item.id ||
+                            stillReferencedElsewhere ||
+                            eid !== prevLinkedPowerId
+                        );
+                        if (!nextEntityIds.includes(item.id)) {
+                          nextEntityIds = [...nextEntityIds, item.id];
+                        }
                         const patch = applyPassiveAndVitalsDelta(
                           { ...activeChar, entityIds: nextEntityIds, inventory: nextInv },
                           item
@@ -8369,9 +8546,13 @@ export const createStyles = (colors: ThemeColors) =>
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.72)',
     justifyContent: 'center',
+    alignItems: 'center',
     padding: 20,
   },
   weaponChoiceCard: {
+    width: '100%',
+    maxWidth: 460,
+    maxHeight: '88%',
     backgroundColor: colors.surface,
     borderRadius: 16,
     borderWidth: 1,

@@ -393,6 +393,7 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (E2E)', () => {
       name: 'Lâmina Crítica',
       nex: 55,
       affinity: 'Energia',
+      originId: 'origin__arquivos_secretos_03__treinado_pela_hell_hunters',
       classId: 'class__livro_base__ocultista',
       trackId: 'track__livro_base__ocultista_lamina_paranormal',
       attributes: { AGI: 3, FOR: 1, INT: 4, PRE: 2, VIG: 1 },
@@ -430,17 +431,24 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (E2E)', () => {
     });
     await fireClick(screen.getByTestId(`sheet-attack-prepare-${atk.id}`));
     assert.ok(hasVisibleText(screen, /Energética/i), 'Modal de preparo deve oferecer toggle Energética (2 PE)');
-    await fireClick(getTextSafe(screen, /Energética/i));
+    await fireClick(screen.getByTestId('prep-toggle-energetica'));
     await fireClick(screen.getByTestId('prep-toggle-rajada'));
     await fireClick(screen.getByTestId('prep-btn-roll-attack'));
 
-    // Compensador anula -1d20 da Rajada, e Energética soma +5 no teste
+    // Compensador anula -1d20 da Rajada, e Energética soma +5 no teste (Pontaria 5 + Energética 5 = +10)
     const toast = getTextSafe(screen, /Ataque:/i);
-    assert.ok(
-      !/-1d20.*Rajada|Rajada.*-1d20/i.test(toast.textContent ?? ''),
+    assert.match(
+      toast.textContent ?? '',
+      /Compensador anula -1d20/i,
       'Compensador deve neutralizar a penalidade -1d20 de Rajada'
     );
-    assert.match(toast.textContent ?? '', /\+\d+/, 'Energética ativada deve refletir bônus no ataque');
+    assert.equal(
+      /\[Rajada:\s*-1d20\]/i.test(toast.textContent ?? ''),
+      false,
+      'Não deve aplicar tag de penalidade -1d20 de Rajada quando há Compensador'
+    );
+    const toastFormula = getTextSafe(document.body, /→\s*Dados:/);
+    assert.match(toastFormula.textContent ?? '', /3d20\s*\(melhor\)\+10/i, 'Energética ativada deve refletir bônus +10 no ataque (3d20)');
   });
 
   // 5. Monstruoso + Racionalidade Inflexível + Vitalidade Sofrida (PE/DT attribute swap + 24+VIG/6+VIG PV + SAN=1 at NEX 99%)
@@ -523,7 +531,7 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (E2E)', () => {
     const screen = await openSheetInUi({
       ...char,
       pvMax: vitals.pvMax,
-      pdMax: vitals.pdMax + 5,
+      pdMax: vitals.pdMax,
       pdCurrent: vitals.pdMax + 5,
     });
     assert.ok(hasVisibleText(screen, /PD \(Determinação\)/i), 'Ficha deve exibir barra de PD');
@@ -602,9 +610,9 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (E2E)', () => {
     assert.ok(hasVisibleText(screen, /16\/x2/), 'Ficha deve mostrar crítico 16/x2');
 
     await fireClick(screen.getByTestId(`sheet-attack-roll-test-${katanaAtk.id}`));
-    const toast = getTextSafe(screen, /Ataque: Katana/i);
+    const toastFormula = getTextSafe(document.body, /→\s*Dados:/);
     // Luta +5 + Operário +1 = +6 com 3d20 (FOR 2 + Pujança 1)
-    assert.match(toast.textContent ?? '', /3d20\+6/, 'Teste de ataque deve rolar 3d20 (Pujança) +6 (Luta 5 + Operário 1)');
+    assert.match(toastFormula.textContent ?? '', /3d20\s*\(melhor\)\+6/, 'Teste de ataque deve rolar 3d20 (Pujança) +6 (Luta 5 + Operário 1)');
   });
 
   // 8. Graduado (+5 DT & Grimório) + Especialista em Elemento (+2 DT) + Mestre em Elemento (-1 PE) + A Antena (+3 DT) + Cajado da Cruz de Sangue (-1 PE, +1 DT, +1 die) + Carisma (+1 PRE)
@@ -841,9 +849,9 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (E2E)', () => {
     await fireClick(screen.getByTestId('btn-heal-choice-self'));
 
     // Cicatrizante (2d8+2) + Doutor em Emergências (+1d8) + Agente de Saúde (+INT efetivo 3+1=4) = 3d8+6
-    const toast = getTextSafe(screen, /Cicatrizante/i);
+    const toastFormula = getTextSafe(document.body, /→\s*Dados:/);
     assert.match(
-      toast.textContent ?? '',
+      toastFormula.textContent ?? '',
       /3d8\+6/,
       'Cura com Cicatrizante + Doutor em Emergências + Agente de Saúde + Sagacidade deve rolar 3d8+6'
     );
@@ -1191,10 +1199,14 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (E2E)', () => {
     assert.ok(html.includes('Conhecimento 10'));
 
     const screen = await openSheetInUi(char, { initialTab: 'Perícias' });
+    assert.ok(
+      hasVisibleText(screen.getByTestId('char-skill-row-Diplomacia'), /1d20\+5/),
+      'Botão da perícia Diplomacia deve exibir 1d20+5 por Experimento (-1d20 sobre PRE 2)'
+    );
     await fireClick(screen.getByTestId('btn-roll-skill-Diplomacia'));
-    const toast = getTextSafe(screen, /Diplomacia/i);
+    const toastFormula = getTextSafe(document.body, /→\s*Dados:/);
     // PRE=2 com -1d20 (Experimento) -> rola 1d20
-    assert.match(toast.textContent ?? '', /1d20\+5/, 'Experimento deve aplicar -1d20 em Diplomacia (PRE 2 -> 1d20)');
+    assert.match(toastFormula.textContent ?? '', /1d20\s*\(melhor\)\+5/, 'Experimento deve aplicar -1d20 em Diplomacia (PRE 2 -> 1d20)');
   });
 
   // 17. Lâmina Paranormal (Ocultismo INT attack) + Olhar Sinistro (Ocultismo -> PRE) + Versatile / weapon (Espada 1d8/1d10)
@@ -1215,6 +1227,7 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (E2E)', () => {
       attributes: { AGI: 1, FOR: 1, INT: 2, PRE: 5, VIG: 1 },
       entityIds: [
         'power__sobrevivendo_ao_horror__olhar_sinistro',
+        'power__livro_base__ninja_urbano',
         'ritual__livro_base__amaldicoar_arma',
       ],
       attacks: [espadaAtk],
@@ -1232,10 +1245,11 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (E2E)', () => {
     );
 
     await clickSheetTab(screen, 'Ataques');
-    // Lâmina Paranormal usa Ocultismo (que com Olhar Sinistro rola 5d20+5!)
+    // Ativar Lâmina Maldita (usa Ocultismo, que com Olhar Sinistro rola 5d20+5!)
+    await fireClick(screen.getByTestId('btn-toggle-lamina-ocultismo'));
     await fireClick(screen.getByTestId(`sheet-attack-roll-test-${espadaAtk.id}`));
-    const toast = getTextSafe(screen, /Ataque: Espada/i);
-    assert.match(toast.textContent ?? '', /5d20\+5/, 'Lâmina Paranormal + Olhar Sinistro deve atacar com Ocultismo (PRE = 5d20+5)');
+    const toastFormula = getTextSafe(document.body, /→\s*Dados:/);
+    assert.match(toastFormula.textContent ?? '', /5d20\s*\(melhor\)\+5/, 'Lâmina Paranormal + Olhar Sinistro deve atacar com Ocultismo (PRE = 5d20+5)');
 
     // Arma versátil 1d8/1d10 permite alternar empunhadura (2 mãos -> 1d10) sem editar string manualmente
     await fireClick(screen.getByTestId(`sheet-attack-prepare-${espadaAtk.id}`));
@@ -1561,17 +1575,16 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (E2E)', () => {
     assert.ok(hasVisibleText(screen, /Kit/i), 'Toggle Sem Kit de Perícia (-5) deve estar visível');
 
     // Confirmar rolagem com os 3 toggles pré-marcados ativos
-    const confirmBtn = getTextSafe(screen, /confirmar|rolar agora|rolar com/i);
+    const confirmBtn = screen.getByTestId('pre-roll-penalty-confirm');
     await fireClick(confirmBtn);
 
     // DiceToast deve refletir dados reduzidos (-2d20: AGI 3 -> 1d20) e bônus reduzido (-5 armor -5 kit +5 treino = -5)
     // e exibir as tags de todas as penalidades aplicadas
-    const toast = getTextSafe(screen, /Crime/i);
-    const toastText = toast.textContent ?? '';
-    assert.match(toastText, /1d20/, 'Sobrecarga (-2d20) deve reduzir AGI 3 para 1d20 no DiceToast');
-    assert.match(toastText, /-5/, 'Penalidades Proteção Pesada (-5) + Sem Kit (-5) sobre treino (+5) devem resultar em -5 no DiceToast');
-    assert.match(toastText, /Proteção Pesada/i, 'DiceToast deve exibir penalidade de Proteção Pesada');
-    assert.match(toastText, /Sobrecarga/i, 'DiceToast deve exibir penalidade de Sobrecarga');
-    assert.match(toastText, /Kit/i, 'DiceToast deve exibir penalidade de Sem Kit');
+    const toastFormula = getTextSafe(document.body, /→\s*Dados:/).textContent ?? '';
+    const penaltiesText = screen.getByTestId('dice-toast-penalties').textContent ?? '';
+    assert.match(toastFormula, /1d20\s*\(melhor\)-5/, 'Sobrecarga (-2d20) + Proteção Pesada (-5) + Sem Kit (-5) sobre AGI 3 / treino +5 devem resultar em 1d20 (melhor)-5 no DiceToast');
+    assert.match(penaltiesText, /Proteção Pesada/i, 'DiceToast deve exibir penalidade de Proteção Pesada');
+    assert.match(penaltiesText, /Sobrecarga/i, 'DiceToast deve exibir penalidade de Sobrecarga');
+    assert.match(penaltiesText, /Kit/i, 'DiceToast deve exibir penalidade de Sem Kit');
   });
 });

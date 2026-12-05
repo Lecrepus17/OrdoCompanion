@@ -93,7 +93,12 @@ export function resolveAbilityDisplayCost(params: {
   }
 
   if (params.category === 'ritual') {
-    return params.circle ? `${params.circle} PE` : '1 PE';
+    const circleNum = Number(params.circle);
+    if (circleNum === 1) return '1 PE';
+    if (circleNum === 2) return '3 PE';
+    if (circleNum === 3) return '6 PE';
+    if (circleNum === 4) return '10 PE';
+    return '1 PE';
   }
 
   const canonicalSummary = params.name

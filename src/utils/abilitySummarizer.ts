@@ -157,7 +157,7 @@ export const CANONICAL_ABILITY_SUMMARIES: Record<string, string> = {
   "cascagrossa": "+1 PV por 5% NEX; ao bloquear, soma Vigor na RD.",
   "caidentro": "Reação (1 PE): força oponente em alcance curto a atacar você.",
   "durodematar": "Ao sofrer dano não paranormal (2 PE): reduz dano à metade.",
-  "inquebravel": "Machucado: +10 Defesa e RD 5. Morrendo: não fica inconsciente.",
+  "inquebravel": "Machucado: +5 Defesa e RD 5. Morrendo: não fica inconsciente.",
   "miradeelite": "Proficiência com balas longas e soma Intelecto no dano.",
   "disparoletal": "Ao mirar (1 PE): +2 na margem de ameaça do próximo tiro.",
   "disparoimpactante": "Arma com calibre grosso (2 PE): faz manobras à distância.",

@@ -169,6 +169,12 @@ function runCli() {
   const rawArgs = process.argv.slice(2);
   const includeLocalPdfs = rawArgs.includes('--include-local-pdfs');
   const shouldDeploy = rawArgs.includes('--deploy');
+  if (shouldDeploy && includeLocalPdfs) {
+    console.error(
+      '❌ [Web/PC Build] Não é permitido combinar `--deploy` com `--include-local-pdfs` (os PDFs locais protegidos não devem ser publicados em produção).'
+    );
+    process.exit(1);
+  }
   const exportArgs = rawArgs.filter((a) => a !== '--include-local-pdfs' && a !== '--deploy');
   const distDir = resolveOutputDir(exportArgs);
 
