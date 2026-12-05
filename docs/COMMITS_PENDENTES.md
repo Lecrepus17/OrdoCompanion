@@ -66,6 +66,17 @@ git commit -m "feat(rules,characters): aplica modificadores de itens, origens, p
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ 1. Preparação da Release v1.7.0-beta.3 (versionCode 15):
+```bash
+git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(release): prepara versao v1.7.0-beta.3 (versionCode 15)" \
+  -m "- Atualiza versao em package.json, app.json e version.json para 1.7.0-beta.3" \
+  -m "- Incrementa android.versionCode para 15 em app.json" \
+  -m "- Gera docs/RELEASE_NOTES.md e arquiva notas da v1.7.0-beta.3 em docs/HISTORICO_RELEASES.md" \
+  -m "- Reseta docs/ATUALIZACOES_PENDENTES.md para o proximo ciclo e atualiza docs/COMMITS_PENDENTES.md"
+git tag v1.7.0-beta.3
+```
+
 ### ✅ Resolução do Lote Discord — Soqueira, Armaria Web & Calibração/Tipografia PDF (`#ORD-52534U`, `#ORD-3902LE`, `#ORD-46569C`, `#ORD-19123H`, `#ORD-6553L7`, `#ORD-5112AB`) (2026-11-28):
 - **Título**: `fix(armory,printer,compendium): resolve lote do Discord com Soqueira, Armaria Web e calibracao PDF`
 - **Resumo**: Corrige fechamento involuntário do seletor de arma base na Web isolando `pushState`/`popstate` com `useRef` em `WeaponEditorModal`, `weapons.tsx` e `PdfViewerModal`; recalibra pixel a pixel frente e verso das fichas *Sobrevivendo ao Horror* e *Livro Base* e adiciona tipografia offline estilo Ordem nos numerais e romanos em `sheetPrinter.ts`; corrige resumo de *Golpe Demolidor* + 6 habilidades truncadas e cria `abilityCost.ts` para exibir custo real em PE/PD/SAN; habilita *Soqueira* e mais 7 armas/itens especiais dos suplementos na Armaria com modificações e maldições corpo a corpo; amplia testes (`1.008/1.008` aprovados).
