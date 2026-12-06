@@ -1,7 +1,7 @@
 # 🎬 Plano: Vídeo Promocional Multiplataforma do Ordo Companion (Android APK + PC Web/Desktop PWA)
 
-> **Status**: ✅ **CONCLUÍDO — Projeto `video/` (Remotion) atualizado com cenas híbridas Celular Android + PC Desktop PWA e renderizado**
-> **Criado em**: 2026-11-07 *(Atualizado para showcase híbrido Mobile + PC em 2026-11-22)*
+> **Status**: ✅ **CONCLUÍDO — Projeto `video/` (Remotion) revisado com imagens reais 2x Retina, Armaria & 7 Temas e sem Área do Mestre**
+> **Criado em**: 2026-11-07 *(Atualizado para showcase híbrido Mobile + PC em 2026-11-22 e revisado com capturas reais em 2026-12-06)*
 > **Gatilhos para retomar**: "faz o vídeo", "vídeo promocional", "vídeo do apk", "vídeo para o LinkedIn/Discord", "executa o plano do vídeo".
 
 > [!IMPORTANT]
@@ -80,13 +80,13 @@ Identidade visual: paleta do tema escuro em `src/theme/themes.ts` (fundo `#090A0
 | # | Tempo | Dispositivo | Cena | Texto animado |
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | 0–4s | — | Tela preta, estática/glitch, o logo (`assets/icon.png`) surge | *"O Outro Lado está mais perto do que você imagina."* |
-| 2 | 4–9s | 📱 Android APK | Celular abrindo o app (tela inicial `index.tsx`) | **ORDO COMPANION**: *O grimório tático de Ordem Paranormal no celular e no PC.* |
-| 3 | 9–16s | 💻 PC Desktop PWA | Acervo de Livros (`books.tsx` widescreen + PDF.js / IndexedDB) | *10 suplementos oficiais no Celular e no PC.* |
-| 4 | 16–23s | 📱 Android APK | Agentes (`characters.tsx`): ficha Arthur Cervero com PV/PE/SAN calculados | *Fichas com regras calculadas automaticamente* |
-| 5 | 23–28s | 📱 Android APK | Rolador de dados (`dice.tsx`) | *Rolagens oficiais, na hora* + CTA discreto: *"Baixe grátis (Android & PC) no GitHub Releases"* |
-| 6 | 28–34s | 💻 PC Desktop PWA | Central do Mestre / Mesa (`master.tsx` / `table.tsx` widescreen 2 colunas) | *Escudo do Mestre e Mesa Virtual widescreen no PC* |
-| 7 | 34–39s | 💻 PC Desktop PWA | Oráculo G.L.I.T.C.H. (`oracle.tsx` sidebar + chat tático offline) | *Uma IA paranormal ao seu lado* |
-| 8 | 39–45s | Android & PC | Logo + **frase de destaque** + CTA com link | *"Feito por um fã, para a comunidade de Ordem Paranormal. Gratuito e open source."* / *"Baixe grátis para Android & PC → GitHub Releases"* |
+| 2 | 4–9s | 📱 Android APK | Compêndio Unificado real (`screenshots/mobile-compendio.png`) | **ORDO COMPANION**: *O grimório tático de Ordem Paranormal no celular e no PC.* |
+| 3 | 9–16s | 💻 PC Desktop PWA | Acervo de Livros real (`screenshots/desktop-livros.png`, 11 PDFs / 1.389 págs.) | *11 livros oficiais indexados e offline.* |
+| 4 | 16–23.5s | 📱 Android APK | Ficha Arthur Cervero (`screenshots/mobile-agentes.png`) + PiP PDF Oficial (`screenshots/desktop-ficha-pdf.png`) | *Fichas automáticas que viram PDF oficial* |
+| 5 | 23.5–28.5s | 📱 Android APK | Rolador de dados real (`screenshots/mobile-dados.png`) | *Rolagens oficiais, na hora* + CTA discreto: *"Web/PC: ordo-companion.expo.app • APK no GitHub"* |
+| 6 | 28.5–34.5s | 💻 PC Desktop PWA | Armaria Tática real (`screenshots/desktop-armaria.png`) + PiP 7 Temas (`screenshots/mobile-temas.png`) | *Forje armas modificadas e personalize seu tema* |
+| 7 | 34.5–39.5s | 💻 PC Desktop PWA | Oráculo G.L.I.T.C.H. real (`screenshots/desktop-glitch.png`, personas + RAG offline) | *Uma IA paranormal ao seu lado* |
+| 8 | 39.5–45s | Web/PC & Android | Logo + **frase de destaque** + Dual CTA (`ordo-companion.expo.app` + GitHub Releases) | *"Feito por um fã, para a comunidade de Ordem Paranormal. Gratuito e open source."* |
 
 > [!WARNING]
 > **Evitar no vídeo** (bugs abertos quando este plano foi escrito): leitor de PDF, microfone/botão ouvir, erros dos provedores Gemini e Groq, login Google. Antes de gravar, confira de novo `docs/imagensDosProblemas/`.

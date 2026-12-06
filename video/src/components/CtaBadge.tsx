@@ -17,7 +17,8 @@ export const CtaBadge: React.FC<CtaBadgeProps> = ({
   staticPreview = false,
 }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
+  const isPortrait = height > width;
 
   const progress = staticPreview
     ? 1
@@ -29,23 +30,83 @@ export const CtaBadge: React.FC<CtaBadgeProps> = ({
 
   const scale = interpolate(progress, [0, 1], [0.88, 1]);
   const opacity = interpolate(progress, [0, 1], [0, 1]);
-  const glow = interpolate(Math.sin(frame * 0.12), [-1, 1], [0.35, 0.75]);
+  const glow = staticPreview
+    ? 0.55
+    : interpolate(Math.sin(frame * 0.12), [-1, 1], [0.35, 0.75]);
+
+  if (compact) {
+    return (
+      <div
+        style={{
+          display: 'inline-flex',
+          flexDirection: 'column',
+          alignItems: isPortrait ? 'center' : 'flex-start',
+          gap: 6,
+          padding: '11px 18px',
+          borderRadius: 14,
+          backgroundColor: 'rgba(18, 21, 30, 0.92)',
+          border: `1.5px solid ${accentColor}`,
+          boxShadow: `0 10px 30px ${accentColor}33`,
+          transform: `scale(${scale})`,
+          opacity,
+          fontFamily: "'Segoe UI', 'Inter', system-ui, sans-serif",
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span
+            style={{
+              display: 'inline-block',
+              width: 9,
+              height: 9,
+              borderRadius: '50%',
+              backgroundColor: '#10B981',
+              boxShadow: '0 0 10px #10B981',
+              flexShrink: 0,
+            }}
+          />
+          <span
+            style={{
+              color: VIDEO_THEME.text,
+              fontSize: isPortrait ? 19 : 18,
+              fontWeight: 800,
+              letterSpacing: '0.01em',
+            }}
+          >
+            {COPY.ctaShort}
+          </span>
+        </div>
+        <span
+          style={{
+            color: '#FDE047',
+            fontSize: isPortrait ? 15 : 15,
+            fontWeight: 600,
+            fontFamily: "'Consolas', 'Courier New', monospace",
+            letterSpacing: '0.02em',
+          }}
+        >
+          {COPY.repoReleasesUrl}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div
       style={{
         display: 'inline-flex',
-        flexDirection: compact ? 'row' : 'column',
-        alignItems: 'center',
-        gap: compact ? 14 : 8,
-        padding: compact ? '12px 22px' : '18px 32px',
-        borderRadius: 16,
-        backgroundColor: 'rgba(18, 21, 30, 0.92)',
+        flexDirection: 'column',
+        alignItems: staticPreview ? 'flex-start' : 'center',
+        gap: 12,
+        padding: staticPreview ? '18px 26px' : isPortrait ? '18px 24px' : '20px 32px',
+        borderRadius: 18,
+        backgroundColor: 'rgba(14, 17, 26, 0.94)',
         border: `2px solid ${accentColor}`,
-        boxShadow: `0 10px 35px rgba(220, 38, 38, ${glow * 0.45})`,
+        boxShadow: `0 14px 40px rgba(220, 38, 38, ${glow * 0.45})`,
         transform: `scale(${scale})`,
         opacity,
         fontFamily: "'Segoe UI', 'Inter', system-ui, sans-serif",
+        maxWidth: '100%',
+        boxSizing: 'border-box',
       }}
     >
       <div
@@ -63,31 +124,63 @@ export const CtaBadge: React.FC<CtaBadgeProps> = ({
             borderRadius: '50%',
             backgroundColor: '#10B981',
             boxShadow: '0 0 12px #10B981',
+            flexShrink: 0,
           }}
         />
         <span
           style={{
             color: VIDEO_THEME.text,
-            fontSize: compact ? 21 : 28,
+            fontSize: staticPreview ? 23 : isPortrait ? 24 : 26,
             fontWeight: 800,
             letterSpacing: '0.01em',
+            whiteSpace: isPortrait ? 'normal' : 'nowrap',
+            textAlign: staticPreview ? 'left' : 'center',
           }}
         >
-          {compact ? COPY.ctaShort : COPY.ctaPhrase}
+          {COPY.ctaPhrase}
         </span>
       </div>
 
-      <span
+      {/* Dual platform links: Web App + GitHub APK */}
+      <div
         style={{
-          color: compact ? '#FDA4AF' : '#FDE047',
-          fontSize: compact ? 17 : 21,
-          fontWeight: 600,
-          fontFamily: "'Consolas', 'Courier New', monospace",
-          letterSpacing: '0.02em',
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: staticPreview ? 'flex-start' : 'center',
+          gap: 10,
         }}
       >
-        {COPY.repoReleasesUrl}
-      </span>
+        <div
+          style={{
+            padding: '7px 14px',
+            borderRadius: 10,
+            backgroundColor: 'rgba(56, 189, 248, 0.14)',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
+            color: '#BAE6FD',
+            fontSize: staticPreview ? 16 : isPortrait ? 17 : 18,
+            fontWeight: 700,
+            fontFamily: "'Consolas', 'Courier New', monospace",
+            whiteSpace: 'nowrap',
+          }}
+        >
+          🌐 {COPY.webAppUrl}
+        </div>
+        <div
+          style={{
+            padding: '7px 14px',
+            borderRadius: 10,
+            backgroundColor: 'rgba(250, 204, 21, 0.12)',
+            border: '1px solid rgba(250, 204, 21, 0.45)',
+            color: '#FDE047',
+            fontSize: staticPreview ? 15 : isPortrait ? 15 : 17,
+            fontWeight: 700,
+            fontFamily: "'Consolas', 'Courier New', monospace",
+            whiteSpace: 'nowrap',
+          }}
+        >
+          📲 {COPY.repoReleasesUrl}
+        </div>
+      </div>
     </div>
   );
 };

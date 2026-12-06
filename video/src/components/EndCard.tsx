@@ -41,9 +41,9 @@ export const EndCard: React.FC = () => {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: isPortrait ? '60px 56px' : '60px 120px',
+          padding: isPortrait ? '90px 56px 120px 56px' : '60px 120px',
           textAlign: 'center',
-          gap: isPortrait ? 34 : 28,
+          gap: isPortrait ? 30 : 24,
         }}
       >
         {/* App Icon with crimson glow */}
@@ -61,8 +61,8 @@ export const EndCard: React.FC = () => {
           <Img
             src={staticFile('icon.png')}
             style={{
-              width: isPortrait ? 148 : 132,
-              height: isPortrait ? 148 : 132,
+              width: isPortrait ? 144 : 124,
+              height: isPortrait ? 144 : 124,
               borderRadius: 24,
               display: 'block',
             }}
@@ -78,7 +78,7 @@ export const EndCard: React.FC = () => {
             border: '1px solid rgba(220, 38, 38, 0.5)',
             color: '#FDA4AF',
             fontFamily: "'Consolas', 'Courier New', monospace",
-            fontSize: isPortrait ? 18 : 17,
+            fontSize: isPortrait ? 18 : 16,
             fontWeight: 700,
             letterSpacing: '0.16em',
             textTransform: 'uppercase',
@@ -90,7 +90,7 @@ export const EndCard: React.FC = () => {
         {/* Frase de destaque principal */}
         <GlitchText
           text={COPY.highlightPhrase}
-          fontSize={isPortrait ? 50 : 54}
+          fontSize={isPortrait ? 48 : 52}
           align="center"
           delay={6}
           maxWidth={isPortrait ? 920 : 1280}
@@ -102,16 +102,16 @@ export const EndCard: React.FC = () => {
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'center',
-            gap: 14,
+            gap: 12,
             opacity: badgeIn,
             transform: `translateY(${interpolate(badgeIn, [0, 1], [16, 0])}px)`,
           }}
         >
           {[
-            'ANDROID APK & PC (WEB/PWA)',
-            '100% GRATUITO',
-            'CÓDIGO ABERTO (GPL-3.0)',
-            'FUNCIONA 100% OFFLINE',
+            'WEB & PC (PWA OFFLINE)',
+            'ANDROID APK GRÁTIS',
+            '11 LIVROS • 1.768 ITENS',
+            'OPEN SOURCE (GPL-3.0)',
           ].map((pill) => (
             <span
               key={pill}
@@ -121,7 +121,7 @@ export const EndCard: React.FC = () => {
                 backgroundColor: VIDEO_THEME.surfaceElevated,
                 border: `1px solid ${VIDEO_THEME.border}`,
                 color: VIDEO_THEME.textSecondary,
-                fontSize: isPortrait ? 18 : 17,
+                fontSize: isPortrait ? 17 : 16,
                 fontWeight: 700,
                 fontFamily: "'Segoe UI', sans-serif",
                 letterSpacing: '0.06em',
@@ -132,15 +132,15 @@ export const EndCard: React.FC = () => {
           ))}
         </div>
 
-        {/* CTA Box */}
-        <div style={{ marginTop: 8 }}>
+        {/* Dual CTA Box */}
+        <div style={{ marginTop: 6 }}>
           <CtaBadge delay={16} />
         </div>
 
         {/* Crédito da Trilha Sonora (Sub_Clair) */}
         <div
           style={{
-            marginTop: 6,
+            marginTop: 4,
             opacity: badgeIn,
             color: VIDEO_THEME.textMuted,
             fontSize: isPortrait ? 16 : 15,

@@ -12,6 +12,7 @@ import {
 } from 'remotion';
 import { linearTiming, TransitionSeries } from '@remotion/transitions';
 import { fade } from '@remotion/transitions/fade';
+import { slide } from '@remotion/transitions/slide';
 import { COPY, SceneCopy } from './copy';
 import { AnimatedBackground } from './components/AnimatedBackground';
 import { CtaBadge } from './components/CtaBadge';
@@ -19,6 +20,7 @@ import { DesktopFrame } from './components/DesktopFrame';
 import { EndCard } from './components/EndCard';
 import { GlitchText } from './components/GlitchText';
 import { PhoneFrame } from './components/PhoneFrame';
+import { TacticalHudOverlay } from './components/TacticalHudOverlay';
 import { VIDEO_THEME } from './components/theme';
 
 /**
@@ -49,14 +51,14 @@ const IntroGlitchScene: React.FC = () => {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: isPortrait ? '60px 56px' : '60px 140px',
+          padding: isPortrait ? '80px 56px 120px 56px' : '60px 140px',
           textAlign: 'center',
           gap: 28,
         }}
       >
         <div
           style={{
-            padding: '6px 18px',
+            padding: '7px 18px',
             borderRadius: 999,
             backgroundColor: 'rgba(220, 38, 38, 0.18)',
             border: '1px solid rgba(220, 38, 38, 0.6)',
@@ -84,8 +86,8 @@ const IntroGlitchScene: React.FC = () => {
           <Img
             src={staticFile('icon.png')}
             style={{
-              width: isPortrait ? 160 : 148,
-              height: isPortrait ? 160 : 148,
+              width: isPortrait ? 164 : 148,
+              height: isPortrait ? 164 : 148,
               borderRadius: 26,
               display: 'block',
             }}
@@ -120,9 +122,115 @@ const IntroGlitchScene: React.FC = () => {
 };
 
 /**
- * Cenas 2 a 7: Moldura 3D (Celular Android ou PC Desktop PWA) + Textos animados + CTA opcional
+ * Card flutuante Picture-in-Picture com captura real complementar (ex: PDF oficial, 7 Temas)
  */
-const PhoneShowcaseScene: React.FC<{
+const SecondaryPipCard: React.FC<{
+  image: string;
+  label?: string;
+  accentColor: string;
+  isDesktopPrimary: boolean;
+  isPortrait: boolean;
+}> = ({ image, label, accentColor, isDesktopPrimary, isPortrait }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+
+  const staticFiles = getStaticFiles();
+  const exists = staticFiles.some(
+    (f) => f.name.replace(/\\/g, '/') === image.replace(/\\/g, '/')
+  );
+  if (!exists) return null;
+
+  const pop = spring({
+    frame: Math.max(0, frame - 22),
+    fps,
+    config: { damping: 14, stiffness: 115 },
+  });
+
+  const floatY = Math.cos(frame * 0.07) * 5;
+  const scale = interpolate(pop, [0, 1], [0.8, 1]);
+  const opacity = interpolate(pop, [0, 1], [0, 1]);
+
+  // Portrait card for 7 Temas (473x785), landscape card for PDF preview (1100x880)
+  const cardWidth = isDesktopPrimary
+    ? isPortrait
+      ? 200
+      : 196
+    : isPortrait
+      ? 310
+      : 316;
+  const cardHeight = isDesktopPrimary
+    ? isPortrait
+      ? 330
+      : 324
+    : isPortrait
+      ? 244
+      : 248;
+
+  const posStyle: React.CSSProperties = isDesktopPrimary
+    ? {
+        right: isPortrait ? -18 : -22,
+        bottom: isPortrait ? -26 : -14,
+      }
+    : {
+        right: isPortrait ? -115 : -82,
+        bottom: isPortrait ? 28 : 34,
+      };
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        ...posStyle,
+        width: cardWidth,
+        borderRadius: 16,
+        overflow: 'hidden',
+        backgroundColor: '#0C0E15',
+        border: `2px solid ${accentColor}`,
+        boxShadow: `0 22px 50px rgba(0, 0, 0, 0.9), 0 0 28px ${accentColor}44`,
+        transform: `translateY(${floatY}px) scale(${scale})`,
+        opacity,
+        zIndex: 15,
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      {label && (
+        <div
+          style={{
+            padding: '5px 10px',
+            backgroundColor: '#12151E',
+            borderBottom: `1px solid ${accentColor}55`,
+            fontFamily: "'Consolas', 'Courier New', monospace",
+            fontSize: 10.5,
+            fontWeight: 800,
+            color: '#F9FAFB',
+            letterSpacing: '0.06em',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {label}
+        </div>
+      )}
+      <Img
+        src={staticFile(image)}
+        style={{
+          width: cardWidth,
+          height: cardHeight,
+          objectFit: 'cover',
+          objectPosition: 'center top',
+          display: 'block',
+        }}
+      />
+    </div>
+  );
+};
+
+/**
+ * Cenas 2 a 7: Moldura 3D (Celular Android ou PC Desktop PWA) com imagens reais + Textos animados + Highlights + PiP + CTA
+ */
+const ShowcaseScene: React.FC<{
   scene: SceneCopy;
   index: number;
 }> = ({ scene, index }) => {
@@ -133,14 +241,16 @@ const PhoneShowcaseScene: React.FC<{
   const isDesktop = scene.device === 'desktop';
 
   const subProgress = spring({
-    frame: Math.max(0, frame - 12),
+    frame: Math.max(0, frame - 10),
     fps,
     config: { damping: 15, stiffness: 110 },
   });
 
+  const hasSecondary = Boolean(scene.secondaryImage);
+
   return (
     <AbsoluteFill>
-      <AnimatedBackground accentColor={scene.accentColor} intensity={1.05} />
+      <AnimatedBackground accentColor={scene.accentColor} intensity={1.08} />
 
       <AbsoluteFill
         style={{
@@ -151,25 +261,25 @@ const PhoneShowcaseScene: React.FC<{
               ? 'row'
               : 'row-reverse',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: isPortrait ? 'flex-start' : 'space-between',
           padding: isPortrait
-            ? '70px 56px 60px 56px'
+            ? '78px 52px 128px 52px'
             : isDesktop
-              ? '56px 88px'
-              : '60px 110px',
-          gap: isPortrait ? 28 : isDesktop ? 48 : 64,
+              ? '60px 84px'
+              : '60px 108px',
+          gap: isPortrait ? 24 : isDesktop ? 44 : 60,
           boxSizing: 'border-box',
         }}
       >
         {/* Text Column */}
         <div
           style={{
-            flex: isPortrait ? '0 0 auto' : isDesktop ? '1 1 44%' : '1 1 52%',
+            flex: isPortrait ? '0 0 auto' : isDesktop ? '1 1 43%' : '1 1 52%',
             display: 'flex',
             flexDirection: 'column',
             alignItems: isPortrait ? 'center' : 'flex-start',
             textAlign: isPortrait ? 'center' : 'left',
-            gap: isPortrait ? 16 : 22,
+            gap: isPortrait ? 14 : 20,
             maxWidth: isPortrait ? '100%' : isDesktop ? 760 : 820,
             zIndex: 5,
           }}
@@ -224,7 +334,7 @@ const PhoneShowcaseScene: React.FC<{
           {/* Main animated headline */}
           <GlitchText
             text={scene.title}
-            fontSize={isPortrait ? 52 : isDesktop ? 56 : 62}
+            fontSize={isPortrait ? 48 : isDesktop ? 54 : 60}
             accentColor={scene.accentColor}
             align={isPortrait ? 'center' : 'left'}
             delay={4}
@@ -234,7 +344,7 @@ const PhoneShowcaseScene: React.FC<{
           <div
             style={{
               color: VIDEO_THEME.textSecondary,
-              fontSize: isPortrait ? 25 : isDesktop ? 25 : 27,
+              fontSize: isPortrait ? 24 : isDesktop ? 24 : 26,
               lineHeight: 1.38,
               fontWeight: 500,
               fontFamily: "'Segoe UI', 'Inter', system-ui, sans-serif",
@@ -246,57 +356,210 @@ const PhoneShowcaseScene: React.FC<{
             {scene.subtitle}
           </div>
 
+          {/* Staggered Tactical Highlight Pills */}
+          {scene.highlights && scene.highlights.length > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: isPortrait ? 'center' : 'flex-start',
+                gap: 10,
+                marginTop: 2,
+              }}
+            >
+              {scene.highlights.map((item, hIdx) => {
+                const pillPop = spring({
+                  frame: Math.max(0, frame - (14 + hIdx * 5)),
+                  fps,
+                  config: { damping: 14, stiffness: 125 },
+                });
+                return (
+                  <span
+                    key={item}
+                    style={{
+                      padding: isPortrait ? '7px 14px' : '7px 15px',
+                      borderRadius: 10,
+                      backgroundColor: 'rgba(18, 21, 30, 0.85)',
+                      border: `1px solid ${scene.accentColor}77`,
+                      color: '#F3F4F6',
+                      fontSize: isPortrait ? 16 : 16,
+                      fontWeight: 700,
+                      fontFamily: "'Segoe UI', 'Inter', system-ui, sans-serif",
+                      opacity: interpolate(pillPop, [0, 1], [0, 1]),
+                      transform: `translateY(${interpolate(pillPop, [0, 1], [12, 0])}px)`,
+                    }}
+                  >
+                    ✦ {item}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
           {/* Discreet CTA during middle scenes */}
           {scene.showFloatingCta && (
-            <div style={{ marginTop: isPortrait ? 6 : 12 }}>
+            <div style={{ marginTop: isPortrait ? 4 : 10 }}>
               <CtaBadge compact delay={18} accentColor={scene.accentColor} />
             </div>
           )}
         </div>
 
-        {/* 3D Device Frame Column */}
+        {/* 3D Device Frame Column + Optional Real Picture-in-Picture Card */}
         <div
           style={{
             flex: isPortrait
               ? '1 1 auto'
               : isDesktop
-                ? '0 0 820px'
-                : '0 0 460px',
+                ? '0 0 830px'
+                : '0 0 470px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          {isDesktop ? (
-            <DesktopFrame
-              clip={scene.clip}
-              screenType={scene.screenType}
-              accentColor={scene.accentColor}
-              tiltDirection={isPortrait ? 'center' : isEven ? 'left' : 'right'}
-              scale={isPortrait ? 1.04 : 0.94}
-            />
-          ) : (
-            <PhoneFrame
-              clip={scene.clip}
-              screenType={scene.screenType}
-              accentColor={scene.accentColor}
-              tiltDirection={isPortrait ? 'center' : isEven ? 'left' : 'right'}
-              scale={isPortrait ? 1.18 : 1.08}
-            />
-          )}
+          <div
+            style={{
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {isDesktop ? (
+              <DesktopFrame
+                clip={scene.clip}
+                image={scene.image}
+                imageMotion={scene.imageMotion}
+                screenType={scene.screenType}
+                accentColor={scene.accentColor}
+                tiltDirection={isPortrait ? 'center' : isEven ? 'left' : 'right'}
+                scale={isPortrait ? 1.0 : hasSecondary ? 0.91 : 0.95}
+              />
+            ) : (
+              <PhoneFrame
+                clip={scene.clip}
+                image={scene.image}
+                imageMotion={scene.imageMotion}
+                screenType={scene.screenType}
+                accentColor={scene.accentColor}
+                tiltDirection={isPortrait ? 'center' : isEven ? 'left' : 'right'}
+                scale={isPortrait ? (hasSecondary ? 0.94 : 1.0) : 1.02}
+              />
+            )}
+
+            {scene.secondaryImage && (
+              <SecondaryPipCard
+                image={scene.secondaryImage}
+                label={scene.secondaryLabel}
+                accentColor={scene.accentColor}
+                isDesktopPrimary={isDesktop}
+                isPortrait={isPortrait}
+              />
+            )}
+          </div>
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
   );
 };
 
+/**
+ * Flash cromático paranormal sincronizado com os drops da trilha sonora (4.0s e 23.5s)
+ */
+const DropFlashLayer: React.FC = () => {
+  const frame = useCurrentFrame();
+
+  const flashAt = (centerFrame: number) => {
+    const dist = Math.abs(frame - centerFrame);
+    if (dist > 7) return 0;
+    return interpolate(dist, [0, 7], [0.42, 0]);
+  };
+
+  const intensity = Math.max(flashAt(120), flashAt(705));
+  if (intensity <= 0.01) return null;
+
+  return (
+    <AbsoluteFill
+      style={{
+        pointerEvents: 'none',
+        mixBlendMode: 'screen',
+        background:
+          'radial-gradient(circle at center, rgba(220, 38, 38, 0.75) 0%, rgba(168, 85, 247, 0.45) 45%, transparent 80%)',
+        opacity: intensity,
+        zIndex: 30,
+      }}
+    />
+  );
+};
+
+function getHudMetadataForFrame(frame: number): {
+  accentColor: string;
+  chapter?: string;
+  statusLabel: string;
+} {
+  if (frame < 120) {
+    return {
+      accentColor: COPY.scenes.intro.accentColor,
+      statusLabel: 'TRANSMISSÃO INTERCEPTADA // PROTOCOLO VERÍSSIMO',
+    };
+  }
+  if (frame < 270) {
+    return {
+      accentColor: COPY.scenes.home.accentColor,
+      chapter: COPY.scenes.home.chapter,
+      statusLabel: 'ORDO REALITAS // SINAL ATIVO',
+    };
+  }
+  if (frame < 480) {
+    return {
+      accentColor: COPY.scenes.compendio.accentColor,
+      chapter: COPY.scenes.compendio.chapter,
+      statusLabel: 'ORDO REALITAS // ACERVO OFFLINE',
+    };
+  }
+  if (frame < 697) {
+    return {
+      accentColor: COPY.scenes.agentes.accentColor,
+      chapter: COPY.scenes.agentes.chapter,
+      statusLabel: 'ORDO REALITAS // FICHAS & PDF',
+    };
+  }
+  if (frame < 847) {
+    return {
+      accentColor: COPY.scenes.dados.accentColor,
+      chapter: COPY.scenes.dados.chapter,
+      statusLabel: 'ORDO REALITAS // ROLADOR OFICIAL',
+    };
+  }
+  if (frame < 1027) {
+    return {
+      accentColor: COPY.scenes.armaria.accentColor,
+      chapter: COPY.scenes.armaria.chapter,
+      statusLabel: 'ORDO REALITAS // ARMARIA & TEMAS',
+    };
+  }
+  if (frame < 1177) {
+    return {
+      accentColor: COPY.scenes.oraculo.accentColor,
+      chapter: COPY.scenes.oraculo.chapter,
+      statusLabel: 'ORDO REALITAS // G.L.I.T.C.H. IA',
+    };
+  }
+  return {
+    accentColor: COPY.scenes.end.accentColor,
+    statusLabel: 'ORDO COMPANION // OPEN SOURCE',
+  };
+}
+
 export const PromoVideo: React.FC = () => {
+  const frame = useCurrentFrame();
   const { durationInFrames, fps } = useVideoConfig();
   const hasMusicFile = getStaticFiles().some(
     (f) => f.name.replace(/\\/g, '/') === 'music.mp3'
   );
 
   const transitionFrames = 15;
+  const hud = getHudMetadataForFrame(frame);
 
   return (
     <AbsoluteFill style={{ backgroundColor: VIDEO_THEME.background }}>
@@ -311,19 +574,19 @@ export const PromoVideo: React.FC = () => {
           timing={linearTiming({ durationInFrames: transitionFrames })}
         />
 
-        {/* 2. Home (4-9s) */}
+        {/* 2. Home / Compêndio (4-9s) */}
         <TransitionSeries.Sequence durationInFrames={COPY.scenes.home.durationInFrames}>
-          <PhoneShowcaseScene scene={COPY.scenes.home} index={0} />
+          <ShowcaseScene scene={COPY.scenes.home} index={0} />
         </TransitionSeries.Sequence>
 
         <TransitionSeries.Transition
-          presentation={fade()}
+          presentation={slide({ direction: 'from-right' })}
           timing={linearTiming({ durationInFrames: transitionFrames })}
         />
 
-        {/* 3. Compêndio (9-16s) */}
+        {/* 3. Acervo de Livros 11 PDFs (9-16s) */}
         <TransitionSeries.Sequence durationInFrames={COPY.scenes.compendio.durationInFrames}>
-          <PhoneShowcaseScene scene={COPY.scenes.compendio} index={1} />
+          <ShowcaseScene scene={COPY.scenes.compendio} index={1} />
         </TransitionSeries.Sequence>
 
         <TransitionSeries.Transition
@@ -331,19 +594,29 @@ export const PromoVideo: React.FC = () => {
           timing={linearTiming({ durationInFrames: transitionFrames })}
         />
 
-        {/* 4. Agentes (16-23s) */}
+        {/* 4. Agentes + PDF Oficial (16-23.5s) */}
         <TransitionSeries.Sequence durationInFrames={COPY.scenes.agentes.durationInFrames}>
-          <PhoneShowcaseScene scene={COPY.scenes.agentes} index={2} />
+          <ShowcaseScene scene={COPY.scenes.agentes} index={2} />
         </TransitionSeries.Sequence>
 
         <TransitionSeries.Transition
-          presentation={fade()}
+          presentation={slide({ direction: 'from-bottom' })}
           timing={linearTiming({ durationInFrames: transitionFrames })}
         />
 
-        {/* 5. Rolador de Dados + CTA (23-28s) */}
+        {/* 5. Rolador de Dados + CTA (23.5-28.5s) */}
         <TransitionSeries.Sequence durationInFrames={COPY.scenes.dados.durationInFrames}>
-          <PhoneShowcaseScene scene={COPY.scenes.dados} index={3} />
+          <ShowcaseScene scene={COPY.scenes.dados} index={3} />
+        </TransitionSeries.Sequence>
+
+        <TransitionSeries.Transition
+          presentation={slide({ direction: 'from-right' })}
+          timing={linearTiming({ durationInFrames: transitionFrames })}
+        />
+
+        {/* 6. Armaria Tática & 7 Temas Paranormais (28.5-34.5s) */}
+        <TransitionSeries.Sequence durationInFrames={COPY.scenes.armaria.durationInFrames}>
+          <ShowcaseScene scene={COPY.scenes.armaria} index={4} />
         </TransitionSeries.Sequence>
 
         <TransitionSeries.Transition
@@ -351,19 +624,9 @@ export const PromoVideo: React.FC = () => {
           timing={linearTiming({ durationInFrames: transitionFrames })}
         />
 
-        {/* 6. Central do Mestre / Mesa (28-34s) */}
-        <TransitionSeries.Sequence durationInFrames={COPY.scenes.mestre.durationInFrames}>
-          <PhoneShowcaseScene scene={COPY.scenes.mestre} index={4} />
-        </TransitionSeries.Sequence>
-
-        <TransitionSeries.Transition
-          presentation={fade()}
-          timing={linearTiming({ durationInFrames: transitionFrames })}
-        />
-
-        {/* 7. Oráculo G.L.I.T.C.H. Offline (34-39s) */}
+        {/* 7. G.L.I.T.C.H. Paranormal (34.5-39.5s) */}
         <TransitionSeries.Sequence durationInFrames={COPY.scenes.oraculo.durationInFrames}>
-          <PhoneShowcaseScene scene={COPY.scenes.oraculo} index={5} />
+          <ShowcaseScene scene={COPY.scenes.oraculo} index={5} />
         </TransitionSeries.Sequence>
 
         <TransitionSeries.Transition
@@ -371,11 +634,18 @@ export const PromoVideo: React.FC = () => {
           timing={linearTiming({ durationInFrames: transitionFrames })}
         />
 
-        {/* 8. EndCard (39-45s) */}
+        {/* 8. EndCard (39.5-45s) */}
         <TransitionSeries.Sequence durationInFrames={COPY.scenes.end.durationInFrames}>
           <EndCard />
         </TransitionSeries.Sequence>
       </TransitionSeries>
+
+      <DropFlashLayer />
+      <TacticalHudOverlay
+        accentColor={hud.accentColor}
+        chapter={hud.chapter}
+        statusLabel={hud.statusLabel}
+      />
 
       {/* Background Music with 1s fade-in and 2s fade-out when public/music.mp3 is present */}
       {hasMusicFile && (
@@ -404,7 +674,7 @@ export const PromoVideo: React.FC = () => {
 };
 
 /**
- * Thumbnail 1920x1080 dedicada para capa
+ * Thumbnail 1920x1080 dedicada para capa (com imagens reais do Compêndio PC + Ficha Celular)
  */
 export const ThumbnailStill: React.FC = () => {
   return (
@@ -416,7 +686,7 @@ export const ThumbnailStill: React.FC = () => {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '60px 90px',
+          padding: '60px 80px',
           boxSizing: 'border-box',
         }}
       >
@@ -426,7 +696,7 @@ export const ThumbnailStill: React.FC = () => {
             flexDirection: 'column',
             alignItems: 'flex-start',
             gap: 24,
-            maxWidth: 780,
+            maxWidth: 810,
             zIndex: 4,
           }}
         >
@@ -438,6 +708,7 @@ export const ThumbnailStill: React.FC = () => {
                 height: 84,
                 borderRadius: 20,
                 border: '2px solid #DC2626',
+                boxShadow: '0 0 32px rgba(220, 38, 38, 0.45)',
               }}
             />
             <div>
@@ -485,18 +756,18 @@ export const ThumbnailStill: React.FC = () => {
               fontFamily: "'Segoe UI', sans-serif",
             }}
           >
-            10 suplementos • Fichas automáticas • Rolador de dados • Escudo do Mestre • IA Paranormal Offline
+            11 livros oficiais • Fichas + PDF • Armaria • Rolador • 7 Temas • IA Paranormal Offline
           </div>
 
           <CtaBadge delay={0} staticPreview />
         </div>
 
-        {/* Duo Showcase: PC Desktop PWA ao fundo/direita + Celular Android APK à frente/esquerda */}
+        {/* Duo Showcase: PC Desktop PWA (Compêndio Real) ao fundo/direita + Celular Android (Ficha Arthur Cervero) à frente/esquerda */}
         <div
           style={{
             position: 'relative',
-            width: 860,
-            height: 760,
+            width: 880,
+            height: 780,
             flexShrink: 0,
             display: 'flex',
             alignItems: 'center',
@@ -506,17 +777,18 @@ export const ThumbnailStill: React.FC = () => {
           <div
             style={{
               position: 'absolute',
-              right: -30,
-              top: 120,
+              right: -24,
+              top: 85,
               zIndex: 2,
             }}
           >
             <DesktopFrame
-              clip={COPY.scenes.mestre.clip}
-              screenType="mestre"
+              image="screenshots/desktop-compendio.png"
+              imageMotion={{ objectPosition: 'center top' }}
+              screenType="compendio"
               accentColor="#38BDF8"
               tiltDirection="left"
-              scale={0.76}
+              scale={0.77}
               staticPreview
             />
           </div>
@@ -524,18 +796,19 @@ export const ThumbnailStill: React.FC = () => {
           <div
             style={{
               position: 'absolute',
-              left: 10,
+              left: 0,
               bottom: -20,
               zIndex: 5,
               filter: 'drop-shadow(0 28px 50px rgba(0, 0, 0, 0.9))',
             }}
           >
             <PhoneFrame
-              clip={COPY.scenes.agentes.clip}
+              image="screenshots/mobile-agentes.png"
+              imageMotion={{ objectPosition: 'center top' }}
               screenType="agentes"
               accentColor="#DC2626"
               tiltDirection="left"
-              scale={0.78}
+              scale={0.76}
               staticPreview
             />
           </div>
