@@ -31,6 +31,11 @@ import {
   isProtectionInventoryEntry,
   resolveProtectionInventoryEntry,
 } from './protections';
+import {
+  applyConditionDisplacement,
+  ConditionsEffectsSummary,
+  summarizeActiveConditions,
+} from './conditionsEffects';
 
 const SEED_ENTITY_MAP = new Map<string, CompendiumEntity>(
   ((compendiumSeedRaw as { entities?: CompendiumEntity[] }).entities || []).map((e) => [e.id, e])
@@ -216,6 +221,8 @@ export interface ResolvedCharacterEffectiveStats {
   equippedProtections: EquippedProtectionsResult;
   effectiveDefenseEquip: number;
   effectiveDefenseOther: number;
+  activeConditionsSummary: ConditionsEffectsSummary;
+  conditionDefensePenalty: number;
   totalDef: number;
   effectiveDtRitual: number;
   effectiveProtectionText: string;
@@ -573,11 +580,16 @@ export function resolveCharacterEffectiveStats(
     passiveBonuses.defenseOtherBonus +
     weaponReactionBonuses.defenseBonus +
     performaticoDefenseBonus;
-  const totalDef =
+  const activeConditionsSummary = summarizeActiveConditions(char.activeConditions);
+  const conditionDefensePenalty = activeConditionsSummary.defenseDelta;
+  const totalDef = Math.max(
+    0,
     10 +
-    effectiveAttributes.AGI +
-    effectiveDefenseEquip +
-    effectiveDefenseOther;
+      effectiveAttributes.AGI +
+      effectiveDefenseEquip +
+      effectiveDefenseOther +
+      conditionDefensePenalty
+  );
 
   const basePeRoundForDt = isSobreviventeClass ? 1 : getPeRoundLimit(char.nex ?? 5);
   const rawSavedBaseDt =
@@ -616,7 +628,8 @@ export function resolveCharacterEffectiveStats(
     extractMaxGenericRd(equippedProtections.resistancesText),
     extractMaxGenericRd(invSummary.itemResistancesList.join(', '))
   );
-  const stackedGenericRd = manualOrPassiveGenericRd + itemOrProtGenericRd;
+  const stackedGenericRd =
+    manualOrPassiveGenericRd + itemOrProtGenericRd + activeConditionsSummary.rdBonus;
   const effectiveResistancesText = mergeResistanceTexts([
     char.resistances,
     equippedProtections.resistancesText,
@@ -664,6 +677,12 @@ export function resolveCharacterEffectiveStats(
   if (isOverloaded) {
     displacementSources.push('Sobrecarga -3m');
   }
+  if (
+    activeConditionsSummary.displacementMode !== 'normal' &&
+    activeConditionsSummary.displacementSourceLabel
+  ) {
+    displacementSources.push(activeConditionsSummary.displacementSourceLabel);
+  }
 
   const rawDisp = (char.displacement || '').trim();
   const dispMatch = rawDisp.match(/^(-?\d+(?:[.,]\d+)?)\s*m(?:\b|\s*\()/i);
@@ -676,9 +695,15 @@ export function resolveCharacterEffectiveStats(
   let effectiveDisplacement: string;
   if (
     parsedDispMeters !== null &&
-    (displacementDelta !== 0 || parsedDispMeters < 0)
+    (displacementDelta !== 0 ||
+      parsedDispMeters < 0 ||
+      activeConditionsSummary.displacementMode !== 'normal')
   ) {
-    const effectiveMeters = Math.max(0, Math.max(0, parsedDispMeters) + displacementDelta);
+    const preConditionMeters = Math.max(0, Math.max(0, parsedDispMeters) + displacementDelta);
+    const effectiveMeters = applyConditionDisplacement(
+      preConditionMeters,
+      activeConditionsSummary.displacementMode
+    );
     const metersStr = Number.isInteger(effectiveMeters)
       ? String(effectiveMeters)
       : String(effectiveMeters).replace('.', ',');
@@ -764,6 +789,8 @@ export function resolveCharacterEffectiveStats(
     equippedProtections,
     effectiveDefenseEquip,
     effectiveDefenseOther,
+    activeConditionsSummary,
+    conditionDefensePenalty,
     totalDef,
     effectiveDtRitual,
     effectiveProtectionText,

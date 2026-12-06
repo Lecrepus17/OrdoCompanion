@@ -33,6 +33,7 @@ import {
   ItemMechanic,
   ParanormalElement,
   ResolvedAttackDamage,
+  SceneAmmoTracker,
   SituationalDamageToggles,
   TrainingDegree,
   WeaponAttackContext,
@@ -87,6 +88,17 @@ import PrintSheetModal from '../../components/PrintSheetModal';
 import CreateAgentModal from '../../components/CreateAgentModal';
 import LevelUpModal from '../../components/LevelUpModal';
 import ProtectionModal, { ProtectionApplyPayload } from '../../components/ProtectionModal';
+import InterludeModal from '../../components/InterludeModal';
+import ConditionsModal from '../../components/ConditionsModal';
+import {
+  evaluateMassiveDamage,
+  getCalmDownDt,
+  getConditionDef,
+  getStabilizeDt,
+  MassiveDamageResult,
+  toggleOrEscalateCondition,
+} from '../../utils/conditionsEffects';
+import { InterludeCalculationResult } from '../../utils/interlude';
 import { encodeAgentShareCode, formatAgentSummary } from '../../utils/agentSharing';
 import {
   OFFICIAL_SKILLS_LIST,
@@ -262,6 +274,9 @@ export default function CharactersScreen() {
     setUseLaminaOcultismo(false);
     setVersatileModes({});
     setOriginSkillSwapActive(false);
+    setVitalUndoStack([]);
+    setQuickDamageInput('');
+    setMassiveDamageAlert(null);
   }, [activeCharId]);
   const [critPromptAttack, setCritPromptAttack] = useState<{
     attack: CharacterAttack;
@@ -303,6 +318,26 @@ export default function CharactersScreen() {
   const [createAgentModalVisible, setCreateAgentModalVisible] = useState(false);
   const [levelUpModalVisible, setLevelUpModalVisible] = useState(false);
   const [protectionModalVisible, setProtectionModalVisible] = useState(false);
+  const [interludeModalVisible, setInterludeModalVisible] = useState(false);
+  const [conditionsModalVisible, setConditionsModalVisible] = useState(false);
+
+  // Undo rápido de Status Vitais (últimas 10 ações em memória), Dano Rápido & Dano Massivo
+  const [vitalUndoStack, setVitalUndoStack] = useState<
+    Array<{
+      label: string;
+      snapshot: {
+        pvCurrent: number;
+        pvTemp?: number;
+        peCurrent: number;
+        peTemp?: number;
+        sanCurrent: number;
+        pdCurrent?: number;
+        pdTemp?: number;
+      };
+    }>
+  >([]);
+  const [quickDamageInput, setQuickDamageInput] = useState('');
+  const [massiveDamageAlert, setMassiveDamageAlert] = useState<MassiveDamageResult | null>(null);
   const [pendingPenaltyRoll, setPendingPenaltyRoll] = useState<{
     title: string;
     baseDice: number;
@@ -321,6 +356,8 @@ export default function CharactersScreen() {
   hasOpenModalRef.current = Boolean(
     pickerModalType ||
       protectionModalVisible ||
+      interludeModalVisible ||
+      conditionsModalVisible ||
       itemEditorVisible ||
       weaponEditorVisible ||
       levelUpModalVisible ||
@@ -767,6 +804,95 @@ export default function CharactersScreen() {
     await upsertCharacter(updated);
   };
 
+  const updateVitalsWithUndo = async (patch: Partial<CharacterSheet>, label: string) => {
+    if (!activeChar) return;
+    const snapshot = {
+      pvCurrent: activeChar.pvCurrent,
+      pvTemp: activeChar.pvTemp,
+      peCurrent: activeChar.peCurrent,
+      peTemp: activeChar.peTemp,
+      sanCurrent: activeChar.sanCurrent,
+      pdCurrent: activeChar.pdCurrent,
+      pdTemp: activeChar.pdTemp,
+    };
+    setVitalUndoStack((prev) => [{ label, snapshot }, ...prev].slice(0, 10));
+    await updateActiveChar(patch);
+  };
+
+  const handleUndoVitals = async () => {
+    if (!activeChar || vitalUndoStack.length === 0) return;
+    const [latest, ...rest] = vitalUndoStack;
+    setVitalUndoStack(rest);
+    setMassiveDamageAlert(null);
+    await updateActiveChar(latest.snapshot);
+  };
+
+  const applyPvDamageWithMassiveCheck = async (damageAmount: number) => {
+    if (!activeChar || damageAmount <= 0) return;
+    const curTemp = activeChar.pvTemp || 0;
+    const fromTemp = Math.min(curTemp, damageAmount);
+    const remDmg = damageAmount - fromTemp;
+    const nextPv = Math.max(0, activeChar.pvCurrent - remDmg);
+    const maxPv = effectiveStats?.effectivePvMax ?? activeChar.pvMax;
+
+    await updateVitalsWithUndo(
+      {
+        pvTemp: curTemp - fromTemp,
+        pvCurrent: nextPv,
+      },
+      `Dano -${damageAmount} PV`
+    );
+
+    const massive = evaluateMassiveDamage(damageAmount, maxPv, nextPv);
+    if (massive.triggered) {
+      setMassiveDamageAlert(massive);
+    } else if (nextPv <= 0) {
+      setMassiveDamageAlert(null);
+    }
+  };
+
+  const handleApplyInterlude = async (result: InterludeCalculationResult) => {
+    if (!activeChar) return;
+    await updateVitalsWithUndo(result.patch, 'Cena de Interlúdio');
+  };
+
+  const attackUsesAmmo = (atk: CharacterAttack, linkedWeapon?: CustomWeapon): boolean => {
+    const wInfo = getAttackWeaponInfo(atk);
+    const isThrownOnly = /arremesso/i.test(atk.special || '') && wInfo.weaponType === 'Corpo a corpo';
+    if (isThrownOnly) return false;
+    if (wInfo.weaponType === 'Fogo' || wInfo.weaponType === 'Disparo') return true;
+    if (linkedWeapon?.ammoType && linkedWeapon.ammoType !== 'Nenhuma') return true;
+    const rawRange = (atk.range || '').trim().toLowerCase();
+    const isRanged = rawRange !== '' && !rawRange.includes('corpo') && rawRange !== '—' && rawRange !== '-';
+    if (
+      isRanged &&
+      (/bal[íi]stico|muni[çc][ãa]o|fogo|disparo|flecha|cartucho/i.test(atk.special || '') ||
+        atk.skillName === 'Pontaria')
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  const getAttackAmmoTracker = (atk: CharacterAttack): SceneAmmoTracker => {
+    const saved = activeChar?.sceneAmmoByAttackId?.[atk.id];
+    if (saved) return saved;
+    const invPacks = (activeChar?.inventory || [])
+      .filter(
+        (it) =>
+          it.isAmmoForWeaponId === atk.id ||
+          (atk.customWeaponId &&
+            it.customWeaponId === atk.customWeaponId &&
+            it.subCategoryGroup === 'municao')
+      )
+      .reduce((acc, it) => acc + (it.quantity ?? 1), 0);
+    return {
+      packsRemaining: invPacks > 0 ? invPacks : 2,
+      sceneLoaded: false,
+      shotsUsed: 0,
+    };
+  };
+
   const handleRecalculateStats = async () => {
     if (!activeChar) return;
     const calc = calculateCharacterVitals(activeChar, getEntityById);
@@ -1019,6 +1145,8 @@ export default function CharactersScreen() {
     criticalThreat?: number;
     attackContext?: WeaponAttackContext;
     preAppliedTags?: string[];
+    isAttackRoll?: boolean;
+    isMeleeAttack?: boolean;
     onBeforeExecute?: () => Promise<void>;
     onAfterExecute?: (res: DiceRollResult) => void;
   }) => {
@@ -1030,6 +1158,8 @@ export default function CharactersScreen() {
       currentLoad,
       maxLoad,
       ownedKits: inventorySummary.ownedKits,
+      isAttackRoll: params.isAttackRoll,
+      isMeleeAttack: params.isMeleeAttack,
     });
 
     if (penalties.length === 0) {
@@ -1136,6 +1266,9 @@ export default function CharactersScreen() {
       : '';
     const maskRollNote = maskTestBonus > 0 ? ' [Forma Suprema: +5]' : '';
 
+    const isMeleeAttack =
+      skillName === 'Luta' || (attack.range || '').toLowerCase().includes('corpo');
+
     executeOrPromptPenaltyRoll({
       title: `Ataque: ${attack.name} (${skillName})`,
       attributeKey: attrKey,
@@ -1153,6 +1286,8 @@ export default function CharactersScreen() {
         criticalFormula: resolved?.criticalFormula,
       },
       preAppliedTags,
+      isAttackRoll: true,
+      isMeleeAttack,
       onBeforeExecute,
     });
   };
@@ -2378,6 +2513,24 @@ export default function CharactersScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[
+              styles.recalcBtn,
+              {
+                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.14)' : '#ECFDF5',
+                borderColor: '#10B981',
+                borderWidth: 1,
+              },
+            ]}
+            onPress={() => setInterludeModalVisible(true)}
+            testID="btn-open-interlude"
+          >
+            <Ionicons name="bonfire-outline" size={16} color="#10B981" />
+            <Text style={[styles.recalcBtnText, { color: isDark ? '#34D399' : '#047857', fontWeight: '800' }]}>
+              Interlúdio
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={styles.printHeaderBtn}
             onPress={() => {
               setPrintingChar(activeChar);
@@ -2868,42 +3021,66 @@ export default function CharactersScreen() {
                 <Text style={styles.sectionTitle}>
                   {activeChar.useDeterminationPoints ? 'Status Vital (PV & PD)' : 'Status Vital (PV, PE & Sanidade)'}
                 </Text>
-                <TouchableOpacity
-                  onPress={handleToggleDeterminationMode}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 4,
-                    paddingHorizontal: 8,
-                    paddingVertical: 4,
-                    borderRadius: 6,
-                    borderWidth: 1,
-                    borderColor: activeChar.useDeterminationPoints ? '#A855F7' : colors.border,
-                    backgroundColor: activeChar.useDeterminationPoints
-                      ? 'rgba(168, 85, 247, 0.14)'
-                      : colors.surface,
-                  }}
-                  testID="btn-toggle-pd-mode"
-                >
-                  <Ionicons
-                    name="shield-half-outline"
-                    size={12}
-                    color={activeChar.useDeterminationPoints ? '#A855F7' : colors.textSecondary}
-                  />
-                  <Text
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  {vitalUndoStack.length > 0 && (
+                    <TouchableOpacity
+                      onPress={handleUndoVitals}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: '#38BDF8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                      }}
+                      testID="btn-vitals-undo"
+                    >
+                      <Ionicons name="arrow-undo-outline" size={12} color="#38BDF8" />
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? '#7DD3FC' : '#0369A1' }}>
+                        Desfazer ({vitalUndoStack.length})
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    onPress={handleToggleDeterminationMode}
                     style={{
-                      fontSize: 11,
-                      fontWeight: '700',
-                      color: activeChar.useDeterminationPoints
-                        ? isDark
-                          ? '#C084FC'
-                          : '#7E22CE'
-                        : colors.textSecondary,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      borderColor: activeChar.useDeterminationPoints ? '#A855F7' : colors.border,
+                      backgroundColor: activeChar.useDeterminationPoints
+                        ? 'rgba(168, 85, 247, 0.14)'
+                        : colors.surface,
                     }}
+                    testID="btn-toggle-pd-mode"
                   >
-                    {activeChar.useDeterminationPoints ? 'Modo PD (SH)' : 'Usar PD (SH)'}
-                  </Text>
-                </TouchableOpacity>
+                    <Ionicons
+                      name="shield-half-outline"
+                      size={12}
+                      color={activeChar.useDeterminationPoints ? '#A855F7' : colors.textSecondary}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: activeChar.useDeterminationPoints
+                          ? isDark
+                            ? '#C084FC'
+                            : '#7E22CE'
+                          : colors.textSecondary,
+                      }}
+                    >
+                      {activeChar.useDeterminationPoints ? 'Modo PD (SH)' : 'Usar PD (SH)'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
               <StatCounterRow
                 label="PV (Vida)"
@@ -2912,18 +3089,11 @@ export default function CharactersScreen() {
                 max={effectiveStats?.effectivePvMax ?? activeChar.pvMax}
                 onChangeCurrent={(v) => {
                   const delta = v - activeChar.pvCurrent;
-                  if (delta < 0 && (activeChar.pvTemp || 0) > 0) {
-                    const dmg = -delta;
-                    const curTemp = activeChar.pvTemp || 0;
-                    const fromTemp = Math.min(curTemp, dmg);
-                    const remDmg = dmg - fromTemp;
-                    updateActiveChar({
-                      pvTemp: curTemp - fromTemp,
-                      pvCurrent: Math.max(0, activeChar.pvCurrent - remDmg),
-                    });
+                  if (delta < 0) {
+                    applyPvDamageWithMassiveCheck(-delta);
                     return;
                   }
-                  updateActiveChar({ pvCurrent: Math.max(0, v) });
+                  updateVitalsWithUndo({ pvCurrent: Math.max(0, v) }, 'Ajuste PV');
                 }}
                 onChangeMax={(v) =>
                   updateActiveChar({
@@ -2945,13 +3115,16 @@ export default function CharactersScreen() {
                       const curTemp = activeChar.pdTemp || 0;
                       const fromTemp = Math.min(curTemp, spent);
                       const remSpent = spent - fromTemp;
-                      updateActiveChar({
-                        pdTemp: curTemp - fromTemp,
-                        pdCurrent: Math.max(0, curPd - remSpent),
-                      });
+                      updateVitalsWithUndo(
+                        {
+                          pdTemp: curTemp - fromTemp,
+                          pdCurrent: Math.max(0, curPd - remSpent),
+                        },
+                        'Ajuste PD'
+                      );
                       return;
                     }
-                    updateActiveChar({ pdCurrent: Math.max(0, v) });
+                    updateVitalsWithUndo({ pdCurrent: Math.max(0, v) }, 'Ajuste PD');
                   }}
                   onChangeMax={(v) =>
                     updateActiveChar({
@@ -2973,13 +3146,16 @@ export default function CharactersScreen() {
                         const curTemp = activeChar.peTemp || 0;
                         const fromTemp = Math.min(curTemp, spent);
                         const remSpent = spent - fromTemp;
-                        updateActiveChar({
-                          peTemp: curTemp - fromTemp,
-                          peCurrent: Math.max(0, activeChar.peCurrent - remSpent),
-                        });
+                        updateVitalsWithUndo(
+                          {
+                            peTemp: curTemp - fromTemp,
+                            peCurrent: Math.max(0, activeChar.peCurrent - remSpent),
+                          },
+                          'Ajuste PE'
+                        );
                         return;
                       }
-                      updateActiveChar({ peCurrent: Math.max(0, v) });
+                      updateVitalsWithUndo({ peCurrent: Math.max(0, v) }, 'Ajuste PE');
                     }}
                     onChangeMax={(v) =>
                       updateActiveChar({
@@ -2992,7 +3168,9 @@ export default function CharactersScreen() {
                     color="#38BDF8"
                     current={activeChar.sanCurrent}
                     max={effectiveStats?.effectiveSanMax ?? activeChar.sanMax}
-                    onChangeCurrent={(v) => updateActiveChar({ sanCurrent: Math.max(0, v) })}
+                    onChangeCurrent={(v) =>
+                      updateVitalsWithUndo({ sanCurrent: Math.max(0, v) }, 'Ajuste SAN')
+                    }
                     onChangeMax={(v) =>
                       updateActiveChar({
                         sanMax: Math.max(0, v - (effectiveStats?.itemSanBonusTotal || 0)),
@@ -3000,6 +3178,208 @@ export default function CharactersScreen() {
                     }
                   />
                 </>
+              )}
+
+              {/* Faixa rápida de Dano / Cura / Dano Mental (calcula Dano Massivo automático) */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                  marginTop: 4,
+                  padding: 8,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.surfaceElevated,
+                }}
+                testID="quick-vital-adjust-row"
+              >
+                <TextInput
+                  style={{
+                    width: 68,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 7,
+                    paddingHorizontal: 8,
+                    paddingVertical: 6,
+                    color: colors.text,
+                    fontSize: 13,
+                    fontWeight: '800',
+                    textAlign: 'center',
+                  }}
+                  keyboardType="numeric"
+                  placeholder="Qtd"
+                  placeholderTextColor={colors.textMuted}
+                  value={quickDamageInput}
+                  onChangeText={setQuickDamageInput}
+                  testID="input-quick-vital-amount"
+                />
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: '#DC2626',
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: 7,
+                  }}
+                  onPress={() => {
+                    const amt = parseInt(quickDamageInput, 10) || 0;
+                    if (amt <= 0) return;
+                    applyPvDamageWithMassiveCheck(amt);
+                    setQuickDamageInput('');
+                  }}
+                  testID="btn-apply-pv-damage"
+                >
+                  <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>Dano PV</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: '#10B981',
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: 7,
+                  }}
+                  onPress={() => {
+                    const amt = parseInt(quickDamageInput, 10) || 0;
+                    if (amt <= 0) return;
+                    const maxPv = effectiveStats?.effectivePvMax ?? activeChar.pvMax;
+                    updateVitalsWithUndo(
+                      { pvCurrent: Math.min(maxPv, activeChar.pvCurrent + amt) },
+                      `Cura +${amt} PV`
+                    );
+                    setQuickDamageInput('');
+                  }}
+                  testID="btn-apply-pv-heal"
+                >
+                  <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>Cura PV</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: activeChar.useDeterminationPoints ? '#7C3AED' : '#0284C7',
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: 7,
+                  }}
+                  onPress={() => {
+                    const amt = parseInt(quickDamageInput, 10) || 0;
+                    if (amt <= 0) return;
+                    if (activeChar.useDeterminationPoints) {
+                      const curTemp = activeChar.pdTemp || 0;
+                      const fromTemp = Math.min(curTemp, amt);
+                      const rem = amt - fromTemp;
+                      updateVitalsWithUndo(
+                        {
+                          pdTemp: curTemp - fromTemp,
+                          pdCurrent: Math.max(0, (activeChar.pdCurrent ?? 0) - rem),
+                        },
+                        `Dano Mental -${amt} PD`
+                      );
+                    } else {
+                      updateVitalsWithUndo(
+                        { sanCurrent: Math.max(0, activeChar.sanCurrent - amt) },
+                        `Dano Mental -${amt} SAN`
+                      );
+                    }
+                    setQuickDamageInput('');
+                  }}
+                  testID="btn-apply-mental-damage"
+                >
+                  <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>
+                    {activeChar.useDeterminationPoints ? 'Dano PD' : 'Dano Mental'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Alerta Automático de Dano Massivo (LB p. 98 + SH p. 106) */}
+              {massiveDamageAlert?.triggered && (
+                <View
+                  style={{
+                    backgroundColor: 'rgba(220, 38, 38, 0.16)',
+                    borderWidth: 1.5,
+                    borderColor: '#EF4444',
+                    borderRadius: 10,
+                    padding: 10,
+                    marginTop: 8,
+                    gap: 8,
+                  }}
+                  testID="massive-damage-alert"
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#EF4444', fontWeight: '900', fontSize: 12 }}>
+                        💥 DANO MASSIVO! ({massiveDamageAlert.damageTaken} PV ≥ {massiveDamageAlert.threshold} PV máx./2)
+                      </Text>
+                      <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600', marginTop: 2 }}>
+                        Faça teste de Fortitude (DT {massiveDamageAlert.dt}) ou caia para 0 PV (Inconsciente/Morrendo). Em regras de Sobrevivendo ao Horror, falha pode gerar Ferimento Debilitante (1d6).
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => setMassiveDamageAlert(null)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Ionicons name="close" size={18} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <TouchableOpacity
+                      style={{
+                        backgroundColor: '#EF4444',
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 7,
+                      }}
+                      onPress={() => {
+                        const fortEntry = activeChar.skills['Fortitude'] || { degree: 0, bonus: 0 };
+                        const fortItem = itemSkillBonuses.effectiveBonuses['Fortitude'];
+                        const fortPassive = mergePassiveSkillBonus(
+                          fortEntry.bonus || 0,
+                          passiveAbilityBonuses.skillBonuses['Fortitude'] || 0
+                        );
+                        const fortBonus =
+                          (fortEntry.degree || 0) +
+                          fortPassive +
+                          (fortItem?.bonus || 0) +
+                          activeMaskTestBonus;
+                        executeOrPromptPenaltyRoll({
+                          title: `Fortitude vs Dano Massivo (DT ${massiveDamageAlert.dt})`,
+                          attributeKey: 'VIG',
+                          skillName: 'Fortitude',
+                          baseDice:
+                            effectiveStats?.effectiveAttributes.VIG ??
+                            activeChar.attributes.VIG + inventorySummary.attributeBonusesFromItems.VIG,
+                          baseBonus: fortBonus,
+                          baseLabel: `Fortitude vs Dano Massivo (DT ${massiveDamageAlert.dt})`,
+                        });
+                      }}
+                      testID="btn-massive-damage-roll-fort"
+                    >
+                      <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>
+                        Rolar Fortitude (DT {massiveDamageAlert.dt})
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{
+                        backgroundColor: colors.surface,
+                        borderWidth: 1,
+                        borderColor: '#EF4444',
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 7,
+                      }}
+                      onPress={() => {
+                        updateVitalsWithUndo({ pvCurrent: 0 }, 'Falha Dano Massivo → 0 PV');
+                        setMassiveDamageAlert(null);
+                      }}
+                      testID="btn-massive-damage-fail"
+                    >
+                      <Text style={{ color: '#EF4444', fontSize: 11, fontWeight: '800' }}>
+                        Falhou → 0 PV
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
               )}
 
               {/* Badges & Controles de PV / PE Temporários */}
@@ -3013,20 +3393,27 @@ export default function CharactersScreen() {
                   </View>
                   <TouchableOpacity
                     style={styles.tempMiniBtn}
-                    onPress={() => updateActiveChar({ pvTemp: Math.max(0, (activeChar.pvTemp || 0) - 1) })}
+                    onPress={() =>
+                      updateVitalsWithUndo(
+                        { pvTemp: Math.max(0, (activeChar.pvTemp || 0) - 1) },
+                        'PV Temp -1'
+                      )
+                    }
                   >
                     <Text style={styles.tempMiniBtnText}>-1</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.tempMiniBtn}
-                    onPress={() => updateActiveChar({ pvTemp: (activeChar.pvTemp || 0) + 1 })}
+                    onPress={() =>
+                      updateVitalsWithUndo({ pvTemp: (activeChar.pvTemp || 0) + 1 }, 'PV Temp +1')
+                    }
                   >
                     <Text style={styles.tempMiniBtnText}>+1</Text>
                   </TouchableOpacity>
                   {(activeChar.pvTemp || 0) > 0 ? (
                     <TouchableOpacity
                       style={[styles.tempMiniBtn, { borderColor: '#EF4444' }]}
-                      onPress={() => updateActiveChar({ pvTemp: 0 })}
+                      onPress={() => updateVitalsWithUndo({ pvTemp: 0 }, 'Zerar PV Temp')}
                     >
                       <Ionicons name="close" size={12} color="#EF4444" />
                     </TouchableOpacity>
@@ -3043,20 +3430,27 @@ export default function CharactersScreen() {
                     </View>
                     <TouchableOpacity
                       style={styles.tempMiniBtn}
-                      onPress={() => updateActiveChar({ pdTemp: Math.max(0, (activeChar.pdTemp || 0) - 1) })}
+                      onPress={() =>
+                        updateVitalsWithUndo(
+                          { pdTemp: Math.max(0, (activeChar.pdTemp || 0) - 1) },
+                          'PD Temp -1'
+                        )
+                      }
                     >
                       <Text style={styles.tempMiniBtnText}>-1</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.tempMiniBtn}
-                      onPress={() => updateActiveChar({ pdTemp: (activeChar.pdTemp || 0) + 1 })}
+                      onPress={() =>
+                        updateVitalsWithUndo({ pdTemp: (activeChar.pdTemp || 0) + 1 }, 'PD Temp +1')
+                      }
                     >
                       <Text style={styles.tempMiniBtnText}>+1</Text>
                     </TouchableOpacity>
                     {(activeChar.pdTemp || 0) > 0 ? (
                       <TouchableOpacity
                         style={[styles.tempMiniBtn, { borderColor: '#EF4444' }]}
-                        onPress={() => updateActiveChar({ pdTemp: 0 })}
+                        onPress={() => updateVitalsWithUndo({ pdTemp: 0 }, 'Zerar PD Temp')}
                       >
                         <Ionicons name="close" size={12} color="#EF4444" />
                       </TouchableOpacity>
@@ -3072,20 +3466,27 @@ export default function CharactersScreen() {
                     </View>
                     <TouchableOpacity
                       style={styles.tempMiniBtn}
-                      onPress={() => updateActiveChar({ peTemp: Math.max(0, (activeChar.peTemp || 0) - 1) })}
+                      onPress={() =>
+                        updateVitalsWithUndo(
+                          { peTemp: Math.max(0, (activeChar.peTemp || 0) - 1) },
+                          'PE Temp -1'
+                        )
+                      }
                     >
                       <Text style={styles.tempMiniBtnText}>-1</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.tempMiniBtn}
-                      onPress={() => updateActiveChar({ peTemp: (activeChar.peTemp || 0) + 1 })}
+                      onPress={() =>
+                        updateVitalsWithUndo({ peTemp: (activeChar.peTemp || 0) + 1 }, 'PE Temp +1')
+                      }
                     >
                       <Text style={styles.tempMiniBtnText}>+1</Text>
                     </TouchableOpacity>
                     {(activeChar.peTemp || 0) > 0 ? (
                       <TouchableOpacity
                         style={[styles.tempMiniBtn, { borderColor: '#EF4444' }]}
-                        onPress={() => updateActiveChar({ peTemp: 0 })}
+                        onPress={() => updateVitalsWithUndo({ peTemp: 0 }, 'Zerar PE Temp')}
                       >
                         <Ionicons name="close" size={12} color="#EF4444" />
                       </TouchableOpacity>
@@ -3234,70 +3635,219 @@ export default function CharactersScreen() {
                 );
               })()}
 
-              {/* Avisos de Condições Vitais de Ordem Paranormal */}
-              {activeChar.pvCurrent <= 0 && (
+              {/* Bônus Acumulados de Interlúdio (Exercitar-se / Ler) */}
+              {((activeChar.interludeExerciseBonusCount || 0) > 0 ||
+                (activeChar.interludeReadBonusCount || 0) > 0) && (
                 <View
                   style={{
-                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                    borderWidth: 1,
-                    borderColor: '#EF4444',
-                    borderRadius: 8,
-                    padding: 8,
-                    marginTop: 8,
                     flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    marginTop: 8,
                   }}
+                  testID="interlude-bonuses-row"
                 >
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={{ color: '#EF4444', fontWeight: '800', fontSize: 12 }}>
-                      ⚠️ MORRENDO (0 PV)
-                    </Text>
-                    <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
-                      Inconsciente! No início de cada rodada, faça teste de Fortitude (DT 20).
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    style={{
-                      backgroundColor: '#EF4444',
-                      paddingHorizontal: 8,
-                      paddingVertical: 5,
-                      borderRadius: 6,
-                    }}
-                    onPress={() => {
-                      const fortitudeEntry = activeChar.skills['Fortitude'] || { degree: 0, bonus: 0 };
-                      const fortitudeItem = itemSkillBonuses.effectiveBonuses['Fortitude'];
-                      const fortPassiveOrSaved = mergePassiveSkillBonus(
-                        fortitudeEntry.bonus || 0,
-                        passiveAbilityBonuses.skillBonuses['Fortitude'] || 0
-                      );
-                      const fortitudeBonus =
-                        (fortitudeEntry.degree || 0) +
-                        fortPassiveOrSaved +
-                        (fortitudeItem?.bonus || 0) +
-                        activeMaskTestBonus;
-                      executeOrPromptPenaltyRoll({
-                        title: 'Teste de Fortitude (Estabilizar / Morrendo)',
-                        attributeKey: 'VIG',
-                        skillName: 'Fortitude',
-                        baseDice:
-                          effectiveStats?.effectiveAttributes.VIG ??
-                          activeChar.attributes.VIG + inventorySummary.attributeBonusesFromItems.VIG,
-                        baseBonus: fortitudeBonus,
-                        baseLabel: `Teste de Fortitude (Estabilizar / Morrendo)${
-                          fortitudeItem
-                            ? ` [Item: +${fortitudeItem.bonus} ${fortitudeItem.sourceItemName}]`
-                            : ''
-                        }${activeMaskTestBonus > 0 ? ' [Forma Suprema: +5]' : ''}`,
-                      });
-                    }}
-                  >
-                    <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>
-                      DT 20
-                    </Text>
-                  </TouchableOpacity>
+                  {(activeChar.interludeExerciseBonusCount || 0) > 0 && (
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: '#10B981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                      }}
+                      onPress={() => {
+                        const nextCount = Math.max(0, (activeChar.interludeExerciseBonusCount || 0) - 1);
+                        const hasTreinamento = (activeChar.abilities || []).some((a) =>
+                          a.name.toLowerCase().includes('treinamento militarizado')
+                        );
+                        const dieFormula = hasTreinamento ? '1d8' : '1d6';
+                        rollFormula(dieFormula, `Bônus Interlúdio — Exercitar-se (${dieFormula})`);
+                        updateActiveChar({ interludeExerciseBonusCount: nextCount });
+                      }}
+                      testID="btn-use-interlude-exercise"
+                    >
+                      <Ionicons name="barbell-outline" size={14} color="#10B981" />
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text }}>
+                        Exercício ({activeChar.interludeExerciseBonusCount}×) — Usar
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  {(activeChar.interludeReadBonusCount || 0) > 0 && (
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: '#38BDF8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                      }}
+                      onPress={() => {
+                        const nextCount = Math.max(0, (activeChar.interludeReadBonusCount || 0) - 1);
+                        rollFormula('1d6', 'Bônus Interlúdio — Ler (1d6)');
+                        updateActiveChar({ interludeReadBonusCount: nextCount });
+                      }}
+                      testID="btn-use-interlude-read"
+                    >
+                      <Ionicons name="book-outline" size={14} color="#38BDF8" />
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text }}>
+                        Leitura +1d6 ({activeChar.interludeReadBonusCount}×) — Usar
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               )}
+
+              {/* Avisos de Condições Vitais de Ordem Paranormal */}
+              {activeChar.pvCurrent <= 0 && (() => {
+                const dyingTurns = Math.min(3, Math.max(0, activeChar.dyingTurns || 0));
+                const medDt = getStabilizeDt(activeChar.dyingStabilizeCount);
+                return (
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                      borderWidth: 1,
+                      borderColor: '#EF4444',
+                      borderRadius: 8,
+                      padding: 10,
+                      marginTop: 8,
+                      gap: 8,
+                    }}
+                    testID="tracker-morrendo"
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: '#EF4444', fontWeight: '900', fontSize: 12 }}>
+                          {dyingTurns >= 3 ? '💀 MORTE (3/3 TURNOS MORRENDO)' : '⚠️ MORRENDO (0 PV)'}
+                        </Text>
+                        <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
+                          Inconsciente! Se iniciar 3 turnos morrendo na cena, morre. Medicina (DT {medDt}) encerra a condição.
+                        </Text>
+                      </View>
+                      <Text
+                        style={{ color: '#EF4444', fontWeight: '900', fontSize: 14 }}
+                        testID="morrendo-turns-count"
+                      >
+                        {dyingTurns}/3
+                      </Text>
+                    </View>
+
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                      {[1, 2, 3].map((pip) => {
+                        const filled = dyingTurns >= pip;
+                        return (
+                          <TouchableOpacity
+                            key={pip}
+                            onPress={() =>
+                              updateActiveChar({ dyingTurns: dyingTurns === pip ? pip - 1 : pip })
+                            }
+                            style={{
+                              width: 26,
+                              height: 26,
+                              borderRadius: 13,
+                              borderWidth: 1.5,
+                              borderColor: '#EF4444',
+                              backgroundColor: filled ? '#EF4444' : 'transparent',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                            testID={`morrendo-pip-${pip}`}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '900', color: filled ? '#FFF' : '#EF4444' }}>
+                              {pip}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                      <TouchableOpacity
+                        style={{
+                          backgroundColor: colors.surface,
+                          borderWidth: 1,
+                          borderColor: '#EF4444',
+                          paddingHorizontal: 8,
+                          paddingVertical: 5,
+                          borderRadius: 6,
+                        }}
+                        onPress={() =>
+                          updateActiveChar({ dyingTurns: Math.min(3, dyingTurns + 1) })
+                        }
+                        testID="btn-morrendo-inc"
+                      >
+                        <Text style={{ color: '#EF4444', fontSize: 11, fontWeight: '800' }}>+1 Turno</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{
+                          backgroundColor: '#EF4444',
+                          paddingHorizontal: 8,
+                          paddingVertical: 5,
+                          borderRadius: 6,
+                        }}
+                        onPress={() => {
+                          const medEntry = activeChar.skills['Medicina'] || { degree: 0, bonus: 0 };
+                          const medItem = itemSkillBonuses.effectiveBonuses['Medicina'];
+                          const medPassive = mergePassiveSkillBonus(
+                            medEntry.bonus || 0,
+                            passiveAbilityBonuses.skillBonuses['Medicina'] || 0
+                          );
+                          const medBonus =
+                            (medEntry.degree || 0) +
+                            medPassive +
+                            (medItem?.bonus || 0) +
+                            activeMaskTestBonus;
+                          const medAttr = passiveAbilityBonuses.skillAttributeOverrides?.['Medicina'] || 'INT';
+                          executeOrPromptPenaltyRoll({
+                            title: `Medicina (Estabilizar Morrendo • DT ${medDt})`,
+                            attributeKey: medAttr,
+                            skillName: 'Medicina',
+                            baseDice:
+                              effectiveStats?.effectiveAttributes[medAttr] ??
+                              activeChar.attributes[medAttr] + inventorySummary.attributeBonusesFromItems[medAttr],
+                            baseBonus: medBonus,
+                            baseLabel: `Medicina (Estabilizar Morrendo • DT ${medDt})`,
+                          });
+                        }}
+                        testID="btn-morrendo-medicina"
+                      >
+                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>
+                          Medicina (DT {medDt})
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{
+                          backgroundColor: '#10B981',
+                          paddingHorizontal: 8,
+                          paddingVertical: 5,
+                          borderRadius: 6,
+                        }}
+                        onPress={() => {
+                          const maxPv = effectiveStats?.effectivePvMax ?? activeChar.pvMax;
+                          updateVitalsWithUndo(
+                            {
+                              pvCurrent: Math.min(maxPv, Math.max(1, activeChar.pvCurrent)),
+                              dyingTurns: 0,
+                              dyingStabilizeCount: (activeChar.dyingStabilizeCount || 0) + 1,
+                            },
+                            'Estabilizar Morrendo'
+                          );
+                        }}
+                        testID="btn-morrendo-stabilize"
+                      >
+                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>
+                          Estabilizar (+1 PV)
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })()}
 
               {activeChar.pvCurrent > 0 &&
                 activeChar.pvCurrent <= Math.floor((effectiveStats?.effectivePvMax ?? activeChar.pvMax) / 2) && (
@@ -3334,89 +3884,385 @@ export default function CharactersScreen() {
                     borderWidth: 1,
                     borderColor: '#A855F7',
                     borderRadius: 8,
-                    padding: 8,
+                    padding: 10,
                     marginTop: 8,
+                    gap: 8,
                   }}
+                  testID={(activeChar.pdCurrent ?? 0) <= 0 ? 'tracker-enlouquecendo' : undefined}
                 >
-                  <Text style={{ color: isDark ? '#C084FC' : '#7E22CE', fontWeight: '800', fontSize: 12 }}>
-                    {(activeChar.pdCurrent ?? 0) <= 0
-                      ? '🧠 DETERMINAÇÃO ZERADA (0 PD)'
-                      : `🧠 DETERMINAÇÃO BAIXA (PD < ${Math.ceil((effectiveStats?.effectivePdMax ?? (activeChar.pdMax ?? 1)) / 2)})`}
-                  </Text>
-                  <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
-                    {(activeChar.pdCurrent ?? 0) <= 0
-                      ? 'Se causada por dano mental, o agente fica Enlouquecendo (ou sofre Efeito de Medo). Gastar PD em habilidades não causa loucura.'
-                      : 'Se causada por dano mental, o agente fica Perturbado. Gastar PD para pagar custos não causa Perturbado.'}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: isDark ? '#C084FC' : '#7E22CE', fontWeight: '800', fontSize: 12 }}>
+                        {(activeChar.pdCurrent ?? 0) <= 0
+                          ? (activeChar.insaneTurns || 0) >= 3
+                            ? '🧠 INSANO / NPC (3/3 TURNOS ENLOUQUECENDO)'
+                            : '🧠 DETERMINAÇÃO ZERADA (0 PD)'
+                          : `🧠 DETERMINAÇÃO BAIXA (PD < ${Math.ceil((effectiveStats?.effectivePdMax ?? (activeChar.pdMax ?? 1)) / 2)})`}
+                      </Text>
+                      <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
+                        {(activeChar.pdCurrent ?? 0) <= 0
+                          ? 'Se causada por dano mental, o agente fica Enlouquecendo (ou sofre Efeito de Medo). Gastar PD em habilidades não causa loucura.'
+                          : 'Se causada por dano mental, o agente fica Perturbado. Gastar PD para pagar custos não causa Perturbado.'}
+                      </Text>
+                    </View>
+                    {(activeChar.pdCurrent ?? 0) <= 0 && (
+                      <Text
+                        style={{ color: isDark ? '#C084FC' : '#7E22CE', fontWeight: '900', fontSize: 14 }}
+                        testID="enlouquecendo-turns-count"
+                      >
+                        {Math.min(3, Math.max(0, activeChar.insaneTurns || 0))}/3
+                      </Text>
+                    )}
+                  </View>
+
+                  {(activeChar.pdCurrent ?? 0) <= 0 && (() => {
+                    const insaneTurns = Math.min(3, Math.max(0, activeChar.insaneTurns || 0));
+                    const calmDt = getCalmDownDt(activeChar.insaneCalmCount);
+                    return (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                        {[1, 2, 3].map((pip) => {
+                          const filled = insaneTurns >= pip;
+                          return (
+                            <TouchableOpacity
+                              key={pip}
+                              onPress={() =>
+                                updateActiveChar({ insaneTurns: insaneTurns === pip ? pip - 1 : pip })
+                              }
+                              style={{
+                                width: 26,
+                                height: 26,
+                                borderRadius: 13,
+                                borderWidth: 1.5,
+                                borderColor: '#A855F7',
+                                backgroundColor: filled ? '#A855F7' : 'transparent',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                              testID={`enlouquecendo-pip-${pip}`}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '900', color: filled ? '#FFF' : '#A855F7' }}>
+                                {pip}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                        <TouchableOpacity
+                          style={{
+                            backgroundColor: colors.surface,
+                            borderWidth: 1,
+                            borderColor: '#A855F7',
+                            paddingHorizontal: 8,
+                            paddingVertical: 5,
+                            borderRadius: 6,
+                          }}
+                          onPress={() => updateActiveChar({ insaneTurns: Math.min(3, insaneTurns + 1) })}
+                          testID="btn-enlouquecendo-inc"
+                        >
+                          <Text style={{ color: isDark ? '#C084FC' : '#7E22CE', fontSize: 11, fontWeight: '800' }}>
+                            +1 Turno
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={{
+                            backgroundColor: '#A855F7',
+                            paddingHorizontal: 8,
+                            paddingVertical: 5,
+                            borderRadius: 6,
+                          }}
+                          onPress={() => {
+                            const dipEntry = activeChar.skills['Diplomacia'] || { degree: 0, bonus: 0 };
+                            const dipItem = itemSkillBonuses.effectiveBonuses['Diplomacia'];
+                            const dipPassive = mergePassiveSkillBonus(
+                              dipEntry.bonus || 0,
+                              passiveAbilityBonuses.skillBonuses['Diplomacia'] || 0
+                            );
+                            const dipBonus =
+                              (dipEntry.degree || 0) +
+                              dipPassive +
+                              (dipItem?.bonus || 0) +
+                              activeMaskTestBonus;
+                            const dipAttr = passiveAbilityBonuses.skillAttributeOverrides?.['Diplomacia'] || 'PRE';
+                            executeOrPromptPenaltyRoll({
+                              title: `Diplomacia (Acalmar • DT ${calmDt})`,
+                              attributeKey: dipAttr,
+                              skillName: 'Diplomacia',
+                              baseDice:
+                                effectiveStats?.effectiveAttributes[dipAttr] ??
+                                activeChar.attributes[dipAttr] + inventorySummary.attributeBonusesFromItems[dipAttr],
+                              baseBonus: dipBonus,
+                              baseLabel: `Diplomacia (Acalmar • DT ${calmDt})`,
+                            });
+                          }}
+                          testID="btn-enlouquecendo-diplomacia"
+                        >
+                          <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>
+                            Diplomacia (DT {calmDt})
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={{
+                            backgroundColor: '#10B981',
+                            paddingHorizontal: 8,
+                            paddingVertical: 5,
+                            borderRadius: 6,
+                          }}
+                          onPress={() => {
+                            const maxPd = effectiveStats?.effectivePdMax ?? (activeChar.pdMax ?? 1);
+                            updateVitalsWithUndo(
+                              {
+                                pdCurrent: Math.min(maxPd, Math.max(1, activeChar.pdCurrent ?? 0)),
+                                insaneTurns: 0,
+                                insaneCalmCount: (activeChar.insaneCalmCount || 0) + 1,
+                              },
+                              'Acalmar (PD)'
+                            );
+                          }}
+                          testID="btn-enlouquecendo-calm"
+                        >
+                          <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>
+                            Acalmar (+1 PD)
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })()}
                 </View>
               )}
 
-              {!activeChar.useDeterminationPoints && activeChar.sanCurrent <= 0 && (
-                <View
-                  style={{
-                    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-                    borderWidth: 1,
-                    borderColor: '#38BDF8',
-                    borderRadius: 8,
-                    padding: 8,
-                    marginTop: 8,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 12 }}>
-                      🧠 ENLOUQUECENDO (0 SAN)
-                    </Text>
-                    <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
-                      Sanidade zerada! Faça teste de Vontade no início do seu turno.
-                    </Text>
+              {!activeChar.useDeterminationPoints && activeChar.sanCurrent <= 0 && (() => {
+                const insaneTurns = Math.min(3, Math.max(0, activeChar.insaneTurns || 0));
+                const calmDt = getCalmDownDt(activeChar.insaneCalmCount);
+                return (
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(56, 189, 248, 0.15)',
+                      borderWidth: 1,
+                      borderColor: '#38BDF8',
+                      borderRadius: 8,
+                      padding: 10,
+                      marginTop: 8,
+                      gap: 8,
+                    }}
+                    testID="tracker-enlouquecendo"
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: '#38BDF8', fontWeight: '900', fontSize: 12 }}>
+                          {insaneTurns >= 3
+                            ? '🧠 INSANO / NPC (3/3 TURNOS ENLOUQUECENDO)'
+                            : '🧠 ENLOUQUECENDO (0 SAN)'}
+                        </Text>
+                        <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
+                          Sanidade zerada! Se iniciar 3 turnos enlouquecendo na cena, torna-se NPC. Diplomacia (DT {calmDt}) acalma.
+                        </Text>
+                      </View>
+                      <Text
+                        style={{ color: '#38BDF8', fontWeight: '900', fontSize: 14 }}
+                        testID="enlouquecendo-turns-count"
+                      >
+                        {insaneTurns}/3
+                      </Text>
+                    </View>
+
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                      {[1, 2, 3].map((pip) => {
+                        const filled = insaneTurns >= pip;
+                        return (
+                          <TouchableOpacity
+                            key={pip}
+                            onPress={() =>
+                              updateActiveChar({ insaneTurns: insaneTurns === pip ? pip - 1 : pip })
+                            }
+                            style={{
+                              width: 26,
+                              height: 26,
+                              borderRadius: 13,
+                              borderWidth: 1.5,
+                              borderColor: '#38BDF8',
+                              backgroundColor: filled ? '#38BDF8' : 'transparent',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                            testID={`enlouquecendo-pip-${pip}`}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '900', color: filled ? '#000' : '#38BDF8' }}>
+                              {pip}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                      <TouchableOpacity
+                        style={{
+                          backgroundColor: colors.surface,
+                          borderWidth: 1,
+                          borderColor: '#38BDF8',
+                          paddingHorizontal: 8,
+                          paddingVertical: 5,
+                          borderRadius: 6,
+                        }}
+                        onPress={() => updateActiveChar({ insaneTurns: Math.min(3, insaneTurns + 1) })}
+                        testID="btn-enlouquecendo-inc"
+                      >
+                        <Text style={{ color: '#38BDF8', fontSize: 11, fontWeight: '800' }}>+1 Turno</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{
+                          backgroundColor: '#38BDF8',
+                          paddingHorizontal: 8,
+                          paddingVertical: 5,
+                          borderRadius: 6,
+                        }}
+                        onPress={() => {
+                          const dipEntry = activeChar.skills['Diplomacia'] || { degree: 0, bonus: 0 };
+                          const dipItem = itemSkillBonuses.effectiveBonuses['Diplomacia'];
+                          const dipPassive = mergePassiveSkillBonus(
+                            dipEntry.bonus || 0,
+                            passiveAbilityBonuses.skillBonuses['Diplomacia'] || 0
+                          );
+                          const dipBonus =
+                            (dipEntry.degree || 0) +
+                            dipPassive +
+                            (dipItem?.bonus || 0) +
+                            activeMaskTestBonus;
+                          const dipAttr = passiveAbilityBonuses.skillAttributeOverrides?.['Diplomacia'] || 'PRE';
+                          executeOrPromptPenaltyRoll({
+                            title: `Diplomacia (Acalmar • DT ${calmDt})`,
+                            attributeKey: dipAttr,
+                            skillName: 'Diplomacia',
+                            baseDice:
+                              effectiveStats?.effectiveAttributes[dipAttr] ??
+                              activeChar.attributes[dipAttr] + inventorySummary.attributeBonusesFromItems[dipAttr],
+                            baseBonus: dipBonus,
+                            baseLabel: `Diplomacia (Acalmar • DT ${calmDt})`,
+                          });
+                        }}
+                        testID="btn-enlouquecendo-diplomacia"
+                      >
+                        <Text style={{ color: '#000', fontSize: 11, fontWeight: '800' }}>
+                          Diplomacia (DT {calmDt})
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{
+                          backgroundColor: '#10B981',
+                          paddingHorizontal: 8,
+                          paddingVertical: 5,
+                          borderRadius: 6,
+                        }}
+                        onPress={() => {
+                          const maxSan = effectiveStats?.effectiveSanMax ?? activeChar.sanMax;
+                          updateVitalsWithUndo(
+                            {
+                              sanCurrent: Math.min(maxSan, Math.max(1, activeChar.sanCurrent)),
+                              insaneTurns: 0,
+                              insaneCalmCount: (activeChar.insaneCalmCount || 0) + 1,
+                            },
+                            'Acalmar (SAN)'
+                          );
+                        }}
+                        testID="btn-enlouquecendo-calm"
+                      >
+                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>
+                          Acalmar (+1 SAN)
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
+                );
+              })()}
+
+              {/* Seletor de Condições Ativas da Ficha */}
+              <View
+                style={{
+                  marginTop: 10,
+                  padding: 10,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor:
+                    (effectiveStats?.activeConditionsSummary.directIds.length || 0) > 0
+                      ? 'rgba(239, 68, 68, 0.5)'
+                      : colors.border,
+                  backgroundColor: colors.surfaceElevated,
+                  gap: 8,
+                }}
+                testID="active-conditions-section"
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>
+                    Condições Ativas ({effectiveStats?.activeConditionsSummary.directIds.length || 0})
+                  </Text>
                   <TouchableOpacity
                     style={{
-                      backgroundColor: '#38BDF8',
-                      paddingHorizontal: 8,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      backgroundColor: colors.primarySoft,
+                      borderWidth: 1,
+                      borderColor: colors.primary,
+                      borderRadius: 7,
+                      paddingHorizontal: 9,
                       paddingVertical: 5,
-                      borderRadius: 6,
                     }}
-                    onPress={() => {
-                      const vontadeEntry = activeChar.skills['Vontade'] || { degree: 0, bonus: 0 };
-                      const vontadeItem = itemSkillBonuses.effectiveBonuses['Vontade'];
-                      const vontPassiveOrSaved = mergePassiveSkillBonus(
-                        vontadeEntry.bonus || 0,
-                        passiveAbilityBonuses.skillBonuses['Vontade'] || 0
-                      );
-                      const vontadeBonus =
-                        (vontadeEntry.degree || 0) +
-                        vontPassiveOrSaved +
-                        (vontadeItem?.bonus || 0) +
-                        activeMaskTestBonus;
-                      const vontadeAttrKey =
-                        passiveAbilityBonuses.skillAttributeOverrides?.['Vontade'] || 'PRE';
-                      executeOrPromptPenaltyRoll({
-                        title: 'Teste de Vontade (Resistir à Loucura)',
-                        attributeKey: vontadeAttrKey,
-                        skillName: 'Vontade',
-                        baseDice:
-                          effectiveStats?.effectiveAttributes[vontadeAttrKey] ??
-                          activeChar.attributes[vontadeAttrKey] +
-                            inventorySummary.attributeBonusesFromItems[vontadeAttrKey],
-                        baseBonus: vontadeBonus,
-                        baseLabel: `Teste de Vontade (Resistir à Loucura)${
-                          vontadeItem
-                            ? ` [Item: +${vontadeItem.bonus} ${vontadeItem.sourceItemName}]`
-                            : ''
-                        }${activeMaskTestBonus > 0 ? ' [Forma Suprema: +5]' : ''}`,
-                      });
-                    }}
+                    onPress={() => setConditionsModalVisible(true)}
+                    testID="btn-open-conditions-modal"
                   >
-                    <Text style={{ color: '#000', fontSize: 11, fontWeight: '800' }}>
-                      Rolar Vontade
+                    <Ionicons name="medkit-outline" size={13} color={colors.primary} />
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>
+                      + Condições
                     </Text>
                   </TouchableOpacity>
                 </View>
-              )}
+
+                {(effectiveStats?.activeConditionsSummary.directIds.length || 0) > 0 ? (
+                  <>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {effectiveStats!.activeConditionsSummary.directIds.map((cId) => {
+                        const def = getConditionDef(cId);
+                        return (
+                          <TouchableOpacity
+                            key={cId}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 4,
+                              paddingHorizontal: 8,
+                              paddingVertical: 4,
+                              borderRadius: 7,
+                              borderWidth: 1,
+                              borderColor: '#EF4444',
+                              backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                            }}
+                            onPress={() =>
+                              updateActiveChar({
+                                activeConditions: toggleOrEscalateCondition(
+                                  activeChar.activeConditions,
+                                  cId,
+                                  'toggle'
+                                ),
+                              })
+                            }
+                            testID={`active-condition-chip-${cId}`}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? '#FCA5A5' : '#B91C1C' }}>
+                              {def?.name || cId}
+                            </Text>
+                            <Ionicons name="close-circle" size={13} color="#EF4444" />
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    {effectiveStats!.activeConditionsSummary.summaryTags.length > 0 && (
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textSecondary }}>
+                        Efeitos: {effectiveStats!.activeConditionsSummary.summaryTags.join(' • ')}
+                      </Text>
+                    )}
+                  </>
+                ) : (
+                  <Text style={{ fontSize: 11, color: colors.textMuted }}>
+                    Nenhuma condição ativa no momento.
+                  </Text>
+                )}
+              </View>
             </View>
 
             {/* Defesa, Proteção & Resistências (Da ficha oficial) */}
@@ -3515,6 +4361,12 @@ export default function CharactersScreen() {
                       : ''}
                     {(effectiveStats?.weaponReactionBonuses.defenseBonus || 0) > 0
                       ? ` + Arma (${effectiveStats?.weaponReactionBonuses.defenseBonus})`
+                      : ''}
+                    {(effectiveStats?.conditionDefensePenalty || 0) !== 0
+                      ? ` ${effectiveStats!.conditionDefensePenalty}`
+                      : ''}
+                    {effectiveStats?.activeConditionsSummary.defenseNotes.length
+                      ? ` • ${effectiveStats.activeConditionsSummary.defenseNotes.join(', ')}`
                       : ''}
                   </Text>
                 </View>
@@ -4094,6 +4946,51 @@ export default function CharactersScreen() {
               </TouchableOpacity>
             </View>
 
+            {(activeChar.attacks || []).some((a) => {
+              const cw = a.customWeaponId
+                ? customWeapons.find((w) => w.id === a.customWeaponId)
+                : undefined;
+              return attackUsesAmmo(a, cw);
+            }) && (
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  alignSelf: 'flex-start',
+                  gap: 6,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.surfaceElevated,
+                  marginBottom: 10,
+                }}
+                onPress={() => {
+                  const nextMap: Record<string, SceneAmmoTracker> = {};
+                  for (const atkItem of activeChar.attacks || []) {
+                    const cw = atkItem.customWeaponId
+                      ? customWeapons.find((w) => w.id === atkItem.customWeaponId)
+                      : undefined;
+                    if (!attackUsesAmmo(atkItem, cw)) continue;
+                    const cur = getAttackAmmoTracker(atkItem);
+                    nextMap[atkItem.id] = {
+                      ...cur,
+                      sceneLoaded: false,
+                      shotsUsed: 0,
+                    };
+                  }
+                  updateActiveChar({ sceneAmmoByAttackId: nextMap });
+                }}
+                testID="btn-reset-scene-ammo"
+              >
+                <Ionicons name="refresh-outline" size={14} color={colors.primary} />
+                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text }}>
+                  Nova Cena (Resetar Munição)
+                </Text>
+              </TouchableOpacity>
+            )}
+
             {isLaminaMalditaActive && (
               <TouchableOpacity
                 style={{
@@ -4358,6 +5255,118 @@ export default function CharactersScreen() {
                         Especial: {atk.special}
                       </Text>
                     ) : null}
+
+                    {attackUsesAmmo(atk, linkedWeapon) && (() => {
+                      const ammoTracker = getAttackAmmoTracker(atk);
+                      const updateAmmo = (patchTracker: Partial<SceneAmmoTracker>) => {
+                        updateActiveChar({
+                          sceneAmmoByAttackId: {
+                            ...(activeChar.sceneAmmoByAttackId || {}),
+                            [atk.id]: {
+                              ...ammoTracker,
+                              ...patchTracker,
+                            },
+                          },
+                        });
+                      };
+                      return (
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: 8,
+                            marginBottom: 8,
+                            padding: 8,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            borderColor: ammoTracker.sceneLoaded ? '#10B981' : colors.border,
+                            backgroundColor: ammoTracker.sceneLoaded
+                              ? 'rgba(16, 185, 129, 0.1)'
+                              : colors.surfaceElevated,
+                          }}
+                          testID={`sheet-attack-ammo-${atk.id}`}
+                        >
+                          <TouchableOpacity
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              updateAmmo({ sceneLoaded: !ammoTracker.sceneLoaded });
+                            }}
+                          >
+                            <Ionicons
+                              name={ammoTracker.sceneLoaded ? 'checkmark-circle' : 'ellipse-outline'}
+                              size={15}
+                              color={ammoTracker.sceneLoaded ? '#10B981' : '#F59E0B'}
+                            />
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: '800',
+                                color: ammoTracker.sceneLoaded ? '#10B981' : '#F59E0B',
+                              }}
+                            >
+                              {ammoTracker.sceneLoaded ? 'Cena Carregada ✓' : 'Carregar Cena'}
+                            </Text>
+                          </TouchableOpacity>
+
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <TouchableOpacity
+                              style={styles.tempMiniBtn}
+                              onPress={(e) => {
+                                e.stopPropagation?.();
+                                updateAmmo({
+                                  packsRemaining: Math.max(0, ammoTracker.packsRemaining - 1),
+                                });
+                              }}
+                            >
+                              <Text style={styles.tempMiniBtnText}>-</Text>
+                            </TouchableOpacity>
+                            <Text
+                              style={{ fontSize: 11, fontWeight: '800', color: colors.text }}
+                              testID={`sheet-attack-ammo-count-${atk.id}`}
+                            >
+                              {ammoTracker.packsRemaining} pac.
+                            </Text>
+                            <TouchableOpacity
+                              style={styles.tempMiniBtn}
+                              onPress={(e) => {
+                                e.stopPropagation?.();
+                                updateAmmo({
+                                  packsRemaining: ammoTracker.packsRemaining + 1,
+                                });
+                              }}
+                            >
+                              <Text style={styles.tempMiniBtnText}>+</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={{
+                                backgroundColor:
+                                  ammoTracker.packsRemaining > 0 ? colors.primary : colors.border,
+                                borderRadius: 6,
+                                paddingHorizontal: 8,
+                                paddingVertical: 4,
+                              }}
+                              disabled={ammoTracker.packsRemaining <= 0}
+                              onPress={(e) => {
+                                e.stopPropagation?.();
+                                if (ammoTracker.packsRemaining <= 0) return;
+                                updateAmmo({
+                                  packsRemaining: ammoTracker.packsRemaining - 1,
+                                  sceneLoaded: true,
+                                });
+                              }}
+                              testID={`btn-ammo-use-scene-${atk.id}`}
+                            >
+                              <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '800' }}>
+                                Usar 1 Pacote (Cena)
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      );
+                    })()}
 
                     <TouchableOpacity
                       style={styles.prepareAttackBtn}
@@ -7664,6 +8673,22 @@ export default function CharactersScreen() {
         character={activeChar}
         onClose={() => setProtectionModalVisible(false)}
         onApply={handleApplyProtections}
+      />
+
+      <InterludeModal
+        visible={interludeModalVisible}
+        character={activeChar}
+        effectiveStats={effectiveStats}
+        getEntityById={getEntityById}
+        onClose={() => setInterludeModalVisible(false)}
+        onApply={handleApplyInterlude}
+      />
+
+      <ConditionsModal
+        visible={conditionsModalVisible}
+        activeConditionIds={activeChar.activeConditions || []}
+        onChangeConditions={(nextIds) => updateActiveChar({ activeConditions: nextIds })}
+        onClose={() => setConditionsModalVisible(false)}
       />
 
       {/* Modal de Compartilhamento de Ficha de Agente */}

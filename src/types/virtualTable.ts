@@ -1,4 +1,8 @@
 import { CharacterSheet, ParanormalElement } from './compendium';
+import {
+  applyConditionDisplacement,
+  summarizeActiveConditions,
+} from '../utils/conditionsEffects';
 
 export type TableRole = 'master' | 'player' | 'spectator';
 
@@ -151,6 +155,25 @@ export function snapshotFromSheet(sheet: CharacterSheet): TableAgentSnapshot {
     conditions.push('Enlouquecendo');
   }
 
+  const condSummary = summarizeActiveConditions(sheet.activeConditions);
+  for (const cName of condSummary.displayNames) {
+    if (!conditions.includes(cName)) {
+      conditions.push(cName);
+    }
+  }
+
+  const baseDefense = 10 + (sheet.attributes?.AGI || 0) + (sheet.defenseBonus || 0);
+  const defense = Math.max(0, baseDefense + condSummary.defenseDelta);
+
+  let effectiveDisplacement = sheet.displacement || '9m';
+  if (condSummary.displacementMode !== 'normal') {
+    const m = effectiveDisplacement.match(/^(-?\d+(?:[.,]\d+)?)\s*m/i);
+    const baseMeters = m ? parseFloat(m[1].replace(',', '.')) : 9;
+    const adj = applyConditionDisplacement(baseMeters, condSummary.displacementMode);
+    const adjStr = Number.isInteger(adj) ? String(adj) : String(adj).replace('.', ',');
+    effectiveDisplacement = `${adjStr}m`;
+  }
+
   return {
     id: sheet.id,
     name: sheet.name,
@@ -167,9 +190,9 @@ export function snapshotFromSheet(sheet: CharacterSheet): TableAgentSnapshot {
     useDeterminationPoints: Boolean(sheet.useDeterminationPoints),
     pdCurrent: sheet.pdCurrent,
     pdMax: sheet.pdMax,
-    defense: 10 + (sheet.attributes?.AGI || 0) + (sheet.defenseBonus || 0),
+    defense,
     conditions,
-    displacement: sheet.displacement || '9m',
+    displacement: effectiveDisplacement,
     updatedAt: new Date().toISOString(),
   };
 }

@@ -459,6 +459,12 @@ export type CharacterRank =
   | 'Oficial de Operações'
   | 'Agente de Elite';
 
+export interface SceneAmmoTracker {
+  packsRemaining: number;
+  sceneLoaded: boolean;
+  shotsUsed?: number;
+}
+
 export interface CharacterSheet {
   id: string;
   name: string;
@@ -537,6 +543,14 @@ export interface CharacterSheet {
   repulsoraBlockActive?: boolean;
   performaticoEnsaioActive?: boolean;
   performaticoRitmoContagianteActive?: boolean;
+  activeConditions?: string[];
+  dyingTurns?: number; // 0 a 3 (turnos iniciados Morrendo na cena atual)
+  insaneTurns?: number; // 0 a 3 (turnos iniciados Enlouquecendo na cena atual)
+  dyingStabilizeCount?: number; // Quantas vezes estabilizado na cena (DT Medicina = 20 + 5*N)
+  insaneCalmCount?: number; // Quantas vezes acalmado na cena (DT Diplomacia = 20 + 5*N)
+  sceneAmmoByAttackId?: Record<string, SceneAmmoTracker>;
+  interludeExerciseBonusCount?: number; // Bônus +1d6/+1d8 de Exercitar-se acumulados (máx. VIG)
+  interludeReadBonusCount?: number; // Bônus +1d6 de Ler acumulados (máx. INT)
   notes: string;
   updatedAt: string;
 }

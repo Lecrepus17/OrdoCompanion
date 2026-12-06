@@ -10,8 +10,14 @@ import {
   resolveProtectionInventoryEntry,
 } from './protections';
 import { hasWeaponCompensador } from './weapons';
+import { getConditionRollPenalties } from './conditionsEffects';
 
-export type RollPenaltyId = 'heavy_armor' | 'overload' | 'missing_kit' | 'rajada';
+export type RollPenaltyId =
+  | 'heavy_armor'
+  | 'overload'
+  | 'missing_kit'
+  | 'rajada'
+  | `condition_${string}`;
 
 export interface RollPenaltyOption {
   id: RollPenaltyId;
@@ -32,6 +38,8 @@ export interface RollPenaltyDetectionInput {
   ownedKits: string[];
   hasRajada?: boolean;
   hasCompensador?: boolean;
+  isAttackRoll?: boolean;
+  isMeleeAttack?: boolean;
 }
 
 export interface RollPenaltyResolution {
@@ -154,6 +162,25 @@ export function detectApplicableRollPenalties(
         defaultChecked: true,
       });
     }
+  }
+
+  // 4. Condições Ativas da Ficha (Livro Base v1.3 p. 320–321)
+  const conditionPenalties = getConditionRollPenalties(character.activeConditions, {
+    attributeKey,
+    skillName,
+    isAttackRoll: input.isAttackRoll,
+    isMeleeAttack: input.isMeleeAttack,
+  });
+  for (const cp of conditionPenalties) {
+    penalties.push({
+      id: `condition_${cp.conditionId}`,
+      label: cp.label,
+      shortTag: cp.shortTag,
+      description: cp.description,
+      diceDelta: cp.diceDelta,
+      bonusDelta: cp.bonusDelta,
+      defaultChecked: true,
+    });
   }
 
   return { penalties, exemptions };
