@@ -12,6 +12,17 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ 1. Preparação da Release v1.8.0-beta.2 (versionCode 17):
+```bash
+git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(release): prepara versao v1.8.0-beta.2 (versionCode 17)" \
+  -m "- Atualiza versao em package.json, app.json e version.json para 1.8.0-beta.2" \
+  -m "- Incrementa android.versionCode para 17 em app.json" \
+  -m "- Gera docs/RELEASE_NOTES.md e arquiva notas da v1.8.0-beta.2 em docs/HISTORICO_RELEASES.md" \
+  -m "- Reseta docs/ATUALIZACOES_PENDENTES.md para o proximo ciclo e atualiza docs/COMMITS_PENDENTES.md"
+git tag v1.8.0-beta.2
+```
+
 ### ✅ Lote 3 — G.L.I.T.C.H. Multi-Conversas & Variantes Claro/Escuro para Todos os Temas (`SOL-MEL-001` + `SOL-MEL-002`):
 - **Título**: `feat(privacy,security,a11y,ai,theme): implementa LGPD, hardening, WCAG 2.1, multi-conversas GLITCH e 6 temas claro-escuro`
 - **Resumo**: Consolida adequação LGPD (`SOL-ERR-001`), hardening mobile/Web/Edge (`SOL-ERR-002`), acessibilidade WCAG 2.1 (`SOL-ERR-003`), G.L.I.T.C.H. multi-conversas (`SOL-MEL-001` até 8 threads/100 msgs + botão Ir para o fim) e variantes Claro/Escuro calibradas para todos os 6 temas (`SOL-MEL-002`).
