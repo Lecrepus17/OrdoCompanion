@@ -253,6 +253,8 @@ export default function TableScreen() {
                     { text: 'Sair', style: 'destructive', onPress: () => leaveVirtualTable() },
                   ]);
                 }}
+                accessibilityRole="button"
+                accessibilityLabel="Desconectar da Mesa Virtual"
               >
                 <Ionicons name="exit-outline" size={16} color="#EF4444" />
                 <Text style={styles.leaveBtnText}>Sair</Text>
@@ -1050,12 +1052,21 @@ export default function TableScreen() {
       )}
 
       {/* Modal de Configuração de Conexão Supabase */}
-      <Modal visible={configModalVisible} transparent animationType="fade">
+      <Modal
+        visible={configModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfigModalVisible(false)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Configurações de Conexão</Text>
-              <TouchableOpacity onPress={() => setConfigModalVisible(false)}>
+              <TouchableOpacity
+                onPress={() => setConfigModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar configurações de conexão"
+              >
                 <Ionicons name="close" size={22} color={colors.text} />
               </TouchableOpacity>
             </View>
@@ -1089,12 +1100,16 @@ export default function TableScreen() {
               <TouchableOpacity
                 style={[styles.outlineBtn, { flex: 1 }]}
                 onPress={() => setConfigModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancelar configurações de conexão"
               >
                 <Text style={styles.outlineBtnText}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.primaryBtn, { flex: 1 }]}
                 onPress={handleSaveConfig}
+                accessibilityRole="button"
+                accessibilityLabel="Salvar configurações de conexão"
               >
                 <Text style={styles.primaryBtnText}>Salvar</Text>
               </TouchableOpacity>
@@ -1104,12 +1119,21 @@ export default function TableScreen() {
       </Modal>
 
       {/* Modal de Adicionar Monstro ao Combate */}
-      <Modal visible={addMonsterModalVisible} transparent animationType="fade">
+      <Modal
+        visible={addMonsterModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAddMonsterModalVisible(false)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Adicionar Ameaça ao Combate</Text>
-              <TouchableOpacity onPress={() => setAddMonsterModalVisible(false)}>
+              <TouchableOpacity
+                onPress={() => setAddMonsterModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar adicionar ameaça"
+              >
                 <Ionicons name="close" size={22} color={colors.text} />
               </TouchableOpacity>
             </View>
@@ -1148,12 +1172,16 @@ export default function TableScreen() {
               <TouchableOpacity
                 style={[styles.outlineBtn, { flex: 1 }]}
                 onPress={() => setAddMonsterModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancelar adição de ameaça"
               >
                 <Text style={styles.outlineBtnText}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.primaryBtn, { flex: 1, backgroundColor: '#EF4444' }]}
                 onPress={handleAddCustomMonsterToCombat}
+                accessibilityRole="button"
+                accessibilityLabel="Adicionar ameaça ao combate"
               >
                 <Text style={styles.primaryBtnText}>Adicionar</Text>
               </TouchableOpacity>

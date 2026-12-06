@@ -1,10 +1,11 @@
 # Termos de Serviço — Ordo Companion
 
-**Última atualização:** 20 de novembro de 2026  
+**Última atualização:** 06 de dezembro de 2026  
 **Aplicativo:** Ordo Companion (Android, Web e Desktop PWA)  
-**Contato do Desenvolvedor:** `pedro.eduardo1777@gmail.com`
+**Contato do Desenvolvedor:** `pedro.eduardo1777@gmail.com`  
+**URL Pública:** `https://ordo-companion.expo.app/terms`
 
-Ao baixar, instalar ou utilizar o **Ordo Companion**, você concorda com os seguintes Termos de Serviço.
+Ao baixar, instalar ou utilizar o **Ordo Companion**, você concorda com os seguintes Termos de Serviço e declara ciência da nossa [Política de Privacidade (LGPD)](https://ordo-companion.expo.app/privacy).
 
 ---
 
@@ -16,10 +17,11 @@ Ao baixar, instalar ou utilizar o **Ordo Companion**, você concorda com os segu
 
 ---
 
-## 2. Licença de Uso
+## 2. Licença de Uso e Faixa Etária
 
 * É concedido a você o direito pessoal, não exclusivo e não comercial de utilizar o Ordo Companion em seus dispositivos (Android, navegador Web e Desktop PWA) para fins de entretenimento e organização de partidas de RPG.
-* É proibido utilizar o aplicativo ou sua infraestrutura de suporte/mesa virtual para fins ilícitos, envio de spam, ataques automatizados ou tentativas de violação de acesso a dados de outros usuários.
+* Caso seja menor de 18 anos, o uso do aplicativo — especialmente integrações opcionais online (Google Drive, IA externa, Mesa Virtual e Central de Suporte) — deve ocorrer com ciência e autorização de seus pais ou responsáveis legais.
+* É proibido utilizar o aplicativo ou sua infraestrutura de suporte/mesa virtual para fins ilícitos, envio de spam, assédio, compartilhamento de dados pessoais de terceiros sem autorização, ataques automatizados ou tentativas de violação de acesso.
 
 ---
 
@@ -27,13 +29,13 @@ Ao baixar, instalar ou utilizar o **Ordo Companion**, você concorda com os segu
 
 * **Fichas, Campanhas e Homebrews:** Você é o único responsável pelo conteúdo personalizado (fichas, textos, campanhas, ameaças e itens homebrew) que cria, armazena ou compartilha por meio do aplicativo ou de salas na Mesa Virtual.
 * **Arquivos PDF:** O aplicativo permite importar e visualizar arquivos PDF pessoais localmente ou na sua própria pasta privada do Google Drive (`appDataFolder`). Você declara possuir o direito legítimo de acesso aos arquivos PDF que carregar no aplicativo. O desenvolvedor não hospeda nem distribui conteúdo protegido de terceiros de forma pública.
-* **Backup de Dados:** Embora o Ordo Companion utilize arquitetura Offline-First e recursos opcionais de sincronização no Google Drive pessoal, recomenda-se exportar periodicamente uma cópia de backup em JSON pela aba *Perfil ➔ Nuvem*.
+* **Backup e Exclusão de Dados:** Embora o Ordo Companion utilize arquitetura Offline-First e recursos opcionais de sincronização no Google Drive pessoal, recomenda-se exportar periodicamente uma cópia de backup em JSON pela aba *Perfil ➔ Nuvem*. Você pode apagar todos os dados locais ou seu backup remoto no Drive a qualquer momento conforme descrito na [Política de Privacidade](https://ordo-companion.expo.app/privacy).
 
 ---
 
-## 4. Serviços de Terceiros
+## 4. Serviços de Terceiros e Privacidade (LGPD)
 
-Recursos opcionais do aplicativo dependem de serviços externos (como **Google Drive OAuth 2.0**, **Supabase Realtime** para Mesa Virtual e provedores de IA configurados pelo usuário). O uso dessas integrações está sujeito também aos termos e disponibilidade dos respectivos provedores.
+Recursos opcionais do aplicativo dependem de serviços externos (como **Google Drive OAuth 2.0**, **Supabase Realtime** para Mesa Virtual, **Discord** para Central de Suporte e provedores de IA configurados pelo usuário). O tratamento de dados pessoais nesses fluxos segue integralmente a nossa **Política de Privacidade (LGPD — Lei nº 13.709/2018)** e também está sujeito aos termos e disponibilidade dos respectivos provedores.
 
 ---
 
@@ -48,5 +50,5 @@ Recursos opcionais do aplicativo dependem de serviços externos (como **Google D
 
 Estes Termos de Serviço podem ser atualizados periodicamente para refletir evoluções do aplicativo. O uso continuado após atualizações representa concordância com a versão vigente.
 
-Dúvidas, relatos de problemas ou solicitações podem ser enviados para:  
+Dúvidas, relatos de problemas ou solicitações relacionadas à privacidade/LGPD podem ser enviados para:  
 📧 **`pedro.eduardo1777@gmail.com`**

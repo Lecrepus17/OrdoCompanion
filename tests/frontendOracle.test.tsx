@@ -5,14 +5,15 @@ import React, { act } from 'react';
 import OracleScreen from '../src/app/(tabs)/oracle';
 import { AiChatMessageItem } from '../src/components/AiChatMessageItem';
 import { AiConfigModal } from '../src/components/AiConfigModal';
-import { DEFAULT_AI_CONFIG } from '../src/types/ai';
+import { AI_STORAGE_KEYS, DEFAULT_AI_CONFIG } from '../src/types/ai';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   renderWithProviders,
   cleanup,
   fireClick,
   changeInputText,
 } from './frontendTestUtils';
-import { setMobilePlatform } from './setup';
+import { resetMockStorage, setMobilePlatform, setMockWindowConfirm } from './setup';
 
 describe('Frontend - Tela do Oráculo G.L.I.T.C.H. (oracle.tsx)', () => {
   beforeEach(async () => {
@@ -472,5 +473,152 @@ $$\\text{Dano Final Brutal: } 9d8+6$$ [Aba: dice]`,
     assert.ok(savedConfig);
     assert.equal(savedConfig.relicPersona, 'anfitriao');
     assert.equal(savedConfig.roleplayMode, true);
+  });
+
+  test('OracleScreen deve migrar histórico legado CHAT_HISTORY para multi-conversas ao montar', async () => {
+    await AsyncStorage.setItem(
+      AI_STORAGE_KEYS.CHAT_HISTORY,
+      JSON.stringify([
+        {
+          id: 'legacy_u1',
+          role: 'user',
+          content: 'Pergunta legada sobre Ocultista',
+          timestamp: '11:10',
+        },
+        {
+          id: 'legacy_a1',
+          role: 'assistant',
+          content: 'Resposta legada preservada.',
+          timestamp: '11:11',
+        },
+      ])
+    );
+
+    const { queryByText, getByTestId } = await renderWithProviders(<OracleScreen />);
+
+    assert.ok(queryByText(/Pergunta legada sobre Ocultista/i));
+    assert.ok(queryByText(/Resposta legada preservada\./i));
+    assert.ok(getByTestId('oracle-active-thread-bar'));
+
+    // Deve ter migrado para CONVERSATIONS e removido CHAT_HISTORY legado
+    assert.equal(await AsyncStorage.getItem(AI_STORAGE_KEYS.CHAT_HISTORY), null);
+    const migratedRaw = await AsyncStorage.getItem(AI_STORAGE_KEYS.CONVERSATIONS);
+    assert.ok(migratedRaw);
+    const parsed = JSON.parse(migratedRaw!);
+    assert.equal(parsed.conversations.length, 1);
+    assert.equal(parsed.conversations[0].messages.length, 2);
+  });
+
+  test('OracleScreen deve criar, trocar e renomear conversas no modal preservando históricos isolados', async () => {
+    const { getByTestId, queryByText, getByText } = await renderWithProviders(<OracleScreen />);
+
+    // Envia prompt na conversa inicial
+    const firstPrompt = getByText(/Como funciona teste de atributo e penalidade/i);
+    await fireClick(firstPrompt);
+    assert.ok(queryByText(/Como funciona teste de atributo e penalidade/i));
+
+    // Cria nova conversa via botão rápido
+    await fireClick(getByTestId('oracle-new-conversation-btn'));
+    // Nova conversa começa vazia (exibe card de boas-vindas e sugestões)
+    assert.ok(queryByText(/Sugestões para começar:/i));
+
+    // Abre modal de conversas
+    await fireClick(getByTestId('oracle-conversations-button'));
+    assert.ok(getByTestId('ai-conversations-modal'));
+    assert.equal(getByTestId('conversations-count-badge').textContent, '2/8');
+
+    // Renomeia a conversa atual
+    const renameBtns = Array.from(document.querySelectorAll('[data-testid^="rename-conversation-btn-"]'));
+    assert.ok(renameBtns.length >= 2);
+    const firstRenameBtn = renameBtns[0] as HTMLElement;
+    const convId = firstRenameBtn.getAttribute('data-testid')!.replace('rename-conversation-btn-', '');
+    await fireClick(firstRenameBtn);
+
+    const renameInput = getByTestId(`rename-conversation-input-${convId}`) as HTMLInputElement;
+    await changeInputText(renameInput, 'Missão Santo Berço');
+    await fireClick(getByTestId(`save-rename-btn-${convId}`));
+    assert.ok(queryByText('Missão Santo Berço'));
+
+    // Troca de volta para a conversa inicial (segunda da lista) e confirma isolamento
+    const secondItem = renameBtns[1].closest('[data-testid^="conversation-item-"]');
+    const switchBtn = secondItem?.querySelector('[role="button"]') as HTMLElement | null;
+    if (switchBtn) {
+      await fireClick(switchBtn);
+      assert.ok(queryByText(/Como funciona teste de atributo e penalidade/i));
+    }
+  });
+
+  test('OracleScreen deve bloquear criação ao atingir 8/8 conversas e liberar após exclusão', async () => {
+    setMockWindowConfirm(true);
+    await AsyncStorage.setItem(
+      AI_STORAGE_KEYS.CONVERSATIONS,
+      JSON.stringify({
+        activeConversationId: 'conv_1',
+        conversations: Array.from({ length: 8 }, (_, idx) => ({
+          id: `conv_${idx + 1}`,
+          title: `Investigação ${idx + 1}`,
+          createdAt: '2026-12-06T10:00:00.000Z',
+          updatedAt: '2026-12-06T10:05:00.000Z',
+          messages: [],
+        })),
+      })
+    );
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<OracleScreen />);
+
+    await fireClick(getByTestId('oracle-conversations-button'));
+    assert.equal(getByTestId('conversations-count-badge').textContent, '8/8');
+    assert.ok(getByTestId('conversations-limit-banner'));
+
+    // Exclui uma conversa para liberar espaço (7/8)
+    await fireClick(getByTestId('delete-conversation-btn-conv_8'));
+    assert.equal(getByTestId('conversations-count-badge').textContent, '7/8');
+    assert.equal(queryByTestId('conversations-limit-banner'), null);
+
+    await fireClick(getByTestId('conversations-modal-close-btn'));
+  });
+
+  test('OracleScreen deve exibir botão flutuante "Ir para o fim" ao rolar para cima e ocultá-lo ao clicar', async () => {
+    await AsyncStorage.setItem(
+      AI_STORAGE_KEYS.CONVERSATIONS,
+      JSON.stringify({
+        activeConversationId: 'conv_scroll_test',
+        conversations: [
+          {
+            id: 'conv_scroll_test',
+            title: 'Conversa Longa',
+            createdAt: '2026-12-06T10:00:00.000Z',
+            updatedAt: '2026-12-06T10:05:00.000Z',
+            messages: [
+              { id: 'm_1', role: 'user', content: 'Primeira mensagem do histórico.', timestamp: '10:00' },
+              { id: 'm_2', role: 'assistant', content: 'Resposta do G.L.I.T.C.H. no histórico.', timestamp: '10:01' },
+            ],
+          },
+        ],
+      })
+    );
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<OracleScreen />);
+
+    // Inicialmente oculto
+    assert.equal(queryByTestId('oracle-scroll-to-bottom-btn'), null);
+
+    // Simula rolagem para cima na lista de mensagens (scrollHeight=2000, offsetHeight=500, scrollTop=100)
+    const listEl = getByTestId('oracle-messages-list') as any;
+    Object.defineProperty(listEl, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(listEl, 'offsetHeight', { value: 500, configurable: true });
+    Object.defineProperty(listEl, 'clientHeight', { value: 500, configurable: true });
+    Object.defineProperty(listEl, 'scrollTop', { value: 100, writable: true, configurable: true });
+
+    await act(async () => {
+      listEl.dispatchEvent(new Event('scroll', { bubbles: true }));
+    });
+
+    const scrollBtn = queryByTestId('oracle-scroll-to-bottom-btn');
+    assert.ok(scrollBtn, 'Botão "Ir para o fim" deve aparecer ao rolar para cima');
+
+    // Ao clicar, deve ocultar o botão novamente
+    await fireClick(scrollBtn!);
+    assert.equal(queryByTestId('oracle-scroll-to-bottom-btn'), null);
   });
 });

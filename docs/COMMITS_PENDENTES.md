@@ -6,11 +6,23 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-*(Nenhum commit pendente na fila atual — alterações integradas na release `v1.8.0-beta.1`)*
+*(Nenhum commit pendente no momento)*
 
 ---
 
 ## 📜 Histórico de Commits Recentes
+
+### ✅ Lote 3 — G.L.I.T.C.H. Multi-Conversas & Variantes Claro/Escuro para Todos os Temas (`SOL-MEL-001` + `SOL-MEL-002`):
+- **Título**: `feat(privacy,security,a11y,ai,theme): implementa LGPD, hardening, WCAG 2.1, multi-conversas GLITCH e 6 temas claro-escuro`
+- **Resumo**: Consolida adequação LGPD (`SOL-ERR-001`), hardening mobile/Web/Edge (`SOL-ERR-002`), acessibilidade WCAG 2.1 (`SOL-ERR-003`), G.L.I.T.C.H. multi-conversas (`SOL-MEL-001` até 8 threads/100 msgs + botão Ir para o fim) e variantes Claro/Escuro calibradas para todos os 6 temas (`SOL-MEL-002`).
+
+### ✅ Lote 4 — Assistente de Interlúdio (`SOL-MEL-003`) & Rastreadores Táticos de Sobrevivência (`SOL-MEL-004`):
+- **Título**: `feat(sheet,rules): implementa Cena de Interludio e Rastreadores Taticos de Sobrevivencia`
+- **Resumo**: Adiciona campos opcionais de condições/turnos/munição em `CharacterSheet`, motor canônico `src/utils/interlude.ts` + `InterludeModal`, motor `src/utils/conditionsEffects.ts` + `ConditionsModal` integrados a Defesa/Deslocamento/`rollPenalties`/VTT, contadores `0/3`, Dano Massivo, Munição por Cena e Undo rápido em `characters.tsx`, com cobertura em `tests/interlude.test.ts`, `tests/conditionsEffects.test.ts` e `tests/lote4InterludeAndSurvival.test.tsx`.
+
+### ✅ Revisão dos Vídeos Promocionais com Imagens Reais & Remoção da Cena do Mestre:
+- **Título**: `chore(marketing): revisa videos promocionais com imagens reais e remove cena da area do mestre`
+- **Resumo**: Adiciona `video/scripts/capture_web_screenshots.mjs` e capturas reais 2x Retina em `video/public/screenshots/`, atualiza componentes Remotion (`Promo`, `PhoneFrame`, `DesktopFrame`, `EndCard`, `CtaBadge`, `copy` e `TacticalHudOverlay`) e remove referências à Área/Central do Mestre substituindo por Armaria e 7 Temas.
 
 ### ✅ 1. Preparação da Release v1.8.0-beta.1 (versionCode 16):
 ```bash

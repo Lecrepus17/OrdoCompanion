@@ -500,7 +500,30 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   voiceRate: 1.0,
 };
 
+export const MAX_CONVERSATIONS = 8;
+export const MAX_MESSAGES_PER_CONVERSATION = 100;
+export const AI_CONVERSATION_LIMITS = {
+  MAX_CONVERSATIONS,
+  MAX_MESSAGES_PER_CONVERSATION,
+} as const;
+
+export interface AiConversationThread {
+  id: string;
+  title: string;
+  messages: AiMessage[];
+  createdAt: string;
+  updatedAt: string;
+  relicPersona?: ParanormalRelic;
+  agentId?: string | null;
+}
+
+export interface AiConversationsStore {
+  activeConversationId: string;
+  conversations: AiConversationThread[];
+}
+
 export const AI_STORAGE_KEYS = {
   CONFIG: '@ordem_paranormal:ai_config_v1',
   CHAT_HISTORY: '@ordem_paranormal:ai_chat_history_v1',
+  CONVERSATIONS: '@ordem_paranormal:ai_conversations_v2',
 };

@@ -23,7 +23,8 @@
       "versionCode": 16,
       "largeHeap": true,
       "softwareKeyboardLayoutMode": "pan",
-      "usesCleartextTraffic": true,
+      "usesCleartextTraffic": false,
+      "allowBackup": false,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.RECORD_AUDIO"
@@ -64,6 +65,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-secure-store",
       "expo-web-browser",
       "expo-sharing",
       "@config-plugins/react-native-pdf",

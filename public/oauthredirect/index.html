@@ -132,6 +132,30 @@
             }
           }
 
+          // Remove imediatamente fragmentos/querystrings sensíveis (#access_token / ?code) do histórico do navegador
+          try {
+            if (
+              window.history &&
+              typeof window.history.replaceState === 'function' &&
+              (window.location.hash || window.location.search)
+            ) {
+              window.history.replaceState(null, document.title, window.location.pathname || '/oauthredirect');
+            }
+          } catch (e) {}
+
+          function cleanupRedirectStorage() {
+            try {
+              window.localStorage.removeItem('ExpoWebBrowserRedirectHandle');
+              if (handle) {
+                window.localStorage.removeItem('ExpoWebBrowser_OriginUrl_' + handle);
+              }
+            } catch (e) {}
+          }
+
+          try {
+            window.addEventListener('pagehide', cleanupRedirectStorage, { once: true });
+          } catch (e) {}
+
           var parentWin = null;
           try {
             parentWin =
@@ -151,13 +175,18 @@
                   window.location.origin
                 );
               } catch (e) {}
+              setTimeout(cleanupRedirectStorage, 1500);
               setTimeout(function () {
+                cleanupRedirectStorage();
                 try {
                   window.close();
                 } catch (e) {}
               }, 400);
               return;
             }
+            setTimeout(cleanupRedirectStorage, 1500);
+          } else {
+            cleanupRedirectStorage();
           }
 
           if (!parentWin && !storedHandle) {

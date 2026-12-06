@@ -99,6 +99,56 @@ function RootLayoutContent() {
             ),
           }}
         />
+        <Stack.Screen
+          name="privacy"
+          options={{
+            title: 'Política de Privacidade (LGPD)',
+            presentation: 'card',
+            headerLeft: () => (
+              <TouchableOpacity
+                onPress={() => {
+                  if (router.canGoBack()) {
+                    router.back();
+                  } else {
+                    router.replace('/');
+                  }
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{ paddingRight: 12, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel="Voltar"
+              >
+                <Ionicons name="arrow-back" size={22} color={colors.text} />
+                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>Voltar</Text>
+              </TouchableOpacity>
+            ),
+          }}
+        />
+        <Stack.Screen
+          name="terms"
+          options={{
+            title: 'Termos de Serviço',
+            presentation: 'card',
+            headerLeft: () => (
+              <TouchableOpacity
+                onPress={() => {
+                  if (router.canGoBack()) {
+                    router.back();
+                  } else {
+                    router.replace('/');
+                  }
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{ paddingRight: 12, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel="Voltar"
+              >
+                <Ionicons name="arrow-back" size={22} color={colors.text} />
+                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>Voltar</Text>
+              </TouchableOpacity>
+            ),
+          }}
+        />
       </Stack>
       <DiceToast />
       <AppManualModal

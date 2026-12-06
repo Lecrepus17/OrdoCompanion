@@ -28,12 +28,76 @@ export const RATE_LIMIT_MAX_REQUESTS = 5; // Máximo de 5 chamados a cada 10 min
 
 const ipRequestHistory = new Map<string, number[]>();
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
+export const DEFAULT_ALLOWED_ORIGINS = [
+  'https://ordo-companion.expo.app',
+  'https://ordocompanion.vercel.app',
+  'https://ordo-companion.vercel.app',
+  'http://localhost:8081',
+  'http://localhost:19006',
+  'http://127.0.0.1:8081',
+];
+
+const BASE_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Headers':
     'authorization, x-client-info, apikey, content-type, x-ordo-signature, x-ordo-timestamp',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  Vary: 'Origin',
 };
+
+export function parseAllowedOrigins(rawEnv?: string): string[] {
+  if (!rawEnv || !rawEnv.trim()) {
+    return DEFAULT_ALLOWED_ORIGINS;
+  }
+  const parsed = rawEnv
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : DEFAULT_ALLOWED_ORIGINS;
+}
+
+export function isOriginAllowed(origin: string | null | undefined, allowedOrigins: string[]): boolean {
+  if (!origin) return true; // APK nativo / server-to-server não envia cabeçalho Origin
+  const normalized = origin.trim().replace(/\/+$/, '');
+  return allowedOrigins.includes(normalized);
+}
+
+export function resolveCorsHeaders(
+  origin: string | null | undefined,
+  allowedOrigins: string[]
+): { allowed: boolean; headers: Record<string, string> } {
+  const allowed = isOriginAllowed(origin, allowedOrigins);
+  if (!allowed) {
+    return { allowed: false, headers: { ...BASE_CORS_HEADERS } };
+  }
+  const headers: Record<string, string> = { ...BASE_CORS_HEADERS };
+  if (origin && origin.trim()) {
+    headers['Access-Control-Allow-Origin'] = origin.trim();
+  }
+  return { allowed: true, headers };
+}
+
+export async function hashClientIp(
+  clientIp: string,
+  salt = 'OrdoSupportRateLimitSalt::2026'
+): Promise<string> {
+  const input = `${salt}::${clientIp}`;
+  try {
+    const subtle = (globalThis as unknown as { crypto?: Crypto })?.crypto?.subtle;
+    if (subtle && typeof TextEncoder !== 'undefined') {
+      const data = new TextEncoder().encode(input);
+      const digest = await subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch {}
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `fnv_${(hash >>> 0).toString(16).padStart(8, '0')}`;
+}
 
 export function computeExpectedSignature(protocol: string, timestampIso: string, title: string): string {
   const payload = `${protocol}|${timestampIso}|${(title || '').trim()}|${SIGNATURE_SECRET}`;
@@ -69,17 +133,75 @@ export function resetIpRateLimitHistory(): void {
   ipRequestHistory.clear();
 }
 
-function isRateLimited(clientIp: string, now = Date.now()): boolean {
-  const recent = (ipRequestHistory.get(clientIp) || []).filter(
+function isRateLimitedInMemory(ipHash: string, now = Date.now()): boolean {
+  const recent = (ipRequestHistory.get(ipHash) || []).filter(
     (ts) => now - ts < RATE_LIMIT_WINDOW_MS
   );
   if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
-    ipRequestHistory.set(clientIp, recent);
+    ipRequestHistory.set(ipHash, recent);
     return true;
   }
   recent.push(now);
-  ipRequestHistory.set(clientIp, recent);
+  ipRequestHistory.set(ipHash, recent);
   return false;
+}
+
+async function isRateLimited(
+  ipHash: string,
+  now: number,
+  env: {
+    supabaseUrl?: string;
+    supabaseServiceRoleKey?: string;
+  },
+  fetchFn: typeof fetch
+): Promise<boolean> {
+  const supabaseUrl = (env.supabaseUrl || '').trim().replace(/\/+$/, '');
+  const serviceKey = (env.supabaseServiceRoleKey || '').trim();
+
+  if (supabaseUrl && serviceKey) {
+    try {
+      const windowStartIso = new Date(now - RATE_LIMIT_WINDOW_MS).toISOString();
+      const queryUrl =
+        `${supabaseUrl}/rest/v1/support_rate_limits` +
+        `?select=id&ip_hash=eq.${encodeURIComponent(ipHash)}` +
+        `&created_at=gte.${encodeURIComponent(windowStartIso)}` +
+        `&limit=${RATE_LIMIT_MAX_REQUESTS}`;
+
+      const checkRes = await fetchFn(queryUrl, {
+        method: 'GET',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          Accept: 'application/json',
+        },
+      });
+
+      if (checkRes.ok) {
+        const rows = (await checkRes.json()) as unknown[];
+        if (Array.isArray(rows) && rows.length >= RATE_LIMIT_MAX_REQUESTS) {
+          return true;
+        }
+        await fetchFn(`${supabaseUrl}/rest/v1/support_rate_limits`, {
+          method: 'POST',
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal',
+          },
+          body: JSON.stringify({
+            ip_hash: ipHash,
+            created_at: new Date(now).toISOString(),
+          }),
+        }).catch(() => {});
+        return false;
+      }
+    } catch {
+      // Falha transitória no Postgres: aplica fallback em memória abaixo
+    }
+  }
+
+  return isRateLimitedInMemory(ipHash, now);
 }
 
 export function resolveSupportWebhookTarget(
@@ -209,14 +331,36 @@ export async function handleSupportWebhookRequest(
     now?: () => number;
   }
 ): Promise<Response> {
+  const getEnv =
+    deps?.getEnv ||
+    ((key: string) =>
+      typeof Deno !== 'undefined' && Deno.env && typeof Deno.env.get === 'function'
+        ? Deno.env.get(key)
+        : undefined);
+  const fetchFn = deps?.fetchImpl || fetch;
+
+  const allowedOrigins = parseAllowedOrigins(getEnv('SUPPORT_ALLOWED_ORIGINS'));
+  const origin = req.headers.get('origin');
+  const { allowed: originAllowed, headers: corsHeaders } = resolveCorsHeaders(
+    origin,
+    allowedOrigins
+  );
+
+  if (!originAllowed) {
+    return new Response(JSON.stringify({ error: 'Origem não autorizada.' }), {
+      status: 403,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: CORS_HEADERS });
+    return new Response('ok', { headers: corsHeaders });
   }
 
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Método não permitido' }), {
       status: 405,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 
@@ -227,7 +371,7 @@ export async function handleSupportWebhookRequest(
     } catch {
       return new Response(JSON.stringify({ error: 'JSON inválido no corpo da requisição.' }), {
         status: 400,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
@@ -239,7 +383,7 @@ export async function handleSupportWebhookRequest(
     if (!protocol || !/^ORD-[A-Z0-9]{4,12}$/.test(protocol) || (!title && !description)) {
       return new Response(JSON.stringify({ error: 'Payload de chamado inválido.' }), {
         status: 400,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
@@ -253,7 +397,7 @@ export async function handleSupportWebhookRequest(
     if (!signatureHeader || signatureHeader !== expectedSig) {
       return new Response(JSON.stringify({ error: 'Assinatura de cliente inválida.' }), {
         status: 403,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
@@ -261,25 +405,30 @@ export async function handleSupportWebhookRequest(
       req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
       req.headers.get('cf-connecting-ip') ||
       'unknown_ip';
+    const ipHash = await hashClientIp(clientIp, getEnv('SUPPORT_IP_HASH_SALT'));
+    const nowMs = deps?.now ? deps.now() : Date.now();
 
-    if (isRateLimited(clientIp, deps?.now ? deps.now() : Date.now())) {
+    if (
+      await isRateLimited(
+        ipHash,
+        nowMs,
+        {
+          supabaseUrl: getEnv('SUPABASE_URL'),
+          supabaseServiceRoleKey: getEnv('SUPABASE_SERVICE_ROLE_KEY'),
+        },
+        fetchFn
+      )
+    ) {
       return new Response(
         JSON.stringify({
           error: 'Limite de envios atingido. Aguarde alguns minutos antes de abrir um novo chamado.',
         }),
         {
           status: 429,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         }
       );
     }
-
-    const getEnv =
-      deps?.getEnv ||
-      ((key: string) =>
-        typeof Deno !== 'undefined' && Deno.env && typeof Deno.env.get === 'function'
-          ? Deno.env.get(key)
-          : undefined);
 
     const { url: discordWebhookUrl, routedChannel } = resolveSupportWebhookTarget(body?.category, {
       bugsWebhookUrl: getEnv('DISCORD_BUGS_WEBHOOK_URL'),
@@ -292,13 +441,12 @@ export async function handleSupportWebhookRequest(
         JSON.stringify({ error: 'Webhook não configurado nos Secrets do servidor.' }),
         {
           status: 503,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         }
       );
     }
 
     const discordPayload = buildDiscordSupportPayload(body, protocol);
-    const fetchFn = deps?.fetchImpl || fetch;
 
     const discordRes = await fetchFn(discordWebhookUrl, {
       method: 'POST',
@@ -314,19 +462,19 @@ export async function handleSupportWebhookRequest(
         }),
         {
           status: 502,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         }
       );
     }
 
     return new Response(JSON.stringify({ ok: true, protocol, routedChannel }), {
       status: 200,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch {
     return new Response(JSON.stringify({ error: 'Erro interno ao processar chamado.' }), {
       status: 500,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 }

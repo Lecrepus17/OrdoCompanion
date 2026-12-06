@@ -11,7 +11,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <title>Ordo Companion — Ordem Paranormal RPG</title>
         <meta
           name="viewport"
-          content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, shrink-to-fit=no, viewport-fit=cover, user-scalable=no"
+          content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
         />
         <meta name="application-name" content="Ordo Companion" />
         <meta name="mobile-web-app-capable" content="yes" />
@@ -21,6 +21,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <link rel="manifest" href="/manifest.json" />
         <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
         <link rel="apple-touch-icon" href="/icon-512.png" />
+        <script src="https://accounts.google.com/gsi/client" async defer></script>
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -92,6 +93,12 @@ export default function Root({ children }: { children: React.ReactNode }) {
               }
               ::-webkit-scrollbar-thumb:hover {
                 background: rgba(255, 255, 255, 0.32);
+              }
+              /* Indicador de foco visível para acessibilidade via teclado (WCAG 2.1) */
+              :focus-visible {
+                outline: 2px solid #EF4444;
+                outline-offset: 2px;
+                border-radius: 4px;
               }
             `,
           }}

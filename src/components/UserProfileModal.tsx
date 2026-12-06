@@ -47,6 +47,8 @@ import {
   unpinTab,
 } from '../utils/tabNavigation';
 import { SupportCenterView } from './SupportCenterView';
+import { LegalDocumentModal } from './LegalDocumentModal';
+import { LegalDocType } from '../data/legalDocs';
 
 interface UserProfileModalProps {
   visible: boolean;
@@ -76,6 +78,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     connectGoogleDrive,
     disconnectGoogleDrive,
     syncWithDriveNow,
+    deleteCloudBackup,
+    clearAllLocalData,
     autoSyncEnabled,
     setAutoSyncEnabled,
     lastSyncStats,
@@ -116,6 +120,68 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const [importModalVisible, setImportModalVisible] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
 
+  // Estados LGPD (visualização de documentos legais e confirmação dupla de exclusão)
+  const [legalDocVisible, setLegalDocVisible] = useState(false);
+  const [legalDocType, setLegalDocType] = useState<LegalDocType>('privacy');
+  const [dataDeletionTarget, setDataDeletionTarget] = useState<'local' | 'cloud' | null>(null);
+  const [deletionStep, setDeletionStep] = useState<1 | 2>(1);
+  const [isDeletingData, setIsDeletingData] = useState(false);
+
+  const openLegalDoc = (doc: LegalDocType) => {
+    setLegalDocType(doc);
+    setLegalDocVisible(true);
+  };
+
+  const openDeletionFlow = (target: 'local' | 'cloud') => {
+    setDataDeletionTarget(target);
+    setDeletionStep(1);
+  };
+
+  const closeDeletionFlow = () => {
+    if (isDeletingData) return;
+    setDataDeletionTarget(null);
+    setDeletionStep(1);
+  };
+
+  const handleConfirmDeletion = async () => {
+    if (!dataDeletionTarget || isDeletingData) return;
+    setIsDeletingData(true);
+    try {
+      if (dataDeletionTarget === 'cloud') {
+        const res = await deleteCloudBackup();
+        setDataDeletionTarget(null);
+        setDeletionStep(1);
+        showAlert(
+          res.success ? 'Backup Remoto Excluído' : 'Aviso sobre Exclusão no Drive',
+          res.message
+        );
+      } else {
+        await clearAllLocalData();
+        setPlayerName('');
+        setNickname('');
+        setPreferredClass('Combatente');
+        setDefaultCampaign('');
+        setMasterName('');
+        setNotes('');
+        setCloudSyncEnabled(false);
+        setCloudSyncUrl('');
+        setListingColumnsChoice(1);
+        setTranscendEvery5Nex(false);
+        setCriticalDamageModeChoice('multiply_dice');
+        setDataDeletionTarget(null);
+        setDeletionStep(1);
+        showAlert(
+          'Dados Locais Apagados',
+          'Todas as fichas, campanhas, armas, históricos, PDFs em cache e credenciais locais foram removidos deste dispositivo.'
+        );
+      }
+    } catch (err: any) {
+      showAlert('Erro ao Excluir Dados', err?.message || 'Não foi possível concluir a exclusão.');
+    } finally {
+      setIsDeletingData(false);
+    }
+  };
+
   // Estado PWA Desktop (exclusivo do ambiente Web/PC)
   const isWeb = Platform.OS === 'web';
   const [pwaInstalled, setPwaInstalled] = useState<boolean>(false);
@@ -142,6 +208,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   useEffect(() => {
     if (Platform.OS === 'web' || typeof document !== 'undefined' || !visible) return;
     const onBackPress = () => {
+      if (legalDocVisible) {
+        setLegalDocVisible(false);
+        return true;
+      }
+      if (dataDeletionTarget) {
+        if (!isDeletingData) {
+          setDataDeletionTarget(null);
+          setDeletionStep(1);
+        }
+        return true;
+      }
       if (importModalVisible) {
         setImportModalVisible(false);
         return true;
@@ -151,7 +228,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [visible, importModalVisible, onClose]);
+  }, [visible, importModalVisible, legalDocVisible, dataDeletionTarget, isDeletingData, onClose]);
 
 
   // Sincroniza estado com o userProfile salvo sempre que o modal abre
@@ -508,10 +585,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
             </View>
 
             {/* Navegação de Abas internas */}
-            <View style={styles.tabsNav}>
+            <View style={styles.tabsNav} accessibilityRole="tablist">
               <TouchableOpacity
                 style={[styles.tabButton, activeTab === 'identidade' && styles.tabButtonActive]}
                 onPress={() => setActiveTab('identidade')}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeTab === 'identidade' }}
+                accessibilityLabel="Aba Identidade e Preferências"
               >
                 <Ionicons
                   name="person-circle-outline"
@@ -532,6 +612,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
               <TouchableOpacity
                 style={[styles.tabButton, activeTab === 'navegacao' && styles.tabButtonActive]}
                 onPress={() => setActiveTab('navegacao')}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeTab === 'navegacao' }}
+                accessibilityLabel="Aba Barra de Abas e Navegação"
               >
                 <Ionicons
                   name="reorder-three-outline"
@@ -552,6 +635,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
               <TouchableOpacity
                 style={[styles.tabButton, activeTab === 'nuvem' && styles.tabButtonActive]}
                 onPress={() => setActiveTab('nuvem')}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeTab === 'nuvem' }}
+                accessibilityLabel="Aba Nuvem, Backup e Privacidade"
               >
                 <Ionicons
                   name="cloud-outline"
@@ -571,6 +657,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
                 testID="profile-tab-suporte"
                 style={[styles.tabButton, activeTab === 'suporte' && styles.tabButtonActive]}
                 onPress={() => setActiveTab('suporte')}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeTab === 'suporte' }}
+                accessibilityLabel="Aba Central de Suporte"
               >
                 <Ionicons
                   name="bug-outline"
@@ -1728,6 +1817,66 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
                         </Text>
                       </View>
                     </View>
+
+                    {/* Bloco 4: Privacidade, Termos & Exclusão de Dados (LGPD) */}
+                    <View style={styles.sectionCard} testID="profile-lgpd-section">
+                      <Text style={styles.sectionHeaderTitle}>PRIVACIDADE, TERMOS & SEUS DADOS (LGPD)</Text>
+                      <Text style={styles.fieldHint}>
+                        Seus dados pertencem exclusivamente a você (Offline-First). Consulte nossa política de privacidade ou exerça seus direitos de exclusão (Art. 18 da LGPD) diretamente aqui.
+                      </Text>
+
+                      <View style={styles.backupButtonsRow}>
+                        <TouchableOpacity
+                          testID="profile-open-privacy-btn"
+                          style={[styles.legalLinkBtn, { flex: 1 }]}
+                          onPress={() => openLegalDoc('privacy')}
+                          activeOpacity={0.8}
+                          accessibilityRole="button"
+                          accessibilityLabel="Abrir Política de Privacidade (LGPD)"
+                        >
+                          <Ionicons name="shield-checkmark-outline" size={16} color={colors.primary} />
+                          <Text style={styles.legalLinkBtnText}>Política de Privacidade</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          testID="profile-open-terms-btn"
+                          style={[styles.legalLinkBtn, { flex: 1 }]}
+                          onPress={() => openLegalDoc('terms')}
+                          activeOpacity={0.8}
+                          accessibilityRole="button"
+                          accessibilityLabel="Abrir Termos de Serviço"
+                        >
+                          <Ionicons name="document-text-outline" size={16} color={colors.primary} />
+                          <Text style={styles.legalLinkBtnText}>Termos de Serviço</Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      {syncAuthState.isAuthenticated && (
+                        <TouchableOpacity
+                          testID="profile-delete-cloud-backup-btn"
+                          style={styles.dangerOutlineBtn}
+                          onPress={() => openDeletionFlow('cloud')}
+                          activeOpacity={0.8}
+                          accessibilityRole="button"
+                          accessibilityLabel="Excluir backup no Google Drive"
+                        >
+                          <Ionicons name="cloud-offline-outline" size={16} color={colors.danger} />
+                          <Text style={styles.dangerOutlineBtnText}>Excluir Backup no Google Drive</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      <TouchableOpacity
+                        testID="profile-delete-local-data-btn"
+                        style={styles.dangerSolidOutlineBtn}
+                        onPress={() => openDeletionFlow('local')}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Apagar todos os dados locais do aplicativo"
+                      >
+                        <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                        <Text style={styles.dangerOutlineBtnText}>Apagar Todos os Dados Locais</Text>
+                      </TouchableOpacity>
+                    </View>
                   </>
                 ) : activeTab === 'suporte' ? (
                   <SupportCenterView embedded activeRoute="user_profile_modal" />
@@ -1804,6 +1953,104 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
             </View>
           </View>
         </Modal>
+
+        {/* Modal de Confirmação Dupla LGPD (Exclusão Local ou Nuvem) */}
+        {Boolean(dataDeletionTarget) && (
+          <Modal
+            visible={true}
+            transparent
+            animationType="fade"
+            onRequestClose={closeDeletionFlow}
+          >
+          <View style={styles.importBackdrop} testID="lgpd-deletion-modal">
+            <View style={styles.importDialog}>
+              <View style={styles.importHeader}>
+                <Ionicons name="warning" size={22} color={colors.danger} />
+                <Text style={styles.importTitle}>
+                  {dataDeletionTarget === 'cloud'
+                    ? 'Excluir Backup no Google Drive'
+                    : 'Apagar Todos os Dados Locais'}
+                </Text>
+              </View>
+
+              {deletionStep === 1 ? (
+                <>
+                  <Text style={styles.importDesc}>
+                    {dataDeletionTarget === 'cloud'
+                      ? 'Esta ação excluirá permanentemente o backup JSON e quaisquer PDFs salvos pelo aplicativo na sua pasta oculta (appDataFolder) do Google Drive.'
+                      : 'Esta ação removerá permanentemente deste dispositivo: todas as fichas de agentes, campanhas, armas e itens customizados, favoritos, conversas do G.L.I.T.C.H., histórico de suporte, PDFs offline em cache e credenciais locais.'}
+                  </Text>
+                  <Text style={styles.fieldHint}>
+                    Recomendamos exportar uma cópia de segurança em JSON antes de continuar.
+                  </Text>
+                  <View style={styles.importActions}>
+                    <TouchableOpacity
+                      testID="lgpd-delete-cancel-btn"
+                      style={styles.importCancelBtn}
+                      onPress={closeDeletionFlow}
+                      accessibilityRole="button"
+                      accessibilityLabel="Cancelar exclusão de dados"
+                    >
+                      <Text style={styles.importCancelText}>Cancelar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      testID="lgpd-delete-step1-btn"
+                      style={[styles.importConfirmBtn, { backgroundColor: colors.danger }]}
+                      onPress={() => setDeletionStep(2)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Avançar para confirmação final de exclusão"
+                    >
+                      <Text style={styles.importConfirmText}>Continuar</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.importDesc, { color: colors.danger, fontWeight: '700' }]}>
+                    Confirmação final (irreversível): tem certeza absoluta de que deseja{' '}
+                    {dataDeletionTarget === 'cloud'
+                      ? 'apagar seu backup na nuvem do Google Drive'
+                      : 'apagar todos os seus dados locais neste dispositivo'}
+                    ?
+                  </Text>
+                  <View style={styles.importActions}>
+                    <TouchableOpacity
+                      testID="lgpd-delete-back-btn"
+                      style={styles.importCancelBtn}
+                      onPress={() => setDeletionStep(1)}
+                      disabled={isDeletingData}
+                      accessibilityRole="button"
+                      accessibilityLabel="Voltar para etapa anterior"
+                    >
+                      <Text style={styles.importCancelText}>Voltar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      testID="lgpd-delete-confirm-btn"
+                      style={[styles.importConfirmBtn, { backgroundColor: colors.danger }]}
+                      onPress={handleConfirmDeletion}
+                      disabled={isDeletingData}
+                      accessibilityRole="button"
+                      accessibilityLabel="Confirmar exclusão permanente dos dados"
+                    >
+                      <Text style={styles.importConfirmText}>
+                        {isDeletingData ? 'Excluindo...' : 'Confirmar Exclusão'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
+            </View>
+          </View>
+        </Modal>
+        )}
+
+        {/* Modal de Leitura dos Documentos Legais (LGPD e Termos) */}
+        <LegalDocumentModal
+          visible={legalDocVisible}
+          docType={legalDocType}
+          onClose={() => setLegalDocVisible(false)}
+          onChangeDocType={setLegalDocType}
+        />
       </View>
     </Modal>
   );
@@ -2962,6 +3209,52 @@ function createStyles(colors: ThemeColors) {
       fontSize: 11.5,
       fontWeight: '800',
       color: colors.primary,
+    },
+    legalLinkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      paddingHorizontal: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      backgroundColor: colors.primarySoft,
+    },
+    legalLinkBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    dangerOutlineBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.danger,
+      backgroundColor: 'rgba(239, 68, 68, 0.08)',
+    },
+    dangerSolidOutlineBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      borderWidth: 1.5,
+      borderColor: colors.danger,
+      backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    },
+    dangerOutlineBtnText: {
+      fontSize: 12.5,
+      fontWeight: '800',
+      color: colors.danger,
     },
   });
 }

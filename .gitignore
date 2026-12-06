@@ -57,4 +57,7 @@ ios/Pods/
 ios/*.xcworkspace/xcuserdata
 ios/*.xcodeproj/xcuserdata
 
+# Supabase CLI local temp state
+supabase/.temp/
+
 

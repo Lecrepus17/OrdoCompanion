@@ -16,6 +16,7 @@ import { ThemeColors, useTheme, useThemedStyles } from '../theme';
 import { useApp } from '../context/AppContext';
 import { showAlert } from '../utils/alert';
 import { copyToClipboard } from '../utils/clipboard';
+import { LegalDocumentModal } from './LegalDocumentModal';
 import {
   CATEGORY_LABELS,
   SEVERITY_LABELS,
@@ -101,6 +102,8 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   const [contactReturn, setContactReturn] = useState('');
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [showDiagnosticsPreview, setShowDiagnosticsPreview] = useState(false);
+  const [privacyConsentAccepted, setPrivacyConsentAccepted] = useState(false);
+  const [privacyModalVisible, setPrivacyModalVisible] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [retryingTicketId, setRetryingTicketId] = useState<string | null>(null);
@@ -109,7 +112,7 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
 
   const contactConfig = useMemo(() => supportService.getConfig(), []);
 
-  // Preenche nome e contato a partir do perfil do jogador
+  // Preenche apenas apelido/nome de exibição opcional, nunca expondo o e-mail Google sem ação explícita (LGPD)
   useEffect(() => {
     if (userProfile) {
       if (!senderName && (userProfile.playerName || userProfile.nickname)) {
@@ -120,11 +123,10 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           : userProfile.nickname || '';
         setSenderName(display);
       }
-      if (!contactReturn && (syncAuthState?.userEmail || userProfile.email)) {
-        setContactReturn(syncAuthState?.userEmail || userProfile.email || '');
-      }
     }
-  }, [userProfile, syncAuthState]);
+  }, [userProfile]);
+
+  const accountEmail = (syncAuthState?.userEmail || userProfile?.email || '').trim();
 
   const loadHistory = useCallback(async () => {
     const history = await supportService.getTicketHistory();
@@ -227,6 +229,13 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   const handleSubmitDirect = async () => {
     Keyboard.dismiss();
     if (!validateForm()) return;
+    if (!privacyConsentAccepted) {
+      showAlert(
+        'Consentimento Necessário (LGPD)',
+        'Marque a confirmação de ciência e privacidade antes de enviar o relato ao Discord.'
+      );
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -803,8 +812,23 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           </View>
         </View>
         <Text style={styles.fieldHint}>
-          Informe seu Discord, e-mail ou telefone caso queira que eu entre em contato diretamente com você para responder!
+          Informe seu Discord, e-mail ou telefone apenas se desejar contato direto para retorno (opcional; canais do Discord podem ser visíveis à moderação/comunidade).
         </Text>
+        {!contactReturn.trim() && Boolean(accountEmail) && (
+          <TouchableOpacity
+            testID="support-fill-account-email-btn"
+            style={styles.fillAccountEmailBtn}
+            onPress={() => setContactReturn(accountEmail)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Preencher contato de retorno com e-mail da conta vinculada"
+          >
+            <Ionicons name="mail-outline" size={14} color={colors.primary} />
+            <Text style={styles.fillAccountEmailText}>
+              Usar e-mail da conta vinculada ({accountEmail})
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {/* 7. Diagnóstico Técnico Automático */}
         <View style={styles.diagnosticsBox}>
@@ -863,6 +887,44 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           )}
         </View>
 
+        {/* 8. Consentimento LGPD antes do envio remoto */}
+        <View style={styles.consentBox} testID="support-privacy-consent-box">
+          <View style={styles.diagnosticsHeader}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="shield-checkmark-outline" size={16} color={colors.primary} />
+                <Text style={styles.diagnosticsTitle}>
+                  Ciência e Consentimento (LGPD) <Text style={{ color: colors.primary }}>*</Text>
+                </Text>
+              </View>
+              <Text style={styles.diagnosticsSub}>
+                Concordo que este relato (e o diagnóstico técnico, se ativo) seja enviado ao canal oficial do projeto no Discord. O contato é opcional e o IP é verificado apenas em memória contra spam.
+              </Text>
+            </View>
+            <Switch
+              testID="support-privacy-consent-switch"
+              value={privacyConsentAccepted}
+              onValueChange={setPrivacyConsentAccepted}
+              trackColor={{ false: colors.border, true: colors.primary }}
+              thumbColor={privacyConsentAccepted ? '#FFF' : colors.textSecondary}
+              accessibilityRole="switch"
+              accessibilityLabel="Concordo com o envio deste relato ao suporte no Discord conforme a Política de Privacidade"
+            />
+          </View>
+          <TouchableOpacity
+            testID="support-open-privacy-btn"
+            style={styles.diagnosticsToggleBtn}
+            onPress={() => setPrivacyModalVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Ler Política de Privacidade (LGPD)"
+          >
+            <Ionicons name="document-text-outline" size={13} color={colors.primary} />
+            <Text style={[styles.diagnosticsToggleText, { color: colors.primary }]}>
+              Ler Política de Privacidade (LGPD)
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Botão Principal: Enviar Direto pelo App */}
         <TouchableOpacity
           testID="support-submit-direct-btn"
@@ -870,6 +932,14 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           onPress={handleSubmitDirect}
           disabled={isSubmitting}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={
+            category === 'suggestion'
+              ? 'Enviar Melhoria para o Discord'
+              : category === 'contact'
+              ? 'Enviar Mensagem para o Discord'
+              : 'Enviar Erro para o Discord'
+          }
         >
           {isSubmitting ? (
             <ActivityIndicator size="small" color="#FFF" />
@@ -1081,6 +1151,12 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           </View>
         )}
       </View>
+
+      <LegalDocumentModal
+        visible={privacyModalVisible}
+        docType="privacy"
+        onClose={() => setPrivacyModalVisible(false)}
+      />
     </View>
   );
 
@@ -1656,5 +1732,30 @@ const createStyles = (colors: ThemeColors) =>
     devExportBtnText: {
       fontSize: 11,
       fontWeight: '800',
+    },
+    fillAccountEmailBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      backgroundColor: colors.primarySoft,
+    },
+    fillAccountEmailText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    consentBox: {
+      padding: 11,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      gap: 8,
     },
   });

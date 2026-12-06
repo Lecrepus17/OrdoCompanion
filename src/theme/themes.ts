@@ -1,12 +1,36 @@
-export type ThemeId =
-  | 'dark'
-  | 'energia'
-  | 'light'
+export type BaseThemeId =
+  | 'padrao'
   | 'sangue'
   | 'morte'
   | 'conhecimento'
+  | 'energia'
+  | 'medo';
+
+export type ThemeColorMode = 'dark' | 'light';
+
+export type ThemeId =
+  | 'dark'
+  | 'light'
+  | 'sangue'
+  | 'sangue_light'
+  | 'morte'
+  | 'morte_light'
+  | 'conhecimento'
+  | 'conhecimento_light'
+  | 'energia'
+  | 'energia_light'
   | 'medo'
+  | 'medo_light'
   | (string & {});
+
+export const BASE_THEME_ORDER: BaseThemeId[] = [
+  'padrao',
+  'sangue',
+  'morte',
+  'conhecimento',
+  'energia',
+  'medo',
+];
 
 export interface ElementColors {
   bg: string;
@@ -44,6 +68,8 @@ export interface ThemeColors {
 
 export interface ThemeDefinition {
   id: ThemeId;
+  baseId?: BaseThemeId;
+  colorMode?: ThemeColorMode;
   name: string;
   subtitle: string;
   description: string;
@@ -54,10 +80,57 @@ export interface ThemeDefinition {
   colors: ThemeColors;
 }
 
-// 1. TEMA PRETO (ORIGINAL / ESCURIDÃO PARANORMAL)
+const LIGHT_ELEMENTS_PALETTE: ThemeColors['elements'] = {
+  Sangue: {
+    bg: 'rgba(225, 29, 72, 0.12)',
+    border: '#E11D48',
+    text: '#9F1239',
+    icon: 'water',
+  },
+  Morte: {
+    bg: 'rgba(100, 116, 139, 0.14)',
+    border: '#64748B',
+    text: '#1E293B',
+    icon: 'skull',
+  },
+  Conhecimento: {
+    bg: 'rgba(217, 119, 6, 0.14)',
+    border: '#B45309',
+    text: '#78350F',
+    icon: 'eye',
+  },
+  Energia: {
+    bg: 'rgba(147, 51, 234, 0.14)',
+    border: '#7C3AED',
+    text: '#5B21B6',
+    icon: 'flash',
+  },
+  Medo: {
+    bg: 'rgba(2, 132, 199, 0.14)',
+    border: '#0369A1',
+    text: '#075985',
+    icon: 'flame',
+  },
+  Variável: {
+    bg: 'rgba(16, 185, 129, 0.14)',
+    border: '#047857',
+    text: '#065F46',
+    icon: 'sparkles',
+  },
+  Nenhum: {
+    bg: 'rgba(148, 163, 184, 0.16)',
+    border: '#64748B',
+    text: '#334155',
+    icon: 'document-text',
+  },
+};
+
+// 1. TEMA PADRÃO (ORDO REALITAS) — ESCURO
 export const darkTheme: ThemeDefinition = {
   id: 'dark',
-  name: 'Preto (Original)',
+  baseId: 'padrao',
+  colorMode: 'dark',
+  name: 'Padrão (Ordem)',
   subtitle: 'Escuridão Paranormal',
   description: 'Tema clássico escuro do Ordem Paranormal com detalhes carmesins e alto contraste tático.',
   isDark: true,
@@ -126,9 +199,11 @@ export const darkTheme: ThemeDefinition = {
   },
 };
 
-// 2. TEMA SANGUE (SENTIMENTO, DOR & CARNIFICINA)
+// 2. TEMA SANGUE (SENTIMENTO, DOR & CARNIFICINA) — ESCURO
 export const sangueTheme: ThemeDefinition = {
   id: 'sangue',
+  baseId: 'sangue',
+  colorMode: 'dark',
   name: 'Sangue (Sentimento)',
   subtitle: 'Dor, Paixão & Carnificina',
   description: 'Atmosfera carmesim profunda e visceral inspirada nas entidades e no fluxo incessante de Sangue.',
@@ -198,9 +273,11 @@ export const sangueTheme: ThemeDefinition = {
   },
 };
 
-// 3. TEMA MORTE (LODO, TEMPO & ESPIRAL)
+// 3. TEMA MORTE (LODO, TEMPO & ESPIRAL) — ESCURO
 export const morteTheme: ThemeDefinition = {
   id: 'morte',
+  baseId: 'morte',
+  colorMode: 'dark',
   name: 'Morte (Lodo & Tempo)',
   subtitle: 'Espiral, Cinzas & Entropia',
   description: 'Estética monocromática espectral inspirada no lodo negro, na passagem do tempo e na decomposição.',
@@ -270,9 +347,11 @@ export const morteTheme: ThemeDefinition = {
   },
 };
 
-// 4. TEMA CONHECIMENTO (SIGILOS, RAZÃO & MENTE)
+// 4. TEMA CONHECIMENTO (SIGILOS, RAZÃO & MENTE) — ESCURO
 export const conhecimentoTheme: ThemeDefinition = {
   id: 'conhecimento',
+  baseId: 'conhecimento',
+  colorMode: 'dark',
   name: 'Conhecimento (Sigilos)',
   subtitle: 'Razão, Dourado & Símbolos',
   description: 'Visual místico com tons dourados, pergaminho antigo e sigilos esotéricos sobre superfície de ônix.',
@@ -342,9 +421,11 @@ export const conhecimentoTheme: ThemeDefinition = {
   },
 };
 
-// 5. TEMA Energia (Caos & Vibração)
+// 5. TEMA ENERGIA (CAOS & VIBRAÇÃO) — ESCURO
 export const energiaTheme: ThemeDefinition = {
   id: 'energia',
+  baseId: 'energia',
+  colorMode: 'dark',
   name: 'Energia (Caos & Vibração)',
   subtitle: 'Caos & Vibração Paranormal',
   description: 'Atmosfera com tons violetas profundos, brilho neon de ametista e acentos do elemento Energia.',
@@ -414,9 +495,11 @@ export const energiaTheme: ThemeDefinition = {
   },
 };
 
-// 6. TEMA MEDO (ABISMO, NÉVOA & O DESCONHECIDO)
+// 6. TEMA MEDO (ABISMO, NÉVOA & O DESCONHECIDO) — ESCURO
 export const medoTheme: ThemeDefinition = {
   id: 'medo',
+  baseId: 'medo',
+  colorMode: 'dark',
   name: 'Medo (O Desconhecido)',
   subtitle: 'Abismo, Névoa & Infinito',
   description: 'Imersão abissal com tons de azul marinho profundo, ciano etéreo e o enigma do Medo insondável.',
@@ -486,16 +569,18 @@ export const medoTheme: ThemeDefinition = {
   },
 };
 
-// 7. TEMA BRANCO (DOSSIÊ CLÍNICO / ARQUIVO DA ORDEM)
+// 7. TEMA PADRÃO (DOSSIÊ CLÍNICO / ARQUIVO DA ORDEM) — CLARO
 export const lightTheme: ThemeDefinition = {
   id: 'light',
-  name: 'Branco (Dossiê)',
+  baseId: 'padrao',
+  colorMode: 'light',
+  name: 'Padrão (Dossiê)',
   subtitle: 'Relatório & Arquivo Clínico',
   description: 'Design claro de alta legibilidade, inspirado nos relatórios impressos, fichas e dossiês dos investigadores.',
   isDark: false,
   statusBarStyle: 'dark',
-  badgeColor: '#DC2626',
-  previewColors: ['#F1F5F9', '#FFFFFF', '#DC2626', '#0F172A'],
+  badgeColor: '#C81E1E',
+  previewColors: ['#F1F5F9', '#FFFFFF', '#C81E1E', '#0F172A'],
   colors: {
     background: '#F1F5F9',
     surface: '#FFFFFF',
@@ -503,58 +588,170 @@ export const lightTheme: ThemeDefinition = {
     surfaceHighlight: '#E2E8F0',
     border: '#CBD5E1',
     text: '#0F172A',
-    textSecondary: '#475569',
-    textMuted: '#94A3B8',
-    primary: '#DC2626',
-    primarySoft: 'rgba(220, 38, 38, 0.10)',
-    accent: '#7C3AED',
-    success: '#059669',
-    warning: '#D97706',
-    danger: '#DC2626',
-    elements: {
-      Sangue: {
-        bg: 'rgba(225, 29, 72, 0.12)',
-        border: '#E11D48',
-        text: '#9F1239',
-        icon: 'water',
-      },
-      Morte: {
-        bg: 'rgba(100, 116, 139, 0.14)',
-        border: '#64748B',
-        text: '#1E293B',
-        icon: 'skull',
-      },
-      Conhecimento: {
-        bg: 'rgba(217, 119, 6, 0.14)',
-        border: '#D97706',
-        text: '#92400E',
-        icon: 'eye',
-      },
-      Energia: {
-        bg: 'rgba(147, 51, 234, 0.14)',
-        border: '#9333EA',
-        text: '#6B21A8',
-        icon: 'flash',
-      },
-      Medo: {
-        bg: 'rgba(2, 132, 199, 0.14)',
-        border: '#0284C7',
-        text: '#0369A1',
-        icon: 'flame',
-      },
-      Variável: {
-        bg: 'rgba(16, 185, 129, 0.14)',
-        border: '#059669',
-        text: '#065F46',
-        icon: 'sparkles',
-      },
-      Nenhum: {
-        bg: 'rgba(148, 163, 184, 0.16)',
-        border: '#94A3B8',
-        text: '#334155',
-        icon: 'document-text',
-      },
-    },
+    textSecondary: '#334155',
+    textMuted: '#526074',
+    primary: '#C81E1E',
+    primarySoft: 'rgba(200, 30, 30, 0.10)',
+    accent: '#6D28D9',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#B91C1C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
+  },
+};
+
+// 8. TEMA SANGUE — CLARO
+export const sangueLightTheme: ThemeDefinition = {
+  id: 'sangue_light',
+  baseId: 'sangue',
+  colorMode: 'light',
+  name: 'Sangue (Sentimento)',
+  subtitle: 'Pergaminho Carmesim & Paixão',
+  description: 'Variante clara de Sangue com contraste calibrado em tons rosados, carmesim intenso e papel clínico.',
+  isDark: false,
+  statusBarStyle: 'dark',
+  badgeColor: '#BE123C',
+  previewColors: ['#FDF2F4', '#FFFFFF', '#BE123C', '#2A0A10'],
+  colors: {
+    background: '#FDF2F4',
+    surface: '#FFFFFF',
+    surfaceElevated: '#FFF7F8',
+    surfaceHighlight: '#FCE4E8',
+    border: '#EAB8C2',
+    text: '#2A0A10',
+    textSecondary: '#6B2130',
+    textMuted: '#7D3B49',
+    primary: '#BE123C',
+    primarySoft: 'rgba(190, 18, 60, 0.11)',
+    accent: '#9F1239',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#B91C1C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
+  },
+};
+
+// 9. TEMA MORTE — CLARO
+export const morteLightTheme: ThemeDefinition = {
+  id: 'morte_light',
+  baseId: 'morte',
+  colorMode: 'light',
+  name: 'Morte (Lodo & Tempo)',
+  subtitle: 'Cinzas, Papel & Espiral',
+  description: 'Variante clara monocromática espectral com contraste elevado em grafite, cinzas e papel envelhecido.',
+  isDark: false,
+  statusBarStyle: 'dark',
+  badgeColor: '#3F3F46',
+  previewColors: ['#F4F4F5', '#FFFFFF', '#3F3F46', '#18181B'],
+  colors: {
+    background: '#F4F4F5',
+    surface: '#FFFFFF',
+    surfaceElevated: '#FAFAFA',
+    surfaceHighlight: '#E4E4E7',
+    border: '#C8C8D0',
+    text: '#18181B',
+    textSecondary: '#3F3F46',
+    textMuted: '#52525B',
+    primary: '#3F3F46',
+    primarySoft: 'rgba(63, 63, 70, 0.12)',
+    accent: '#27272A',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#B91C1C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
+  },
+};
+
+// 10. TEMA CONHECIMENTO — CLARO
+export const conhecimentoLightTheme: ThemeDefinition = {
+  id: 'conhecimento_light',
+  baseId: 'conhecimento',
+  colorMode: 'light',
+  name: 'Conhecimento (Sigilos)',
+  subtitle: 'Pergaminho Dourado & Razão',
+  description: 'Variante clara inspirada em pergaminhos antigos, tinta âmbar profunda e sigilos legíveis sob luz natural.',
+  isDark: false,
+  statusBarStyle: 'dark',
+  badgeColor: '#9A5B04',
+  previewColors: ['#FCF8EC', '#FFFFFF', '#9A5B04', '#231A06'],
+  colors: {
+    background: '#FCF8EC',
+    surface: '#FFFFFF',
+    surfaceElevated: '#FEFDF7',
+    surfaceHighlight: '#F6ECCB',
+    border: '#DEC98A',
+    text: '#231A06',
+    textSecondary: '#574214',
+    textMuted: '#6E5620',
+    primary: '#9A5B04',
+    primarySoft: 'rgba(154, 91, 4, 0.12)',
+    accent: '#B45309',
+    success: '#047857',
+    warning: '#A16207',
+    danger: '#B91C1C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
+  },
+};
+
+// 11. TEMA ENERGIA — CLARO
+export const energiaLightTheme: ThemeDefinition = {
+  id: 'energia_light',
+  baseId: 'energia',
+  colorMode: 'light',
+  name: 'Energia (Caos & Vibração)',
+  subtitle: 'Prisma Violeta & Estática',
+  description: 'Variante clara vibrante com fundo lilás suave e violeta de alto contraste para leitura nítida.',
+  isDark: false,
+  statusBarStyle: 'dark',
+  badgeColor: '#7C3AED',
+  previewColors: ['#F5F3FF', '#FFFFFF', '#7C3AED', '#1E1038'],
+  colors: {
+    background: '#F5F3FF',
+    surface: '#FFFFFF',
+    surfaceElevated: '#FAF8FF',
+    surfaceHighlight: '#EAE2FF',
+    border: '#CFC0F7',
+    text: '#1E1038',
+    textSecondary: '#4C2A85',
+    textMuted: '#5F458C',
+    primary: '#7C3AED',
+    primarySoft: 'rgba(124, 58, 237, 0.12)',
+    accent: '#A21CAF',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#BE123C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
+  },
+};
+
+// 12. TEMA MEDO — CLARO
+export const medoLightTheme: ThemeDefinition = {
+  id: 'medo_light',
+  baseId: 'medo',
+  colorMode: 'light',
+  name: 'Medo (O Desconhecido)',
+  subtitle: 'Névoa Clara & Abismo',
+  description: 'Variante clara gélida com névoa azulada, azul-petróleo intenso e legibilidade cristalina.',
+  isDark: false,
+  statusBarStyle: 'dark',
+  badgeColor: '#0369A1',
+  previewColors: ['#F0F7FC', '#FFFFFF', '#0369A1', '#0B1D33'],
+  colors: {
+    background: '#F0F7FC',
+    surface: '#FFFFFF',
+    surfaceElevated: '#F7FBFE',
+    surfaceHighlight: '#DDECF7',
+    border: '#B7D3E8',
+    text: '#0B1D33',
+    textSecondary: '#1E4366',
+    textMuted: '#3B5F80',
+    primary: '#0369A1',
+    primarySoft: 'rgba(3, 105, 161, 0.12)',
+    accent: '#0E7490',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#B91C1C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
   },
 };
 
@@ -569,13 +766,109 @@ export const THEMES: Record<string, ThemeDefinition> = {
   energia: energiaTheme,
   medo: medoTheme,
   light: lightTheme,
+  sangue_light: sangueLightTheme,
+  morte_light: morteLightTheme,
+  conhecimento_light: conhecimentoLightTheme,
+  energia_light: energiaLightTheme,
+  medo_light: medoLightTheme,
 };
 
 export const DEFAULT_THEME_ID: ThemeId = 'dark';
 
+const BASE_THEME_ALIAS_MAP: Record<string, BaseThemeId> = {
+  padrao: 'padrao',
+  dark: 'padrao',
+  light: 'padrao',
+  ordem_padrao: 'padrao',
+  sangue: 'sangue',
+  morte: 'morte',
+  conhecimento: 'conhecimento',
+  energia: 'energia',
+  purple: 'energia',
+  medo: 'medo',
+};
+
+/**
+ * Compõe o ThemeId canônico a partir de um tema base e do modo de cor (Escuro/Claro).
+ * Preserva os IDs legados 'dark' e 'light' para o tema Padrão.
+ */
+export function composeThemeId(baseId: BaseThemeId, colorMode: ThemeColorMode): ThemeId {
+  if (baseId === 'padrao') {
+    return colorMode === 'light' ? 'light' : 'dark';
+  }
+  return colorMode === 'light' ? `${baseId}_light` : baseId;
+}
+
+/**
+ * Resolve o tema base e o modo de cor a partir de qualquer ThemeId (legado, composto ou variante).
+ */
+export function resolveBaseThemeAndMode(id?: string): {
+  baseThemeId: BaseThemeId;
+  colorMode: ThemeColorMode;
+} {
+  if (!id || typeof id !== 'string') {
+    return { baseThemeId: 'padrao', colorMode: 'dark' };
+  }
+
+  const trimmed = id.trim().toLowerCase();
+  const registered = THEMES[id] || THEMES[trimmed];
+  if (registered) {
+    if (registered.baseId && registered.colorMode) {
+      return { baseThemeId: registered.baseId, colorMode: registered.colorMode };
+    }
+    return {
+      baseThemeId: BASE_THEME_ALIAS_MAP[registered.id] || 'padrao',
+      colorMode: registered.isDark ? 'dark' : 'light',
+    };
+  }
+
+  if (trimmed.includes(':')) {
+    const [rawBase, rawMode] = trimmed.split(':');
+    const baseThemeId = BASE_THEME_ALIAS_MAP[rawBase] || 'padrao';
+    const colorMode: ThemeColorMode = rawMode === 'light' ? 'light' : 'dark';
+    return { baseThemeId, colorMode };
+  }
+
+  if (trimmed.endsWith('_light')) {
+    const rawBase = trimmed.slice(0, -'_light'.length);
+    const baseThemeId = BASE_THEME_ALIAS_MAP[rawBase] || 'padrao';
+    return { baseThemeId, colorMode: 'light' };
+  }
+
+  if (trimmed.endsWith('_dark')) {
+    const rawBase = trimmed.slice(0, -'_dark'.length);
+    const baseThemeId = BASE_THEME_ALIAS_MAP[rawBase] || 'padrao';
+    return { baseThemeId, colorMode: 'dark' };
+  }
+
+  return {
+    baseThemeId: BASE_THEME_ALIAS_MAP[trimmed] || 'padrao',
+    colorMode: trimmed === 'light' ? 'light' : 'dark',
+  };
+}
+
+export function getThemeVariant(baseId: BaseThemeId, colorMode: ThemeColorMode): ThemeDefinition {
+  const composedId = composeThemeId(baseId, colorMode);
+  return THEMES[composedId] || THEMES[DEFAULT_THEME_ID] || darkTheme;
+}
+
+export function getThemesByMode(colorMode: ThemeColorMode): ThemeDefinition[] {
+  return BASE_THEME_ORDER.map((baseId) => getThemeVariant(baseId, colorMode));
+}
+
 export function getTheme(id?: string): ThemeDefinition {
   if (id && THEMES[id]) {
     return THEMES[id];
+  }
+  if (id && typeof id === 'string') {
+    const trimmed = id.trim().toLowerCase();
+    if (THEMES[trimmed]) {
+      return THEMES[trimmed];
+    }
+    if (trimmed.includes(':') || trimmed.endsWith('_light') || trimmed.endsWith('_dark') || BASE_THEME_ALIAS_MAP[trimmed]) {
+      const { baseThemeId, colorMode } = resolveBaseThemeAndMode(trimmed);
+      return getThemeVariant(baseThemeId, colorMode);
+    }
   }
   return THEMES[DEFAULT_THEME_ID] || darkTheme;
 }

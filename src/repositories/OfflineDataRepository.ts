@@ -24,6 +24,7 @@ import {
 import { isLegacyDefaultNavigationConfig } from '../utils/tabNavigation';
 import { IDataRepository } from './IDataRepository';
 import { localPdfStorage } from '../services/pdf/PdfAccessService';
+import { clearAllSecureItems } from '../utils/secureStorage';
 
 import compendiumSeedRaw from '../data/seed/compendium_seed.json';
 import booksPagesSeedRaw from '../data/seed/books_pages_seed.json';
@@ -227,10 +228,13 @@ export class OfflineDataRepository implements IDataRepository {
       };
 
       this.booksList = sortBooksCanonical(compData.books || []);
+      this.seedEntitiesMap.clear();
       this.bookFileNameByIdMap.clear();
       this.entityCountByBookMap.clear();
       this.entityCategoryCountsByBookMap.clear();
       this.defaultUnlockedCountByBookMap.clear();
+      this.booksPagesMap.clear();
+      this.bookPagesByNumMap.clear();
 
       for (const b of this.booksList) {
         this.bookFileNameByIdMap.set(b.id, b.fileName);
@@ -1515,6 +1519,62 @@ export class OfflineDataRepository implements IDataRepository {
     }
 
     this.invalidateEntityCache();
+  }
+
+  /**
+   * Remove integralmente todos os dados locais do usuário armazenados pelo aplicativo
+   * (fichas, campanhas, armas, itens, favoritos, listas, perfil, histórico de IA/suporte,
+   * anotações de PDF, PDFs em cache/IndexedDB e credenciais locais), preservando apenas
+   * a base de regras estática para que o app continue funcional (LGPD Art. 18, VI).
+   */
+  async clearAllLocalData(): Promise<void> {
+    const keysToRemove = new Set<string>(Object.values(STORAGE_KEYS));
+
+    try {
+      if (typeof AsyncStorage.getAllKeys === 'function') {
+        const allKeys = await AsyncStorage.getAllKeys();
+        for (const k of allKeys || []) {
+          if (
+            typeof k === 'string' &&
+            (k.startsWith('@ordem_paranormal:') ||
+              k.startsWith('@ordo_') ||
+              k.startsWith('@guia_ordem_'))
+          ) {
+            keysToRemove.add(k);
+          }
+        }
+      }
+    } catch {}
+
+    await Promise.all(
+      Array.from(keysToRemove).map((k) => AsyncStorage.removeItem(k).catch(() => {}))
+    );
+
+    try {
+      await localPdfStorage.clearAllLocalPdfs();
+    } catch {}
+
+    try {
+      await clearAllSecureItems();
+    } catch {}
+
+    this.customEntitiesMap.clear();
+    this.editedEntitiesMap.clear();
+    this.dynamicEntitiesMap.clear();
+    this.dynamicBooksMap.clear();
+    this.unlockedBooksMap.clear();
+    this.entitySearchTextCache.clear();
+    this.entityClassesCache.clear();
+    this.userProfile = {
+      ...DEFAULT_USER_PROFILE,
+      navigationConfig: {
+        pinnedTabs: [...DEFAULT_PINNED_TABS],
+        hiddenTabs: [...DEFAULT_HIDDEN_TABS],
+      },
+    };
+    this.initialized = false;
+    this.invalidateEntityCache();
+    await this.initialize();
   }
 }
 

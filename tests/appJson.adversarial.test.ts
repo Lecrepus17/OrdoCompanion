@@ -24,11 +24,47 @@ test('ADVERSARIAL CHALLENGE — app.json syntax, structure & Android APK configu
     assert.equal(typeof android.versionCode, 'number', 'versionCode deve ser numérico');
     assert.ok(android.versionCode >= 1, 'versionCode deve ser >= 1');
 
-    // Validação estrita da regra de Milestone 2 (Cleartext Traffic)
+    // Validação estrita de hardening de produção (Lote 2 / OWASP MASVS-NETWORK)
     assert.equal(
       android.usesCleartextTraffic,
-      true,
-      'android.usesCleartextTraffic DEVE ser true para comunicação local com Ollama/dev servers'
+      false,
+      'android.usesCleartextTraffic DEVE ser false em produção (cleartext liberado apenas em loopback via network_security_config.xml)'
+    );
+    assert.equal(
+      android.allowBackup,
+      false,
+      'android.allowBackup DEVE ser false para impedir extração via adb backup'
+    );
+
+    const nscPath = path.resolve(
+      __dirname,
+      '../android/app/src/main/res/xml/network_security_config.xml'
+    );
+    assert.ok(fs.existsSync(nscPath), 'network_security_config.xml deve existir no Android');
+    const nscContent = fs.readFileSync(nscPath, 'utf-8');
+    assert.ok(
+      nscContent.includes('<base-config cleartextTrafficPermitted="false">'),
+      'network_security_config.xml deve bloquear cleartext por padrão'
+    );
+    assert.ok(
+      nscContent.includes('>localhost<') && nscContent.includes('>127.0.0.1<'),
+      'network_security_config.xml deve liberar loopback local para Ollama/Metro'
+    );
+
+    const manifestPath = path.resolve(
+      __dirname,
+      '../android/app/src/main/AndroidManifest.xml'
+    );
+    const manifestContent = fs.readFileSync(manifestPath, 'utf-8');
+    assert.ok(
+      !manifestContent.includes('SYSTEM_ALERT_WINDOW'),
+      'Manifest principal não deve declarar SYSTEM_ALERT_WINDOW'
+    );
+    assert.ok(
+      manifestContent.includes('android:allowBackup="false"') &&
+        manifestContent.includes('android:usesCleartextTraffic="false"') &&
+        manifestContent.includes('android:networkSecurityConfig="@xml/network_security_config"'),
+      'AndroidManifest.xml deve aplicar allowBackup=false, usesCleartextTraffic=false e networkSecurityConfig'
     );
 
     // Validação estrita de permissões de rede
@@ -48,6 +84,7 @@ test('ADVERSARIAL CHALLENGE — app.json syntax, structure & Android APK configu
     assert.equal(expo.scheme, 'com.ordemparanormal.ordo');
     assert.ok(Array.isArray(expo.plugins), 'expo.plugins deve ser array');
     assert.ok(expo.plugins.includes('expo-router'), 'expo.plugins deve incluir expo-router');
+    assert.ok(expo.plugins.includes('expo-secure-store'), 'expo.plugins deve incluir expo-secure-store');
     assert.ok(expo.plugins.includes('expo-sharing'), 'expo.plugins deve incluir expo-sharing');
   });
 });

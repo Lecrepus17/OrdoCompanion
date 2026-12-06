@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   BackHandler,
   Modal,
@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ThemeDefinition, useTheme, useThemedStyles } from '../theme';
+import { getThemesByMode, ThemeColors, ThemeDefinition, useTheme, useThemedStyles } from '../theme';
 import { useApp } from '../context/AppContext';
 
 interface ThemeSelectorModalProps {
@@ -21,7 +21,7 @@ interface ThemeSelectorModalProps {
 }
 
 export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible, onClose }) => {
-  const { themeId, setThemeId, availableThemes, colors } = useTheme();
+  const { themeId, baseThemeId, colorMode, setBaseThemeId, setColorMode, colors, isDark } = useTheme();
   const { openManual } = useApp();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
@@ -37,26 +37,36 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
     return () => sub.remove();
   }, [visible, onClose]);
 
-  const getThemeIcon = (id: string) => {
-    switch (id) {
+  const displayedThemes = useMemo(() => getThemesByMode(colorMode), [colorMode]);
+
+  if (!visible) return null;
+
+  const getThemeIcon = (baseOrId: string) => {
+    switch (baseOrId) {
+      case 'padrao':
+        return colorMode === 'light' ? 'sunny' : 'moon';
       case 'dark':
         return 'moon';
+      case 'light':
+        return 'sunny';
       case 'sangue':
         return 'water';
       case 'morte':
         return 'skull';
       case 'conhecimento':
         return 'eye';
+      case 'energia':
       case 'purple':
         return 'flash';
       case 'medo':
         return 'flame';
-      case 'light':
-        return 'sunny';
       default:
         return 'color-palette';
     }
   };
+
+  const activeSegmentTextColor =
+    isDark && colors.primary.toUpperCase() === '#D4D4D8' ? '#09090B' : '#FFFFFF';
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -70,9 +80,9 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
                   <View style={styles.iconBadge}>
                     <Ionicons name="color-palette" size={20} color={colors.primary} />
                   </View>
-                  <View>
+                  <View style={{ flexShrink: 1 }}>
                     <Text style={styles.title}>Aparência & Temas</Text>
-                    <Text style={styles.subtitle}>Personalize a estética do aplicativo</Text>
+                    <Text style={styles.subtitle}>Escolha o elemento e o modo Escuro ou Claro</Text>
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -83,25 +93,97 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
                     }}
                     style={styles.closeBtn}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityRole="button"
                     accessibilityLabel="Manual dos Temas"
                   >
                     <Ionicons name="help-circle-outline" size={20} color={colors.primary} />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <TouchableOpacity
+                    onPress={onClose}
+                    style={styles.closeBtn}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Fechar seletor de temas"
+                  >
                     <Ionicons name="close" size={22} color={colors.textSecondary} />
                   </TouchableOpacity>
                 </View>
               </View>
 
+              {/* Seletor Segmentado: Modo Escuro / Claro */}
+              <View testID="theme-mode-switcher" style={styles.modeSwitcher}>
+                <TouchableOpacity
+                  testID="theme-mode-dark"
+                  onPress={() => setColorMode('dark')}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: colorMode === 'dark' }}
+                  accessibilityLabel="Modo Escuro"
+                  style={[
+                    styles.modeSwitcherBtn,
+                    colorMode === 'dark' && {
+                      backgroundColor: colors.primary,
+                      borderColor: colors.primary,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="moon"
+                    size={15}
+                    color={colorMode === 'dark' ? activeSegmentTextColor : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.modeSwitcherText,
+                      { color: colorMode === 'dark' ? activeSegmentTextColor : colors.textSecondary },
+                    ]}
+                  >
+                    Escuro
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  testID="theme-mode-light"
+                  onPress={() => setColorMode('light')}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: colorMode === 'light' }}
+                  accessibilityLabel="Modo Claro"
+                  style={[
+                    styles.modeSwitcherBtn,
+                    colorMode === 'light' && {
+                      backgroundColor: colors.primary,
+                      borderColor: colors.primary,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="sunny"
+                    size={15}
+                    color={colorMode === 'light' ? activeSegmentTextColor : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.modeSwitcherText,
+                      { color: colorMode === 'light' ? activeSegmentTextColor : colors.textSecondary },
+                    ]}
+                  >
+                    Claro
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
               {/* Lista de Temas */}
               <ScrollView contentContainerStyle={styles.scrollList} showsVerticalScrollIndicator={false}>
-                {availableThemes.map((item: ThemeDefinition) => {
-                  const isSelected = item.id === themeId;
-                  const itemIcon = getThemeIcon(item.id);
+                {displayedThemes.map((item: ThemeDefinition) => {
+                  const isSelected = item.id === themeId || item.baseId === baseThemeId;
+                  const itemIcon = getThemeIcon(item.baseId || item.id);
+                  const checkColor = item.id === 'morte' ? '#09090B' : '#FFFFFF';
 
                   return (
                     <TouchableOpacity
                       key={item.id}
+                      testID={`theme-option-${item.id}`}
                       style={[
                         styles.themeCard,
                         isSelected && {
@@ -111,7 +193,14 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
                         },
                       ]}
                       activeOpacity={0.8}
-                      onPress={() => setThemeId(item.id)}
+                      onPress={() => {
+                        if (item.baseId) {
+                          setBaseThemeId(item.baseId);
+                        }
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                      accessibilityLabel={`Tema ${item.name} (${item.isDark ? 'Escuro' : 'Claro'})`}
                     >
                       <View style={styles.cardTopRow}>
                         <View style={styles.cardInfoLeft}>
@@ -135,14 +224,14 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
                                   {
                                     backgroundColor: item.isDark
                                       ? 'rgba(0,0,0,0.4)'
-                                      : 'rgba(255,255,255,0.7)',
+                                      : item.colors.primarySoft,
                                   },
                                 ]}
                               >
                                 <Text
                                   style={[
                                     styles.modeBadgeText,
-                                    { color: item.isDark ? '#A1A1AA' : '#475569' },
+                                    { color: item.isDark ? '#E4E4E7' : item.colors.primary },
                                   ]}
                                 >
                                   {item.isDark ? 'Escuro' : 'Claro'}
@@ -163,7 +252,7 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
                             },
                           ]}
                         >
-                          {isSelected && <Ionicons name="checkmark" size={14} color="#FFF" />}
+                          {isSelected && <Ionicons name="checkmark" size={14} color={checkColor} />}
                         </View>
                       </View>
 
@@ -203,7 +292,7 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
                 <View style={styles.footerNote}>
                   <Ionicons name="sparkles-outline" size={15} color={colors.textMuted} />
                   <Text style={styles.footerNoteText}>
-                    O tema selecionado é salvo e persistido automaticamente nas preferências do dispositivo.
+                    Todos os 6 temas possuem variantes Escuro e Claro salvas automaticamente nas preferências do dispositivo.
                   </Text>
                 </View>
               </ScrollView>
@@ -215,7 +304,7 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
   );
 };
 
-const createStyles = (colors: any) =>
+const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     overlay: {
       flex: 1,
@@ -243,7 +332,7 @@ const createStyles = (colors: any) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: 16,
+      marginBottom: 12,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
       paddingBottom: 12,
@@ -252,6 +341,8 @@ const createStyles = (colors: any) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
+      flex: 1,
+      minWidth: 0,
     },
     iconBadge: {
       width: 38,
@@ -275,6 +366,31 @@ const createStyles = (colors: any) =>
       padding: 6,
       borderRadius: 8,
       backgroundColor: colors.surfaceElevated,
+    },
+    modeSwitcher: {
+      flexDirection: 'row',
+      gap: 8,
+      padding: 4,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginBottom: 12,
+    },
+    modeSwitcherBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 8,
+      borderRadius: 9,
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    modeSwitcherText: {
+      fontSize: 13,
+      fontWeight: '800',
     },
     scrollList: {
       paddingBottom: 8,
@@ -314,6 +430,7 @@ const createStyles = (colors: any) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
+      flexWrap: 'wrap',
     },
     themeName: {
       fontSize: 15,

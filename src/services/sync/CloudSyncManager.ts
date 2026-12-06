@@ -149,9 +149,77 @@ export class CloudSyncManager {
   }
 
   /**
+   * Cancela qualquer sincronização automática agendada em andamento.
+   */
+  public cancelScheduledAutoSync(): void {
+    if (this.autoSyncTimer) {
+      clearTimeout(this.autoSyncTimer);
+      this.autoSyncTimer = null;
+    }
+  }
+
+  /**
+   * Exclui permanentemente os arquivos de backup e PDFs do aplicativo armazenados
+   * na pasta oculta (appDataFolder) do Google Drive do usuário.
+   */
+  public async deleteCloudBackup(): Promise<{
+    success: boolean;
+    deletedCount: number;
+    message: string;
+  }> {
+    this.cancelScheduledAutoSync();
+
+    const auth = this.driveService.getAuthState();
+    if (!auth.isAuthenticated) {
+      return {
+        success: false,
+        deletedCount: 0,
+        message: 'Google Drive não conectado.',
+      };
+    }
+
+    try {
+      this.notifyStatus('syncing', 'Excluindo backup do Google Drive...');
+      const { deletedCount, failedCount } = await this.driveService.deleteAllAppDataFiles();
+      this.lastStats = null;
+      try {
+        await AsyncStorage.removeItem(STORAGE_KEYS.LAST_SYNC_STATS);
+      } catch {}
+      await this.setAutoSyncEnabled(false);
+      this.notifyStatus('idle', 'Backup remoto removido do Google Drive.');
+
+      if (failedCount > 0) {
+        return {
+          success: false,
+          deletedCount,
+          message: `Removido(s) ${deletedCount} arquivo(s), mas ${failedCount} falhou(aram). Tente novamente.`,
+        };
+      }
+
+      return {
+        success: true,
+        deletedCount,
+        message:
+          deletedCount > 0
+            ? `Backup remoto excluído permanentemente do Google Drive (${deletedCount} arquivo(s)).`
+            : 'Nenhum arquivo de backup encontrado no seu Google Drive.',
+      };
+    } catch (err: any) {
+      const msg = err?.message || 'Erro ao excluir backup no Google Drive.';
+      this.notifyStatus('error', msg);
+      return {
+        success: false,
+        deletedCount: 0,
+        message: msg,
+      };
+    }
+  }
+
+  /**
    * Desconecta a conta do Google Drive
    */
   public async disconnectGoogleDrive(): Promise<void> {
+    this.cancelScheduledAutoSync();
     await this.driveService.signOut();
     this.notifyStatus('idle');
   }

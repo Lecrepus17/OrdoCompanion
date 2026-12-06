@@ -28,6 +28,7 @@ const globalsToSet: Array<[string, any]> = [
   ['document', win.document],
   ['navigator', win.navigator],
   ['location', win.location],
+  ['sessionStorage', win.sessionStorage],
   ['HTMLElement', win.HTMLElement],
   ['Element', win.Element],
   ['Node', win.Node],
@@ -86,6 +87,11 @@ if (!(globalThis as unknown as { expo?: unknown }).expo) {
 
 // Storage Map & localStorage polyfill
 const storageMap = new Map<string, string>();
+
+export const mockSecureStoreMap = new Map<string, string>();
+export function getMockSecureStoreSnapshot(): Record<string, string> {
+  return Object.fromEntries(mockSecureStoreMap.entries());
+}
 
 // Mock FileSystem Map for native cache & storage tests
 const mockFileSystemFiles = new Set<string>();
@@ -297,6 +303,30 @@ Module.prototype.require = function (id: string) {
       digestStringAsync: async (_alg: string, str: string) =>
         nodeCrypto.createHash('sha256').update(str).digest('hex'),
       CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+    };
+  }
+  if (id === 'expo-secure-store') {
+    const validateKey = (key: string) => {
+      if (!key || !/^[A-Za-z0-9._-]+$/.test(key)) {
+        throw new Error(
+          `Invalid key provided to SecureStore (${key}). Keys must not be empty and contain only alphanumeric characters, ".", "-", and "_".`
+        );
+      }
+    };
+    return {
+      isAvailableAsync: async () => true,
+      getItemAsync: async (key: string) => {
+        validateKey(key);
+        return mockSecureStoreMap.has(key) ? mockSecureStoreMap.get(key)! : null;
+      },
+      setItemAsync: async (key: string, value: string) => {
+        validateKey(key);
+        mockSecureStoreMap.set(key, String(value));
+      },
+      deleteItemAsync: async (key: string) => {
+        validateKey(key);
+        mockSecureStoreMap.delete(key);
+      },
     };
   }
   if (id === 'expo-file-system' || id === 'expo-file-system/legacy') {
@@ -545,6 +575,10 @@ try {
 
 export function resetMockStorage(): void {
   storageMap.clear();
+  mockSecureStoreMap.clear();
+  try {
+    dom.window.sessionStorage?.clear();
+  } catch {}
   clearMockFileSystem();
   seedDefaultUnlockedBooksForTest();
   clearMockAlerts();

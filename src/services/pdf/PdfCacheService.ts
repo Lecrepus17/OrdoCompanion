@@ -189,6 +189,34 @@ export async function cleanOrphanDocumentPickerPdfs(): Promise<number> {
 }
 
 /**
+ * Remove todos os PDFs persistentes do diretório de documentos do app e arquivos temporários do DocumentPicker.
+ */
+export async function clearAllCachedPdfFiles(): Promise<number> {
+  let deleted = 0;
+  const pdfDir = getPdfsDirectoryUri();
+  if (pdfDir && typeof fs.getInfoAsync === 'function' && typeof fs.readDirectoryAsync === 'function') {
+    try {
+      const info = await fs.getInfoAsync(pdfDir);
+      if (info?.exists && info?.isDirectory) {
+        const files = await fs.readDirectoryAsync(pdfDir);
+        for (const file of files) {
+          if (typeof fs.deleteAsync === 'function') {
+            try {
+              const fullUri = pdfDir.endsWith('/') ? `${pdfDir}${file}` : `${pdfDir}/${file}`;
+              await fs.deleteAsync(fullUri, { idempotent: true });
+              deleted++;
+            } catch {}
+          }
+        }
+      }
+    } catch {}
+  }
+
+  deleted += await cleanOrphanDocumentPickerPdfs();
+  return deleted;
+}
+
+/**
  * Retorna a URI da pasta permanente de PDFs do usuário no aparelho.
  */
 export function getPdfsDirectoryUri(): string | null {

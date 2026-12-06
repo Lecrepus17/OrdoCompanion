@@ -21,20 +21,39 @@ import { useTheme } from '../../theme';
 import {
   AI_STORAGE_KEYS,
   AiConfig,
+  AiConversationsStore,
   AiMessage,
   DEFAULT_AI_CONFIG,
   isRoleplayCapablePersona,
+  MAX_CONVERSATIONS,
+  MAX_MESSAGES_PER_CONVERSATION,
   ParanormalRelic,
   RELIC_PERSONAS,
 } from '../../types/ai';
+import {
+  addConversation,
+  clearConversationMessages,
+  deleteConversation,
+  normalizeConversationsStore,
+  renameConversation,
+  shouldShowScrollToBottomButton,
+  updateConversationMessages,
+} from '../../utils/aiConversations';
 import { sendAiChatMessage, getEffectiveApiKey, validateKey } from '../../services/ai/AiClient';
 import { GlitchVoiceService } from '../../services/ai/GlitchVoiceService';
 import { AiChatMessageItem } from '../../components/AiChatMessageItem';
 import { AiConfigModal } from '../../components/AiConfigModal';
+import { AiConversationsModal } from '../../components/AiConversationsModal';
 import { PdfViewerModal, PdfViewerMode } from '../../components/PdfViewerModal';
 import { isPdfServerConfigured } from '../../utils/pdfUrl';
 import { BookInfo } from '../../types/compendium';
 import { showAlert } from '../../utils/alert';
+import {
+  SECURE_STORAGE_KEYS,
+  deleteSecureItem,
+  getSecureItem,
+  setSecureItem,
+} from '../../utils/secureStorage';
 
 const QUICK_PROMPTS = [
   'Como funciona teste de atributo e penalidade?',
@@ -68,7 +87,7 @@ const ORACLE_CATEGORY_TABS: Array<{ id: 'all' | 'specialist' | 'canon' | 'relics
 ];
 
 export default function OracleScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -80,12 +99,15 @@ export default function OracleScreen() {
   } = useApp();
 
   const [config, setConfig] = useState<AiConfig>(DEFAULT_AI_CONFIG);
-  const [messages, setMessages] = useState<AiMessage[]>([]);
+  const [conversationsStore, setConversationsStore] = useState<AiConversationsStore>(
+    () => normalizeConversationsStore(null).store
+  );
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
   // Seleção de Agente Ativo para Contexto da conversa
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
@@ -93,6 +115,7 @@ export default function OracleScreen() {
 
   // Modais
   const [configModalVisible, setConfigModalVisible] = useState(false);
+  const [conversationsModalVisible, setConversationsModalVisible] = useState(false);
   const [readerModalVisible, setReaderModalVisible] = useState(false);
   const [selectedBook, setSelectedBook] = useState<BookInfo | null>(null);
   const [selectedPageNumber, setSelectedPageNumber] = useState(1);
@@ -102,6 +125,18 @@ export default function OracleScreen() {
   const isMountedRef = useRef(true);
   const isStartingListeningRef = useRef(false);
   const voiceNoticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const conversationsStoreRef = useRef<AiConversationsStore>(conversationsStore);
+  const isNearBottomRef = useRef(true);
+
+  const activeConversation = useMemo(() => {
+    return (
+      conversationsStore.conversations.find(
+        (c) => c.id === conversationsStore.activeConversationId
+      ) || conversationsStore.conversations[0]
+    );
+  }, [conversationsStore]);
+
+  const messages = activeConversation?.messages || [];
 
   const activeRelic = config.relicPersona || (config.anfitriaoMode ? 'anfitriao' : 'none');
   const effectiveApiKey = getEffectiveApiKey(config);
@@ -123,9 +158,23 @@ export default function OracleScreen() {
     isMountedRef.current = true;
     (async () => {
       try {
-        const storedConfig = await AsyncStorage.getItem(AI_STORAGE_KEYS.CONFIG);
+        const [storedConfig, storedApiKey] = await Promise.all([
+          AsyncStorage.getItem(AI_STORAGE_KEYS.CONFIG),
+          getSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, 'session'),
+        ]);
         if (storedConfig && isMountedRef.current) {
           const parsed = JSON.parse(storedConfig);
+          const legacyApiKey = typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
+
+          // Migra chave de API legada em plaintext do AsyncStorage para o cofre seguro
+          if (legacyApiKey) {
+            if (!storedApiKey) {
+              await setSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, legacyApiKey, 'session');
+            }
+            const { apiKey: _removed, ...cleanParsed } = parsed;
+            await AsyncStorage.setItem(AI_STORAGE_KEYS.CONFIG, JSON.stringify(cleanParsed));
+          }
+
           // Migra automaticamente modelos descontinuados
           if (parsed.model === 'gemini-2.5-flash' || parsed.model === 'gemini-1.5-flash') {
             parsed.model = 'gemini-flash-lite-latest';
@@ -135,11 +184,42 @@ export default function OracleScreen() {
           } else if (!parsed.relicPersona) {
             parsed.relicPersona = 'none';
           }
-          setConfig({ ...DEFAULT_AI_CONFIG, ...parsed });
+          const effectiveKey = storedApiKey || legacyApiKey || '';
+          setConfig({ ...DEFAULT_AI_CONFIG, ...parsed, apiKey: effectiveKey });
+        } else if (storedApiKey && isMountedRef.current) {
+          setConfig((prev) => ({ ...prev, apiKey: storedApiKey }));
         }
-        const storedHistory = await AsyncStorage.getItem(AI_STORAGE_KEYS.CHAT_HISTORY);
-        if (storedHistory && isMountedRef.current) {
-          setMessages(JSON.parse(storedHistory));
+        const [storedConversationsRaw, storedHistory] = await Promise.all([
+          AsyncStorage.getItem(AI_STORAGE_KEYS.CONVERSATIONS),
+          AsyncStorage.getItem(AI_STORAGE_KEYS.CHAT_HISTORY),
+        ]);
+        if (isMountedRef.current) {
+          let parsedStore: unknown = null;
+          let parsedLegacy: AiMessage[] | null = null;
+          if (storedConversationsRaw) {
+            try {
+              parsedStore = JSON.parse(storedConversationsRaw);
+            } catch {}
+          }
+          if (storedHistory) {
+            try {
+              parsedLegacy = JSON.parse(storedHistory);
+            } catch {}
+          }
+          const { store: normalizedStore, migratedFromLegacy } = normalizeConversationsStore(
+            parsedStore,
+            parsedLegacy
+          );
+          conversationsStoreRef.current = normalizedStore;
+          setConversationsStore(normalizedStore);
+
+          if (migratedFromLegacy) {
+            await AsyncStorage.setItem(
+              AI_STORAGE_KEYS.CONVERSATIONS,
+              JSON.stringify(normalizedStore)
+            );
+            await AsyncStorage.removeItem(AI_STORAGE_KEYS.CHAT_HISTORY);
+          }
         }
       } catch (err) {
         console.warn('Erro ao carregar dados do G.L.I.T.C.H.:', err);
@@ -161,21 +241,30 @@ export default function OracleScreen() {
     if (!isMountedRef.current) return;
     setConfig(newConfig);
     try {
-      await AsyncStorage.setItem(AI_STORAGE_KEYS.CONFIG, JSON.stringify(newConfig));
+      const { apiKey, ...nonSecretConfig } = newConfig;
+      await AsyncStorage.setItem(AI_STORAGE_KEYS.CONFIG, JSON.stringify(nonSecretConfig));
+      const trimmedKey = typeof apiKey === 'string' ? apiKey.trim() : '';
+      if (trimmedKey) {
+        await setSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, trimmedKey, 'session');
+      } else {
+        await deleteSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY);
+      }
     } catch (err) {
       console.warn('Erro ao salvar config da IA:', err);
     }
   };
 
-  const saveMessages = async (newMessages: AiMessage[]) => {
-    if (!isMountedRef.current) return;
-    setMessages(newMessages);
-    try {
-      await AsyncStorage.setItem(AI_STORAGE_KEYS.CHAT_HISTORY, JSON.stringify(newMessages));
-    } catch (err) {
-      console.warn('Erro ao salvar histórico de IA:', err);
+  const persistConversationsStore = useCallback(async (nextStore: AiConversationsStore) => {
+    conversationsStoreRef.current = nextStore;
+    if (isMountedRef.current) {
+      setConversationsStore(nextStore);
     }
-  };
+    try {
+      await AsyncStorage.setItem(AI_STORAGE_KEYS.CONVERSATIONS, JSON.stringify(nextStore));
+    } catch (err) {
+      console.warn('Erro ao salvar conversas da IA:', err);
+    }
+  }, []);
 
   const selectRelicPersona = (persona: ParanormalRelic) => {
     const updated = {
@@ -186,14 +275,61 @@ export default function OracleScreen() {
     saveConfig(updated);
   };
 
-  const clearChatHistory = async () => {
-    if (!isMountedRef.current) return;
-    setMessages([]);
-    try {
-      await AsyncStorage.removeItem(AI_STORAGE_KEYS.CHAT_HISTORY);
-    } catch (err) {
-      console.warn('Erro ao limpar histórico:', err);
+  const handleSelectConversation = useCallback(
+    (id: string) => {
+      if (conversationsStoreRef.current.activeConversationId === id) return;
+      const nextStore: AiConversationsStore = {
+        ...conversationsStoreRef.current,
+        activeConversationId: id,
+      };
+      isNearBottomRef.current = true;
+      setShowScrollToBottom(false);
+      void persistConversationsStore(nextStore);
+    },
+    [persistConversationsStore]
+  );
+
+  const handleCreateConversation = useCallback(() => {
+    const result = addConversation(conversationsStoreRef.current, {
+      relicPersona: activeRelic,
+      agentId: selectedAgentId,
+    });
+    if (result.limitReached) {
+      setConversationsModalVisible(true);
+      return;
     }
+    isNearBottomRef.current = true;
+    setShowScrollToBottom(false);
+    void persistConversationsStore(result.store);
+  }, [activeRelic, selectedAgentId, persistConversationsStore]);
+
+  const handleRenameConversation = useCallback(
+    (id: string, newTitle: string) => {
+      const nextStore = renameConversation(conversationsStoreRef.current, id, newTitle);
+      void persistConversationsStore(nextStore);
+    },
+    [persistConversationsStore]
+  );
+
+  const handleDeleteConversation = useCallback(
+    (id: string) => {
+      const nextStore = deleteConversation(conversationsStoreRef.current, id);
+      isNearBottomRef.current = true;
+      setShowScrollToBottom(false);
+      void persistConversationsStore(nextStore);
+    },
+    [persistConversationsStore]
+  );
+
+  const clearChatHistory = async () => {
+    if (!isMountedRef.current || !activeConversation) return;
+    const nextStore = clearConversationMessages(
+      conversationsStoreRef.current,
+      activeConversation.id
+    );
+    isNearBottomRef.current = true;
+    setShowScrollToBottom(false);
+    await persistConversationsStore(nextStore);
   };
 
   // Envio de Mensagem
@@ -203,6 +339,13 @@ export default function OracleScreen() {
 
     setInputText('');
 
+    const targetConvId =
+      conversationsStoreRef.current.activeConversationId || activeConversation?.id || 'conv_default_1';
+    const currentThread =
+      conversationsStoreRef.current.conversations.find((c) => c.id === targetConvId) ||
+      conversationsStoreRef.current.conversations[0];
+    const historyBeforeSend = currentThread?.messages || [];
+
     const userMessage: AiMessage = {
       id: `msg_user_${Date.now()}`,
       role: 'user',
@@ -210,21 +353,36 @@ export default function OracleScreen() {
       timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
     };
 
-    const updatedMessages = [...messages, userMessage];
-    setMessages(updatedMessages);
+    const withUserMessages = [...historyBeforeSend, userMessage];
+    const storeWithUser = updateConversationMessages(
+      conversationsStoreRef.current,
+      targetConvId,
+      withUserMessages,
+      { relicPersona: activeRelic, agentId: selectedAgentId }
+    );
+    isNearBottomRef.current = true;
+    setShowScrollToBottom(false);
+    await persistConversationsStore(storeWithUser);
     setIsLoading(true);
 
     try {
       const response = await sendAiChatMessage({
         query: text,
         config,
-        chatHistory: messages,
+        chatHistory: historyBeforeSend,
         activeAgent,
       });
 
       if (!isMountedRef.current) return;
-      const finalMessages = [...updatedMessages, response];
-      saveMessages(finalMessages);
+      const latestThread =
+        conversationsStoreRef.current.conversations.find((c) => c.id === targetConvId);
+      const baseMessages = latestThread ? latestThread.messages : withUserMessages;
+      const storeWithReply = updateConversationMessages(
+        conversationsStoreRef.current,
+        targetConvId,
+        [...baseMessages, response]
+      );
+      await persistConversationsStore(storeWithReply);
       if (config.voiceEnabled && config.voiceAutoRead) {
         handleToggleSpeak(response.content, response.id);
       }
@@ -237,12 +395,20 @@ export default function OracleScreen() {
         timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
         isError: true,
       };
-      saveMessages([...updatedMessages, errorMsg]);
+      const latestThread =
+        conversationsStoreRef.current.conversations.find((c) => c.id === targetConvId);
+      const baseMessages = latestThread ? latestThread.messages : withUserMessages;
+      const storeWithError = updateConversationMessages(
+        conversationsStoreRef.current,
+        targetConvId,
+        [...baseMessages, errorMsg]
+      );
+      await persistConversationsStore(storeWithError);
     } finally {
       if (isMountedRef.current) {
         setIsLoading(false);
         setTimeout(() => {
-          if (isMountedRef.current) {
+          if (isMountedRef.current && isNearBottomRef.current) {
             flatListRef.current?.scrollToEnd({ animated: true });
           }
         }, 100);
@@ -443,6 +609,36 @@ export default function OracleScreen() {
 
   const bottomInset = Math.max(insets.bottom, 12);
   const activeColor = activeRelic === 'none' ? colors.primary : currentRelicMeta.color;
+  const primaryContrastText =
+    isDark && colors.primary.toUpperCase() === '#D4D4D8' ? '#09090B' : '#FFFFFF';
+  const scrollBtnContrastText =
+    activeRelic === 'none'
+      ? primaryContrastText
+      : activeRelic === 'deus_da_morte' || activeRelic === 'magistrada'
+      ? '#09090B'
+      : '#FFFFFF';
+
+  const handleMessagesScroll = useCallback((event: any) => {
+    if (!isMountedRef.current) return;
+    const ne = event?.nativeEvent;
+    const contentHeight = ne?.contentSize?.height ?? 0;
+    const layoutHeight = ne?.layoutMeasurement?.height ?? 0;
+    const offsetY = ne?.contentOffset?.y ?? 0;
+    const shouldShow = shouldShowScrollToBottomButton(contentHeight, layoutHeight, offsetY);
+    isNearBottomRef.current = !shouldShow;
+    setShowScrollToBottom(shouldShow);
+  }, []);
+
+  const handleScrollToBottom = useCallback(() => {
+    if (!isMountedRef.current) return;
+    isNearBottomRef.current = true;
+    setShowScrollToBottom(false);
+    flatListRef.current?.scrollToEnd({ animated: true });
+  }, []);
+
+  const threadsCount = conversationsStore.conversations.length;
+  const isThreadLimitReached = threadsCount >= MAX_CONVERSATIONS;
+  const isMsgLimitReached = messages.length >= MAX_MESSAGES_PER_CONVERSATION;
 
   return (
     <KeyboardAvoidingView
@@ -542,6 +738,84 @@ export default function OracleScreen() {
               />
             </TouchableOpacity>
           </View>
+        </View>
+
+        {/* BARRA COMPACTA DA CONVERSA ATIVA (MULTI-CONVERSAS) */}
+        <View
+          testID="oracle-active-thread-bar"
+          style={[
+            styles.threadBar,
+            { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+          ]}
+        >
+          <TouchableOpacity
+            testID="oracle-conversations-button"
+            onPress={() => setConversationsModalVisible(true)}
+            activeOpacity={0.75}
+            style={styles.threadSelectorBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Gerenciar conversas"
+          >
+            <Ionicons name="chatbubbles-outline" size={14} color={colors.primary} />
+            <Text style={[styles.threadTitleText, { color: colors.text }]} numberOfLines={1}>
+              {activeConversation?.title || 'Nova Conversa'}
+            </Text>
+            <View
+              style={[
+                styles.threadCountPill,
+                {
+                  backgroundColor: isThreadLimitReached
+                    ? 'rgba(245, 158, 11, 0.16)'
+                    : colors.primarySoft,
+                  borderColor: isThreadLimitReached ? colors.warning : colors.primary,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.threadCountText,
+                  { color: isThreadLimitReached ? colors.warning : colors.primary },
+                ]}
+              >
+                {threadsCount}/{MAX_CONVERSATIONS}
+              </Text>
+            </View>
+            <Text
+              style={[
+                styles.threadMsgCountText,
+                { color: isMsgLimitReached ? colors.warning : colors.textMuted },
+              ]}
+            >
+              {messages.length}/{MAX_MESSAGES_PER_CONVERSATION}
+            </Text>
+            <Ionicons name="chevron-down" size={13} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            testID="oracle-new-conversation-btn"
+            onPress={handleCreateConversation}
+            activeOpacity={0.75}
+            style={[
+              styles.newThreadQuickBtn,
+              {
+                backgroundColor: isThreadLimitReached ? colors.surface : colors.primary,
+                borderColor: isThreadLimitReached ? colors.border : colors.primary,
+                opacity: isThreadLimitReached ? 0.65 : 1,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isThreadLimitReached
+                ? 'Limite de conversas atingido, abrir gerenciador'
+                : 'Nova conversa'
+            }
+          >
+            <Ionicons
+              name={isThreadLimitReached ? 'list-outline' : 'add'}
+              size={15}
+              color={isThreadLimitReached ? colors.textMuted : primaryContrastText}
+            />
+          </TouchableOpacity>
         </View>
 
         {/* ABAS DE CATEGORIA DE PERSONAS */}
@@ -801,66 +1075,96 @@ export default function OracleScreen() {
           </View>
         </ScrollView>
       ) : (
-        <FlatList
-          ref={flatListRef}
-          data={messages}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <AiChatMessageItem
-              message={item}
-              activeRelic={activeRelic}
-              isAnfitriaoActive={activeRelic === 'anfitriao'}
-              onOpenBook={handleOpenBook}
-              onOpenEntity={handleOpenEntity}
-              onRollDice={handleRollDice}
-              onNavigateTab={handleNavigateTab}
-              onSpeak={handleToggleSpeak}
-              isSpeakingThis={speakingMessageId === item.id}
-            />
-          )}
-          contentContainerStyle={{ paddingVertical: 12, paddingBottom: 20 }}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
-          ListFooterComponent={
-            isLoading ? (
-              <View style={styles.typingRow}>
-                <View
-                  style={[
-                    styles.typingAvatar,
-                    {
-                      backgroundColor: activeRelic === 'none' ? colors.primarySoft : currentRelicMeta.accentBg,
-                      borderColor: activeColor,
-                    },
-                  ]}
-                >
-                  <Text style={{ fontSize: 15 }}>{currentRelicMeta.emoji}</Text>
-                </View>
-                <View
-                  style={[
-                    styles.typingBubble,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: activeRelic === 'none' ? colors.border : activeColor,
-                    },
-                  ]}
-                >
-                  <ActivityIndicator
-                    size="small"
-                    color={activeColor}
-                  />
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '700',
-                      color: activeColor,
-                    }}
+        <View style={{ flex: 1, position: 'relative' }}>
+          <FlatList
+            testID="oracle-messages-list"
+            ref={flatListRef}
+            data={messages}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <AiChatMessageItem
+                message={item}
+                activeRelic={activeRelic}
+                isAnfitriaoActive={activeRelic === 'anfitriao'}
+                onOpenBook={handleOpenBook}
+                onOpenEntity={handleOpenEntity}
+                onRollDice={handleRollDice}
+                onNavigateTab={handleNavigateTab}
+                onSpeak={handleToggleSpeak}
+                isSpeakingThis={speakingMessageId === item.id}
+              />
+            )}
+            contentContainerStyle={{ paddingVertical: 12, paddingBottom: 24 }}
+            scrollEventThrottle={16}
+            onScroll={handleMessagesScroll}
+            onContentSizeChange={() => {
+              if (isNearBottomRef.current) {
+                flatListRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
+            ListFooterComponent={
+              isLoading ? (
+                <View style={styles.typingRow}>
+                  <View
+                    style={[
+                      styles.typingAvatar,
+                      {
+                        backgroundColor: activeRelic === 'none' ? colors.primarySoft : currentRelicMeta.accentBg,
+                        borderColor: activeColor,
+                      },
+                    ]}
                   >
-                    {typingText}
-                  </Text>
+                    <Text style={{ fontSize: 15 }}>{currentRelicMeta.emoji}</Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.typingBubble,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: activeRelic === 'none' ? colors.border : activeColor,
+                      },
+                    ]}
+                  >
+                    <ActivityIndicator
+                      size="small"
+                      color={activeColor}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: activeColor,
+                      }}
+                    >
+                      {typingText}
+                    </Text>
+                  </View>
                 </View>
-              </View>
-            ) : undefined
-          }
-        />
+              ) : undefined
+            }
+          />
+          {showScrollToBottom && (
+            <TouchableOpacity
+              testID="oracle-scroll-to-bottom-btn"
+              onPress={handleScrollToBottom}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Ir para o fim da conversa"
+              style={[
+                styles.scrollToBottomBtn,
+                {
+                  backgroundColor: activeColor,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Ionicons name="arrow-down" size={14} color={scrollBtnContrastText} />
+              <Text style={[styles.scrollToBottomText, { color: scrollBtnContrastText }]}>
+                Ir para o fim
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
       )}
 
       {/* INDICADOR SE O CHAT ESTIVER VAZIO E ENVIANDO PRIMEIRO PROMPT */}
@@ -1012,6 +1316,18 @@ export default function OracleScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* MODAL DE CONVERSAS */}
+      <AiConversationsModal
+        visible={conversationsModalVisible}
+        conversations={conversationsStore.conversations}
+        activeConversationId={conversationsStore.activeConversationId}
+        onSelectConversation={handleSelectConversation}
+        onCreateConversation={handleCreateConversation}
+        onRenameConversation={handleRenameConversation}
+        onDeleteConversation={handleDeleteConversation}
+        onClose={() => setConversationsModalVisible(false)}
+      />
+
       {/* MODAL DE CONFIGURAÇÃO */}
       <AiConfigModal
         visible={configModalVisible}
@@ -1085,6 +1401,72 @@ const styles = StyleSheet.create({
   providerBadgeText: {
     fontSize: 10.5,
     fontWeight: '700',
+  },
+  threadBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  threadSelectorBtn: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  threadTitleText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  threadCountPill: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 5,
+    borderWidth: 1,
+  },
+  threadCountText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  threadMsgCountText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+  newThreadQuickBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrollToBottomBtn: {
+    position: 'absolute',
+    right: 14,
+    bottom: 14,
+    zIndex: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.28,
+    shadowRadius: 6,
+    elevation: 6,
+  },
+  scrollToBottomText: {
+    fontSize: 11.5,
+    fontWeight: '800',
   },
   personaFilterPill: {
     flexDirection: 'row',

@@ -204,6 +204,8 @@ interface AppContextValue {
   connectGoogleDrive: () => Promise<SyncAuthState>;
   disconnectGoogleDrive: () => Promise<void>;
   syncWithDriveNow: (options?: { quiet?: boolean }) => Promise<SyncExecutionResult>;
+  deleteCloudBackup: () => Promise<{ success: boolean; deletedCount: number; message: string }>;
+  clearAllLocalData: () => Promise<void>;
   autoSyncEnabled: boolean;
   setAutoSyncEnabled: (enabled: boolean) => Promise<void>;
   lastSyncStats: MergeStats | null;
@@ -1438,6 +1440,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAutoSyncEnabledState(enabled);
   }, []);
 
+  const deleteCloudBackup = useCallback(async () => {
+    const res = await cloudSyncManager.deleteCloudBackup();
+    setLastSyncStats(cloudSyncManager.getLastStats());
+    setAutoSyncEnabledState(cloudSyncManager.isAutoSyncActive());
+    return res;
+  }, []);
+
+  const clearAllLocalData = useCallback(async () => {
+    cloudSyncManager.cancelScheduledAutoSync();
+
+    try {
+      await virtualTableManager.leaveTable();
+    } catch {}
+
+    if (cloudSyncManager.getAuthState().isAuthenticated) {
+      try {
+        await cloudSyncManager.disconnectGoogleDrive();
+      } catch {}
+    }
+
+    await defaultRepository.clearAllLocalData();
+
+    try {
+      clearPdfJsCache();
+    } catch {}
+
+    setFavoritesArr([]);
+    setSavedLists([]);
+    setCharacters([]);
+    setCampaigns([]);
+    setActiveCampaignId(null);
+    setCustomWeapons([]);
+    setCustomItems([]);
+    setUserProfile({ ...DEFAULT_USER_PROFILE });
+    setListingColumnsState(1);
+    setRollHistory([]);
+    setLatestRoll(null);
+    setLastSyncStats(null);
+    setSyncAuthState({ isAuthenticated: false });
+    setSyncStatus('idle');
+    setSyncStatusMessage(undefined);
+    setAutoSyncEnabledState(false);
+    setVersionTick((v) => v + 1);
+  }, []);
+
   const exportBackupJson = useCallback(() => defaultRepository.exportUserDataJson(), []);
   const importBackupJson = useCallback(async (jsonStr: string) => {
     await defaultRepository.importUserDataJson(jsonStr);
@@ -1773,6 +1820,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       connectGoogleDrive,
       disconnectGoogleDrive,
       syncWithDriveNow,
+      deleteCloudBackup,
+      clearAllLocalData,
       autoSyncEnabled,
       setAutoSyncEnabled,
       lastSyncStats,
@@ -1878,6 +1927,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       connectGoogleDrive,
       disconnectGoogleDrive,
       syncWithDriveNow,
+      deleteCloudBackup,
+      clearAllLocalData,
       autoSyncEnabled,
       setAutoSyncEnabled,
       lastSyncStats,

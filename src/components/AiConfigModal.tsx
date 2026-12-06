@@ -25,6 +25,7 @@ import {
   validateKey,
 } from '../services/ai/AiClient';
 import { GlitchVoiceService } from '../services/ai/GlitchVoiceService';
+import { LegalDocumentModal } from './LegalDocumentModal';
 
 interface AiConfigModalProps {
   visible: boolean;
@@ -84,6 +85,7 @@ export function AiConfigModal({
   const [isTestingVoice, setIsTestingVoice] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const [selectedPersonaTab, setSelectedPersonaTab] = useState<'all' | 'specialist' | 'canon' | 'relics'>('all');
+  const [privacyDocVisible, setPrivacyDocVisible] = useState(false);
 
   const defaultGeminiKey = getDefaultGeminiApiKey();
   const isDefaultGeminiValid = validateKey(defaultGeminiKey);
@@ -99,12 +101,16 @@ export function AiConfigModal({
   useEffect(() => {
     if (Platform.OS === 'web' || typeof document !== 'undefined' || !visible) return;
     const onBackPress = () => {
+      if (privacyDocVisible) {
+        setPrivacyDocVisible(false);
+        return true;
+      }
       onClose();
       return true;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [visible, onClose]);
+  }, [visible, privacyDocVisible, onClose]);
 
   // Sincroniza o estado interno sempre que o modal for aberto ou a config externa for alterada
   useEffect(() => {
@@ -208,7 +214,12 @@ export function AiConfigModal({
                 </Text>
               </View>
             </View>
-            <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
+            <TouchableOpacity
+              onPress={handleClose}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Fechar configuração do G.L.I.T.C.H."
+            >
               <Ionicons name="close" size={22} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
@@ -231,11 +242,15 @@ export function AiConfigModal({
             <Text style={[styles.sectionLabel, { color: colors.text }]}>Provedor de IA</Text>
             <View style={styles.providerRow}>
               <TouchableOpacity
+                testID="ai-provider-gemini"
                 onPress={() => {
                   setProvider('gemini');
                   setModel('gemini-flash-lite-latest');
                   setTestResult(null);
                 }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: provider === 'gemini' }}
+                accessibilityLabel="Provedor Google Gemini"
                 style={[
                   styles.providerBtn,
                   {
@@ -256,11 +271,15 @@ export function AiConfigModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                testID="ai-provider-groq"
                 onPress={() => {
                   setProvider('groq');
                   setModel('llama-3.3-70b-versatile');
                   setTestResult(null);
                 }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: provider === 'groq' }}
+                accessibilityLabel="Provedor Groq Cloud"
                 style={[
                   styles.providerBtn,
                   {
@@ -281,10 +300,14 @@ export function AiConfigModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                testID="ai-provider-offline"
                 onPress={() => {
                   setProvider('offline');
                   setTestResult(null);
                 }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: provider === 'offline' }}
+                accessibilityLabel="Modo Offline Local sem chave"
                 style={[
                   styles.providerBtn,
                   {
@@ -304,6 +327,42 @@ export function AiConfigModal({
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {/* AVISO DE PRIVACIDADE LGPD PARA PROVEDORES EXTERNOS */}
+            {provider !== 'offline' && (
+              <View
+                testID="ai-external-privacy-notice"
+                style={[
+                  styles.keyStatusBanner,
+                  {
+                    backgroundColor: 'rgba(245, 158, 11, 0.10)',
+                    borderColor: 'rgba(245, 158, 11, 0.45)',
+                    marginTop: 12,
+                  },
+                ]}
+              >
+                <Ionicons name="globe-outline" size={17} color="#F59E0B" />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#F59E0B', fontWeight: '800', fontSize: 12 }}>
+                    Transferência Externa de Dados (LGPD)
+                  </Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2, lineHeight: 15 }}>
+                    Ao enviar mensagens neste modo, sua pergunta, histórico recente e resumo da ficha vinculada são processados nos servidores externos do provedor ({provider === 'gemini' ? 'Google Gemini' : 'Groq'}). Para 100% de privacidade local, use o Modo Offline Local.
+                  </Text>
+                  <TouchableOpacity
+                    testID="ai-open-privacy-btn"
+                    onPress={() => setPrivacyDocVisible(true)}
+                    style={{ marginTop: 5, alignSelf: 'flex-start' }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Ler Política de Privacidade (LGPD)"
+                  >
+                    <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }}>
+                      Ler Política de Privacidade (LGPD)
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
 
             {/* CHAVE DE API (se não for offline) */}
             {provider !== 'offline' && (
@@ -416,7 +475,12 @@ export function AiConfigModal({
                     autoCapitalize="none"
                     autoCorrect={false}
                   />
-                  <TouchableOpacity onPress={() => setShowKey(!showKey)} style={{ padding: 6 }}>
+                  <TouchableOpacity
+                    onPress={() => setShowKey(!showKey)}
+                    style={{ padding: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={showKey ? 'Ocultar chave de API' : 'Mostrar chave de API'}
+                  >
                     <Ionicons name={showKey ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
                   </TouchableOpacity>
                 </View>
@@ -831,6 +895,8 @@ export function AiConfigModal({
             <TouchableOpacity
               onPress={handleClose}
               style={[styles.footerBtn, { backgroundColor: colors.surfaceElevated }]}
+              accessibilityRole="button"
+              accessibilityLabel="Cancelar alterações"
             >
               <Text style={{ color: colors.textSecondary, fontWeight: '700' }}>Cancelar</Text>
             </TouchableOpacity>
@@ -838,12 +904,20 @@ export function AiConfigModal({
             <TouchableOpacity
               onPress={handleSave}
               style={[styles.footerBtn, { backgroundColor: colors.primary, flex: 2 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Salvar configurações do G.L.I.T.C.H."
             >
               <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Salvar Configurações</Text>
             </TouchableOpacity>
           </View>
         </View>
       </View>
+
+      <LegalDocumentModal
+        visible={privacyDocVisible}
+        docType="privacy"
+        onClose={() => setPrivacyDocVisible(false)}
+      />
     </Modal>
   );
 }
@@ -936,7 +1010,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     height: 42,
-    fontSize: 13,
+    fontSize: Platform.OS === 'web' ? 16 : 13,
   },
   modelChip: {
     borderWidth: 1,

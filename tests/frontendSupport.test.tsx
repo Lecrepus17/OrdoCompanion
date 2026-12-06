@@ -84,6 +84,21 @@ describe('Frontend - Central de Suporte & Relato de Erros (support.tsx & Support
     assert.ok(getByTestId('support-category-contact'));
   });
 
+  async function enablePrivacyConsent(getByTestId: (id: string) => HTMLElement) {
+    const consentSwitch = getByTestId('support-privacy-consent-switch');
+    const consentCheckbox = (
+      consentSwitch.tagName === 'INPUT'
+        ? consentSwitch
+        : consentSwitch.querySelector('input[type="checkbox"]')
+    ) as HTMLInputElement | null;
+    assert.ok(consentCheckbox, 'Switch de consentimento LGPD deve existir');
+    if (!consentCheckbox.checked) {
+      await act(async () => {
+        consentCheckbox.click();
+      });
+    }
+  }
+
   it('deve permitir preencher um relato de erro e enviar diretamente pelo app gerando protocolo #ORD', async () => {
     const { getByTestId, getByText } = await renderWithProviders(<SupportScreen />);
 
@@ -100,7 +115,8 @@ describe('Frontend - Central de Suporte & Relato de Erros (support.tsx & Support
     await changeInputText(descInput as HTMLTextAreaElement, 'Na versão Verdadeira o texto indica +4 PE.');
     await changeInputText(contactInput as HTMLInputElement, 'meu_discord#0001');
 
-    // Enviar pelo botão principal
+    // Ativa consentimento LGPD e envia pelo botão principal
+    await enablePrivacyConsent(getByTestId);
     const submitBtn = getByTestId('support-submit-direct-btn');
     await fireClick(submitBtn);
 
@@ -144,6 +160,7 @@ describe('Frontend - Central de Suporte & Relato de Erros (support.tsx & Support
     });
 
     // 1. Bug com severidade crítica e passos para reproduzir
+    await enablePrivacyConsent(getByTestId);
     await fireClick(getByTestId('support-category-bug'));
     assert.ok(getByTestId('support-submit-direct-btn').textContent?.includes('Enviar Erro para o Discord'));
     await fireClick(getByTestId('support-severity-high'));
@@ -297,6 +314,7 @@ describe('Frontend - Central de Suporte & Relato de Erros (support.tsx & Support
 
     await changeInputText(titleInput, 'Melhoria preservada');
     await changeInputText(descInput, 'Não pode sumir quando der erro de rede ou 429');
+    await enablePrivacyConsent(getByTestId);
     await fireClick(getByTestId('support-submit-direct-btn'));
 
     // Rascunho preservado na tela

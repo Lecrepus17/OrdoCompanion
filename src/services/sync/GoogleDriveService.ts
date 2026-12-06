@@ -5,6 +5,12 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { DriveFileInfo, SyncAuthState, UserDataBackupPayload } from './types';
 import { downloadPdfToFile } from '../pdf/PdfCacheService';
+import {
+  SECURE_STORAGE_KEYS,
+  deleteSecureItem,
+  getSecureItem,
+  setSecureItem,
+} from '../../utils/secureStorage';
 
 // Garante o fechamento do navegador in-app após autenticação OAuth
 WebBrowser.maybeCompleteAuthSession();
@@ -70,10 +76,18 @@ export class GoogleDriveService {
    */
   public async initialize(): Promise<SyncAuthState> {
     try {
-      const [savedAuth, savedClientId, savedRedirectMode] = await Promise.all([
+      const [
+        savedAuth,
+        savedClientId,
+        savedRedirectMode,
+        secureAccessToken,
+        secureRefreshToken,
+      ] = await Promise.all([
         AsyncStorage.getItem(STORAGE_KEYS.AUTH_STATE),
         AsyncStorage.getItem(STORAGE_KEYS.CLIENT_ID),
         AsyncStorage.getItem(STORAGE_KEYS.REDIRECT_MODE),
+        getSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN, 'session'),
+        getSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN, 'memory'),
       ]);
 
       if (savedRedirectMode === 'reverse_client_id' || savedRedirectMode === 'custom_scheme') {
@@ -86,19 +100,32 @@ export class GoogleDriveService {
 
       if (savedAuth) {
         const parsed: SyncAuthState = JSON.parse(savedAuth);
+        const hadLegacyInlineTokens = Boolean(parsed.accessToken || parsed.refreshToken);
+        const hydratedAuth: SyncAuthState = {
+          ...parsed,
+          accessToken: secureAccessToken || parsed.accessToken,
+          refreshToken: secureRefreshToken || parsed.refreshToken,
+        };
+
+        // Migra tokens legados em plaintext do AsyncStorage para o cofre seguro
+        if (hadLegacyInlineTokens) {
+          this.authState = hydratedAuth;
+          await this.persistAuthState();
+        }
+
         // Verifica se o token expirou
-        if (parsed.expiresAt && Date.now() > parsed.expiresAt) {
-          if (parsed.refreshToken) {
+        if (hydratedAuth.expiresAt && Date.now() > hydratedAuth.expiresAt) {
+          if (hydratedAuth.refreshToken) {
             // Tenta renovar a sessão em segundo plano usando o refresh_token
-            this.authState = parsed;
+            this.authState = hydratedAuth;
             try {
               await this.ensureValidToken();
             } catch {
               this.authState = {
                 isAuthenticated: false,
-                userEmail: parsed.userEmail,
-                userName: parsed.userName,
-                userPhoto: parsed.userPhoto,
+                userEmail: hydratedAuth.userEmail,
+                userName: hydratedAuth.userName,
+                userPhoto: hydratedAuth.userPhoto,
                 error: 'Sessão expirada. Reconecte o Google Drive.',
               };
               await this.persistAuthState();
@@ -107,16 +134,18 @@ export class GoogleDriveService {
             // Sem refresh token, requer reconexão
             this.authState = {
               isAuthenticated: false,
-              userEmail: parsed.userEmail,
-              userName: parsed.userName,
-              userPhoto: parsed.userPhoto,
+              userEmail: hydratedAuth.userEmail,
+              userName: hydratedAuth.userName,
+              userPhoto: hydratedAuth.userPhoto,
               error: 'Sessão expirada. Reconecte o Google Drive.',
             };
             await this.persistAuthState();
           }
         } else {
-          this.authState = parsed;
+          this.authState = hydratedAuth;
         }
+      } else {
+        this.authState = { isAuthenticated: false };
       }
     } catch (err) {
       console.warn('Erro ao restaurar sessão Google Drive:', err);
@@ -296,9 +325,16 @@ export class GoogleDriveService {
 
       const isWeb = Platform.OS === 'web';
       const clientSecret = this.getClientSecret();
-      // No Web, o endpoint de token do Google exige client_secret para trocar authorization code.
-      // Sem backend com client_secret, usamos o fluxo de Token direto (Implicit Flow) no Web
-      // conforme padrão do expo-auth-session para Single Page Applications (SPAs).
+
+      // No Web sem backend para client_secret, prefere Google Identity Services (GIS) quando disponível
+      if (isWeb && !clientSecret) {
+        const gisResult = await this.tryWebGisSignIn(clientId);
+        if (gisResult !== null) {
+          return gisResult;
+        }
+      }
+
+      // Sem GIS disponível (ou com client_secret), usa expo-auth-session como fallback seguro
       const useTokenFlow = isWeb && !clientSecret;
 
       const request = new AuthSession.AuthRequest({
@@ -320,6 +356,10 @@ export class GoogleDriveService {
       const result = await request.promptAsync(GOOGLE_DISCOVERY, {
         showInRecents: true,
       });
+
+      if (isWeb) {
+        this.cleanupWebOAuthResidualStorage();
+      }
 
       if (result.type === 'success') {
         let accessToken = result.params.access_token;
@@ -462,8 +502,13 @@ export class GoogleDriveService {
       }
     } finally {
       this.authState = { isAuthenticated: false };
-      await AsyncStorage.removeItem(STORAGE_KEYS.AUTH_STATE);
-      await AsyncStorage.removeItem(STORAGE_KEYS.REMOTE_FILE_ID);
+      await Promise.all([
+        AsyncStorage.removeItem(STORAGE_KEYS.AUTH_STATE),
+        AsyncStorage.removeItem(STORAGE_KEYS.REMOTE_FILE_ID),
+        deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN),
+        deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN),
+      ]);
+      this.cleanupWebOAuthResidualStorage();
     }
   }
 
@@ -768,6 +813,70 @@ export class GoogleDriveService {
     });
   }
 
+  /**
+   * Remove permanentemente um arquivo específico da pasta appDataFolder do Google Drive.
+   */
+  public async deleteDriveFile(fileId: string): Promise<boolean> {
+    if (!fileId) return false;
+    const token = await this.ensureValidToken();
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok || res.status === 204 || res.status === 404) {
+      return true;
+    }
+    throw new Error(`Falha ao excluir arquivo no Google Drive: HTTP ${res.status}`);
+  }
+
+  /**
+   * Remove todos os arquivos de backup e PDFs salvos pelo Ordo Companion na pasta oculta (appDataFolder)
+   * do Google Drive do usuário (conformidade com direito de eliminação da LGPD).
+   */
+  public async deleteAllAppDataFiles(): Promise<{ deletedCount: number; failedCount: number }> {
+    const fileIds = new Set<string>();
+    try {
+      const backup = await this.findBackupFile();
+      if (backup?.id) {
+        fileIds.add(backup.id);
+      }
+    } catch {}
+
+    try {
+      const savedId = await AsyncStorage.getItem(STORAGE_KEYS.REMOTE_FILE_ID);
+      if (savedId && savedId.trim()) {
+        fileIds.add(savedId.trim());
+      }
+    } catch {}
+
+    try {
+      const pdfFiles = await this.listDrivePdfFiles();
+      for (const f of pdfFiles) {
+        if (f?.id) {
+          fileIds.add(f.id);
+        }
+      }
+    } catch {}
+
+    let deletedCount = 0;
+    let failedCount = 0;
+    for (const id of fileIds) {
+      try {
+        const ok = await this.deleteDriveFile(id);
+        if (ok) deletedCount++;
+        else failedCount++;
+      } catch {
+        failedCount++;
+      }
+    }
+
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEYS.REMOTE_FILE_ID);
+    } catch {}
+
+    return { deletedCount, failedCount };
+  }
+
   private getValidToken(): string {
     if (!this.authState.isAuthenticated || !this.authState.accessToken) {
       throw new Error('Google Drive não está autenticado.');
@@ -778,9 +887,156 @@ export class GoogleDriveService {
     return this.authState.accessToken;
   }
 
+  private cleanupWebOAuthResidualStorage(): void {
+    if (Platform.OS !== 'web') return;
+    try {
+      const ls = (globalThis as unknown as { localStorage?: Storage }).localStorage;
+      if (!ls || typeof ls.removeItem !== 'function') return;
+      ls.removeItem('ExpoWebBrowserRedirectHandle');
+      const keysToDelete: string[] = [];
+      for (let i = 0; i < ls.length; i++) {
+        const key = ls.key(i);
+        if (key && key.startsWith('ExpoWebBrowser_OriginUrl_')) {
+          keysToDelete.push(key);
+        }
+      }
+      keysToDelete.forEach((k) => ls.removeItem(k));
+    } catch {}
+  }
+
+  private async tryWebGisSignIn(clientId: string): Promise<SyncAuthState | null> {
+    if (Platform.OS !== 'web') return null;
+    type GisTokenResponse = {
+      access_token?: string;
+      expires_in?: number | string;
+      error?: string;
+      error_description?: string;
+    };
+    type GisInitTokenClient = (config: {
+      client_id: string;
+      scope: string;
+      prompt?: string;
+      callback: (resp: GisTokenResponse) => void;
+      error_callback?: (err: { type?: string; message?: string }) => void;
+    }) => { requestAccessToken: (overrideConfig?: { prompt?: string }) => void };
+
+    const initTokenClient: GisInitTokenClient | undefined = (
+      globalThis as unknown as {
+        google?: { accounts?: { oauth2?: { initTokenClient?: GisInitTokenClient } } };
+      }
+    )?.google?.accounts?.oauth2?.initTokenClient;
+
+    if (typeof initTokenClient !== 'function') {
+      return null;
+    }
+
+    const tokenResp = await new Promise<{
+      status: 'success' | 'cancel' | 'error';
+      accessToken?: string;
+      expiresIn?: number;
+      error?: string;
+    }>((resolve) => {
+      let settled = false;
+      const finish = (payload: {
+        status: 'success' | 'cancel' | 'error';
+        accessToken?: string;
+        expiresIn?: number;
+        error?: string;
+      }) => {
+        if (settled) return;
+        settled = true;
+        resolve(payload);
+      };
+
+      try {
+        const client = initTokenClient({
+          client_id: clientId,
+          scope: DRIVE_SCOPES.join(' '),
+          prompt: 'consent',
+          callback: (resp) => {
+            if (resp?.error) {
+              if (resp.error === 'access_denied') {
+                finish({ status: 'cancel' });
+              } else {
+                finish({
+                  status: 'error',
+                  error: resp.error_description || resp.error,
+                });
+              }
+              return;
+            }
+            if (!resp?.access_token) {
+              finish({ status: 'error', error: 'Nenhum token de acesso retornado pelo Google.' });
+              return;
+            }
+            finish({
+              status: 'success',
+              accessToken: resp.access_token,
+              expiresIn: Number(resp.expires_in) || 3600,
+            });
+          },
+          error_callback: (err) => {
+            if (err?.type === 'popup_closed') {
+              finish({ status: 'cancel' });
+            } else {
+              finish({
+                status: 'error',
+                error: err?.message || err?.type || 'Falha no popup Google Identity Services.',
+              });
+            }
+          },
+        });
+        client.requestAccessToken({ prompt: 'consent' });
+      } catch (err: any) {
+        finish({ status: 'error', error: err?.message || 'Erro ao iniciar Google GIS.' });
+      }
+    });
+
+    if (tokenResp.status === 'cancel') {
+      return {
+        ...this.authState,
+        error: 'Conexão cancelada pelo usuário.',
+      };
+    }
+
+    if (tokenResp.status === 'error' || !tokenResp.accessToken) {
+      this.authState = {
+        ...this.authState,
+        error: GoogleDriveService.formatGoogleOAuthError(tokenResp.error),
+      };
+      return this.authState;
+    }
+
+    const expiresAt = Date.now() + (tokenResp.expiresIn || 3600) * 1000;
+    const userInfo = await this.fetchUserInfo(tokenResp.accessToken);
+    this.authState = {
+      isAuthenticated: true,
+      accessToken: tokenResp.accessToken,
+      refreshToken: undefined,
+      expiresAt,
+      userEmail: userInfo.email,
+      userName: userInfo.name,
+      userPhoto: userInfo.picture,
+    };
+    await this.persistAuthState();
+    this.cleanupWebOAuthResidualStorage();
+    return this.authState;
+  }
+
   private async persistAuthState(): Promise<void> {
     try {
-      await AsyncStorage.setItem(STORAGE_KEYS.AUTH_STATE, JSON.stringify(this.authState));
+      const { accessToken, refreshToken, ...nonSecretState } = this.authState;
+      await AsyncStorage.setItem(STORAGE_KEYS.AUTH_STATE, JSON.stringify(nonSecretState));
+      if (accessToken) {
+        await setSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN, accessToken, 'session');
+      } else {
+        await deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN);
+      }
+      if (refreshToken) {
+        await setSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN, refreshToken, 'memory');
+      } else {
+        await deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN);
+      }
     } catch {}
   }
 }

@@ -14,6 +14,7 @@ import {
 } from '../../utils/pdfUrl';
 import { GoogleDriveService } from '../sync/GoogleDriveService';
 import {
+  clearAllCachedPdfFiles,
   deleteCachedFile,
   downloadPdfToFile,
   getLocalPdfFileUri,
@@ -890,6 +891,46 @@ class LocalPdfStorageManager {
     this.metaMap.clear();
     this.initialized = false;
     await AsyncStorage.removeItem(STORAGE_KEYS.LOCAL_PDFS_META);
+  }
+
+  /**
+   * Remove integralmente todos os PDFs armazenados offline (memória, AsyncStorage, IndexedDB e disco).
+   */
+  public async clearAllLocalPdfs(): Promise<void> {
+    for (const entry of this.memoryCache.values()) {
+      if (entry?.objectUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        try {
+          URL.revokeObjectURL(entry.objectUrl);
+        } catch {}
+      }
+    }
+    this.memoryCache.clear();
+    this.metaMap.clear();
+    this.initialized = false;
+
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEYS.LOCAL_PDFS_META);
+      await AsyncStorage.removeItem(STORAGE_KEYS.EMAIL_CHALLENGE);
+    } catch {}
+
+    const db = await this.openIndexedDb();
+    if (db) {
+      await new Promise<void>((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          const store = tx.objectStore(IDB_STORE);
+          store.clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    }
+
+    try {
+      await clearAllCachedPdfFiles();
+    } catch {}
   }
 
   private async persistMeta(): Promise<void> {

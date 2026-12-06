@@ -1,10 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StyleSheet } from 'react-native';
+import { Platform } from 'react-native';
 import {
+  BaseThemeId,
+  composeThemeId,
   DEFAULT_THEME_ID,
   getAvailableThemes,
   getTheme,
+  resolveBaseThemeAndMode,
+  ThemeColorMode,
   ThemeColors,
   ThemeDefinition,
   ThemeId,
@@ -16,9 +20,14 @@ const THEME_STORAGE_KEY = '@guia_ordem_theme_id';
 export interface ThemeContextValue {
   theme: ThemeDefinition;
   themeId: ThemeId;
+  baseThemeId: BaseThemeId;
+  colorMode: ThemeColorMode;
   colors: ThemeColors;
   isDark: boolean;
   setThemeId: (id: ThemeId) => Promise<void>;
+  setBaseThemeId: (baseId: BaseThemeId) => Promise<void>;
+  setColorMode: (mode: ThemeColorMode) => Promise<void>;
+  toggleColorMode: () => Promise<void>;
   availableThemes: ThemeDefinition[];
 }
 
@@ -50,6 +59,29 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = useMemo(() => getTheme(themeId), [themeId]);
   const colors = theme.colors;
   const isDark = theme.isDark;
+  const { baseThemeId, colorMode } = useMemo(
+    () => resolveBaseThemeAndMode(theme.id),
+    [theme.id]
+  );
+
+  // Sincroniza <meta name="theme-color"> e color-scheme na Web / PWA
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    try {
+      let meta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
+      if (!meta && document.head) {
+        meta = document.createElement('meta');
+        meta.name = 'theme-color';
+        document.head.appendChild(meta);
+      }
+      if (meta) {
+        meta.setAttribute('content', theme.colors.background);
+      }
+      if (document.documentElement?.style) {
+        document.documentElement.style.colorScheme = theme.isDark ? 'dark' : 'light';
+      }
+    } catch {}
+  }, [theme]);
 
   const setThemeId = useCallback(async (id: ThemeId) => {
     const nextTheme = getTheme(id);
@@ -66,18 +98,54 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setBaseThemeId = useCallback(
+    async (nextBaseId: BaseThemeId) => {
+      const targetId = composeThemeId(nextBaseId, colorMode);
+      await setThemeId(targetId);
+    },
+    [colorMode, setThemeId]
+  );
+
+  const setColorMode = useCallback(
+    async (nextMode: ThemeColorMode) => {
+      const targetId = composeThemeId(baseThemeId, nextMode);
+      await setThemeId(targetId);
+    },
+    [baseThemeId, setThemeId]
+  );
+
+  const toggleColorMode = useCallback(async () => {
+    await setColorMode(colorMode === 'dark' ? 'light' : 'dark');
+  }, [colorMode, setColorMode]);
+
   const availableThemes = useMemo(() => getAvailableThemes(), []);
 
   const contextValue = useMemo<ThemeContextValue>(
     () => ({
       theme,
-      themeId,
+      themeId: theme.id,
+      baseThemeId,
+      colorMode,
       colors,
       isDark,
       setThemeId,
+      setBaseThemeId,
+      setColorMode,
+      toggleColorMode,
       availableThemes,
     }),
-    [theme, themeId, colors, isDark, setThemeId, availableThemes]
+    [
+      theme,
+      baseThemeId,
+      colorMode,
+      colors,
+      isDark,
+      setThemeId,
+      setBaseThemeId,
+      setColorMode,
+      toggleColorMode,
+      availableThemes,
+    ]
   );
 
   return (
@@ -85,7 +153,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       {children}
     </ThemeContext.Provider>
   );
-};
+}
 
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
@@ -95,7 +163,7 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-// Cache global por tema e fábrica de estilo para evitar recriar StyleSheet em centenas de componentes
+// Cache global por chave composta `${base}:${mode}` (ou custom themeId) e fábrica de estilo
 const stylesCache = new Map<string, WeakMap<Function, any>>();
 
 /**
@@ -105,13 +173,14 @@ const stylesCache = new Map<string, WeakMap<Function, any>>();
 export function useThemedStyles<T extends Record<string, any>>(
   styleFactory: (colors: ThemeColors, isDark: boolean) => T
 ): T {
-  const { colors, isDark, themeId } = useTheme();
+  const { colors, isDark, theme, themeId, baseThemeId, colorMode } = useTheme();
+  const cacheKey = theme.baseId ? `${baseThemeId}:${colorMode}` : String(themeId);
 
   return useMemo(() => {
-    let themeCache = stylesCache.get(themeId);
+    let themeCache = stylesCache.get(cacheKey);
     if (!themeCache) {
       themeCache = new WeakMap();
-      stylesCache.set(themeId, themeCache);
+      stylesCache.set(cacheKey, themeCache);
     }
 
     let cachedStyles = themeCache.get(styleFactory);
@@ -120,5 +189,5 @@ export function useThemedStyles<T extends Record<string, any>>(
       themeCache.set(styleFactory, cachedStyles);
     }
     return cachedStyles as T;
-  }, [colors, isDark, themeId, styleFactory]);
+  }, [colors, isDark, cacheKey, styleFactory]);
 }
