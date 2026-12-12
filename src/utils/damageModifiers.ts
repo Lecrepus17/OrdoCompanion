@@ -1,4 +1,4 @@
-import compendiumSeedRaw from '../data/seed/compendium_seed.json';
+import { getRuntimeCompendiumEntityById } from '../data/compendiumRuntimeStore';
 import {
   AgentDamageProfile,
   CharacterAttack,
@@ -21,9 +21,7 @@ import {
 } from './progression';
 import { parseCritical } from './weapons';
 
-const SEED_ENTITY_MAP = new Map<string, CompendiumEntity>(
-  ((compendiumSeedRaw as { entities?: CompendiumEntity[] }).entities || []).map((e) => [e.id, e])
-);
+// Entidades extras (armas, poderes, trilhas) são consultadas dinamicamente do runtime store.
 
 function normalizeStr(s?: string): string {
   return (s || '')
@@ -105,7 +103,7 @@ export function detectAgentDamageModifiers(
   effectiveAttributesOverride?: Partial<CharacterAttributes>
 ): AgentDamageProfile {
   const resolveEntity = (id: string): CompendiumEntity | undefined =>
-    getEntityById ? getEntityById(id) : SEED_ENTITY_MAP.get(id);
+    getEntityById ? getEntityById(id) : getRuntimeCompendiumEntityById(id);
 
   const invSummary = calculateInventoryMechanicsSummary(character.inventory || []);
   const baseAttrs = character.attributes || { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 };
@@ -1400,7 +1398,7 @@ export function resolveAgentAttackDamage(options: {
 
   const trackEntForEnsaio = character.trackId
     ? (getEntityById ? getEntityById(character.trackId) : undefined) ||
-      SEED_ENTITY_MAP.get(character.trackId)
+      getRuntimeCompendiumEntityById(character.trackId)
     : undefined;
   const isPerformaticoForEnsaio =
     normalizeStr(character.trackId).includes('performatico') ||

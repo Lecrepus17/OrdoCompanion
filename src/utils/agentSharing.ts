@@ -1,4 +1,5 @@
 import { CharacterSheet } from '../types/compendium';
+import { validateAvatarDataUri } from './agentAvatar';
 
 export const SHARE_CODE_PREFIX = 'ORDO-AG-v1:';
 
@@ -235,7 +236,7 @@ function bytesToBase64(bytes: number[]): string {
 /**
  * Converte string Base64 para array de bytes com tolerância a espaços e padding ausente
  */
-function base64ToBytes(b64: string): number[] {
+export function base64ToBytes(b64: string): number[] {
   let clean = b64.replace(/[\r\n\t ]/g, '');
   const mod = clean.length % 4;
   if (mod === 1) throw new Error('Comprimento de Base64 inválido');
@@ -292,10 +293,12 @@ export function base64ToUtf8(str: string): string {
 }
 
 /**
- * Compacta a ficha do agente gerando um código de compartilhamento universal
+ * Compacta a ficha do agente gerando um código de compartilhamento universal.
+ * Exclui avatarUri (Base64) para manter o código enxuto e portável.
  */
 export function encodeAgentShareCode(sheet: CharacterSheet): string {
-  const jsonStr = JSON.stringify(sheet);
+  const { avatarUri: _omitAvatar, ...shareableSheet } = sheet;
+  const jsonStr = JSON.stringify(shareableSheet);
   const base64Str = utf8ToBase64(jsonStr);
   return `${SHARE_CODE_PREFIX}${base64Str}`;
 }
@@ -320,6 +323,14 @@ export function isValidCharacterSheet(obj: any): obj is CharacterSheet {
   return typeof obj.pvMax === 'number' && typeof obj.peMax === 'number' && typeof obj.sanMax === 'number';
 }
 
+function sanitizeImportedSheet(sheet: CharacterSheet): CharacterSheet {
+  if (!sheet.avatarUri) return sheet;
+  const check = validateAvatarDataUri(sheet.avatarUri);
+  if (check.valid) return sheet;
+  const { avatarUri: _dropInvalid, ...rest } = sheet;
+  return rest;
+}
+
 /**
  * Decodifica um código de compartilhamento ou JSON cru de volta para CharacterSheet
  */
@@ -333,7 +344,7 @@ export function parseAgentShareCode(rawInput: string): CharacterSheet | null {
     try {
       const parsed = JSON.parse(cleaned);
       if (isValidCharacterSheet(parsed)) {
-        return parsed;
+        return sanitizeImportedSheet(parsed);
       }
     } catch {}
   }
@@ -350,7 +361,7 @@ export function parseAgentShareCode(rawInput: string): CharacterSheet | null {
     const parsed = JSON.parse(jsonStr);
 
     if (isValidCharacterSheet(parsed)) {
-      return parsed;
+      return sanitizeImportedSheet(parsed);
     }
   } catch {
     return null;

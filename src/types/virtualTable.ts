@@ -1,4 +1,10 @@
-import { CharacterSheet, ParanormalElement } from './compendium';
+import * as ExpoCrypto from 'expo-crypto';
+import {
+  CharacterSheet,
+  HorrorSceneState,
+  InvestigationBoardState,
+  ParanormalElement,
+} from './compendium';
 import {
   applyConditionDisplacement,
   summarizeActiveConditions,
@@ -35,6 +41,7 @@ export interface TableParticipant {
   role: TableRole;
   isOnline: boolean;
   lastPing: number;
+  joinPinHash?: string;
   agent?: TableAgentSnapshot;
 }
 
@@ -62,8 +69,25 @@ export interface TableRollEvent {
   isCritical?: boolean;
   isFumble?: boolean;
   isSecret?: boolean;
+  whisperToUserId?: string;
+  whisperToName?: string;
   details?: string;
   timestamp: string;
+}
+
+export type TableHandoutCategory = 'pista' | 'documento' | 'bilhete' | 'imagem';
+
+export interface TableHandout {
+  id: string;
+  title: string;
+  content: string;
+  category: TableHandoutCategory;
+  senderId: string;
+  senderName: string;
+  targetUserId?: string;
+  targetUserName?: string;
+  sceneTitle?: string;
+  sentAt: string;
 }
 
 export interface TableInitiativeItem {
@@ -103,8 +127,17 @@ export interface VirtualTableRoomConfig {
   showMonsterHealthBar?: boolean; // Se mostra barra de PV para jogadores
 }
 
+export interface TableTensionTimerState {
+  label: string;
+  totalSeconds: number;
+  remainingSeconds: number;
+  isRunning: boolean;
+  endsAtIso?: string;
+  updatedAt: string;
+}
+
 export interface VirtualTableRoomState {
-  roomId: string; // ex: "ORD-8924"
+  roomId: string; // ex: "ORD-A7K9M2P4"
   title: string;
   masterId: string;
   masterName: string;
@@ -112,7 +145,16 @@ export interface VirtualTableRoomState {
   participants: Record<string, TableParticipant>;
   combat: TableCombatState;
   activeScene?: TableSceneBroadcast;
+  horrorScene?: HorrorSceneState | null;
+  investigationBoard?: InvestigationBoardState | null;
+  tensionTimer?: TableTensionTimerState | null;
+  participantAvatars?: Record<string, string>;
   recentRolls: TableRollEvent[];
+  handouts?: TableHandout[];
+  isLocked?: boolean;
+  hasPin?: boolean;
+  pinHash?: string;
+  kickedUserIds?: string[];
   updatedAt: string;
   config?: VirtualTableRoomConfig;
 }
@@ -126,13 +168,161 @@ export function createEmptyCombatState(): TableCombatState {
   };
 }
 
-export function generateRoomCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 caracteres sem ambiguidade (I, O, 0, 1)
+
+/**
+ * Obtém bytes aleatórios criptograficamente seguros usando expo-crypto,
+ * com fallback para Web Crypto API e Math.random() apenas em último caso.
+ */
+export function getSecureRandomBytes(length: number): Uint8Array {
+  const safeLen = Math.max(1, Math.floor(length));
+  try {
+    if (typeof ExpoCrypto.getRandomBytes === 'function') {
+      const bytes = ExpoCrypto.getRandomBytes(safeLen);
+      if (bytes && bytes.length >= safeLen) {
+        return bytes;
+      }
+    }
+  } catch {
+    // Fallback para Web Crypto / Math.random abaixo
+  }
+
+  try {
+    const webCrypto = (globalThis as { crypto?: { getRandomValues?: (arr: Uint8Array) => Uint8Array } }).crypto;
+    if (webCrypto && typeof webCrypto.getRandomValues === 'function') {
+      const arr = new Uint8Array(safeLen);
+      webCrypto.getRandomValues(arr);
+      return arr;
+    }
+  } catch {
+    // Fallback final abaixo
+  }
+
+  const fallback = new Uint8Array(safeLen);
+  for (let i = 0; i < safeLen; i++) {
+    fallback[i] = Math.floor(Math.random() * 256);
+  }
+  return fallback;
+}
+
+/**
+ * Gera código de sala forte com prefixo ORD- e sufixo de 6 a 8 caracteres (padrão 8).
+ * Usa máscara & 31 sobre alfabeto de 32 símbolos (sem viés de módulo).
+ */
+export function generateRoomCode(length = 8): string {
+  const suffixLen = Math.min(8, Math.max(6, Math.floor(length || 8)));
+  const bytes = getSecureRandomBytes(suffixLen);
   let code = '';
-  for (let i = 0; i < 4; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  for (let i = 0; i < suffixLen; i++) {
+    code += ROOM_CODE_ALPHABET.charAt(bytes[i] & 31);
   }
   return `ORD-${code}`;
+}
+
+function deterministicHashFallback(raw: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + ((h2 << 6) >>> 0) + (h2 >>> 2);
+  }
+  return `fb_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Computa hash SHA-256 salted pelo código da sala para validar PIN sem expor o valor em texto puro.
+ */
+export async function computeRoomPinHash(roomId: string, pin: string): Promise<string> {
+  const cleanRoom = (roomId || '').trim().toUpperCase();
+  const cleanPin = (pin || '').trim();
+  if (!cleanPin) return '';
+  const payload = `ordo-vtt-pin-v1:${cleanRoom}:${cleanPin}`;
+  try {
+    const shaAlg = ExpoCrypto.CryptoDigestAlgorithm?.SHA256;
+    if (typeof ExpoCrypto.digestStringAsync === 'function' && Boolean(shaAlg)) {
+      return await ExpoCrypto.digestStringAsync(shaAlg, payload);
+    }
+  } catch {
+    // Fallback abaixo
+  }
+  return deterministicHashFallback(payload);
+}
+
+/**
+ * Verifica se o remetente é o Mestre legítimo da sala para eventos privilegiados.
+ */
+export function isAuthorizedMasterEvent(
+  roomState: VirtualTableRoomState | null | undefined,
+  senderId?: string | null
+): boolean {
+  if (!roomState || !senderId) return false;
+  if (roomState.masterId) {
+    return roomState.masterId === senderId;
+  }
+  const participant = roomState.participants?.[senderId];
+  return Boolean(participant && participant.role === 'master');
+}
+
+/**
+ * Permite adotar o masterId vindo do primeiro SYNC_FULL apenas quando a sala local
+ * ainda não possui masterId conhecido ou o remetente já coincide com o masterId.
+ */
+export function canAdoptMasterFromSync(
+  currentState: VirtualTableRoomState | null | undefined,
+  senderId: string | undefined,
+  incomingState: VirtualTableRoomState | null | undefined
+): boolean {
+  if (!incomingState || !senderId || !incomingState.masterId) return false;
+  if (incomingState.masterId !== senderId) return false;
+  if (!currentState?.masterId) return true;
+  return currentState.masterId === senderId;
+}
+
+/**
+ * Remove o hash do PIN antes de transmitir o estado completo da sala na rede.
+ */
+export function sanitizeRoomStateForBroadcast(
+  state: VirtualTableRoomState
+): VirtualTableRoomState {
+  const { pinHash, ...rest } = state;
+  return {
+    ...rest,
+    hasPin: Boolean(state.hasPin || pinHash),
+  };
+}
+
+/**
+ * Determina se um usuário pode visualizar o conteúdo completo de uma rolagem.
+ * Rolagens secretas / sussurros são visíveis apenas para o remetente, o Mestre e destinatário específico.
+ */
+export function canUserSeeRoll(
+  roll: TableRollEvent,
+  viewerUserId?: string | null,
+  masterId?: string | null
+): boolean {
+  if (!roll.isSecret && !roll.whisperToUserId) return true;
+  if (!viewerUserId) return false;
+  if (viewerUserId === roll.senderId) return true;
+  if (masterId && viewerUserId === masterId) return true;
+  if (roll.whisperToUserId && viewerUserId === roll.whisperToUserId) return true;
+  return false;
+}
+
+/**
+ * Determina se um usuário pode visualizar um handout / pista enviada na Mesa Virtual.
+ */
+export function canUserSeeHandout(
+  handout: TableHandout,
+  viewerUserId?: string | null,
+  masterId?: string | null
+): boolean {
+  if (!handout.targetUserId) return true;
+  if (!viewerUserId) return false;
+  if (viewerUserId === handout.senderId) return true;
+  if (masterId && viewerUserId === masterId) return true;
+  return viewerUserId === handout.targetUserId;
 }
 
 export function snapshotFromSheet(sheet: CharacterSheet): TableAgentSnapshot {

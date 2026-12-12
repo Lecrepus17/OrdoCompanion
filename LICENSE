@@ -619,3 +619,59 @@ Program, unless a warranty or assumption of liability accompanies a
 copy of the Program in return for a fee.
 
                      END OF TERMS AND CONDITIONS
+
+================================================================================
+ORDO COMPANION — NOTICE OF LICENSE SCOPE / ESCOPO DA LICENÇA
+================================================================================
+
+1. Software Source Code (GPL-3.0):
+   The GNU General Public License v3.0 (GPL-3.0) text above applies EXCLUSIVELY
+   to the original source code of Ordo Companion (TypeScript, JavaScript, Python
+   extraction/build tooling, stylesheets, automated tests, and original project
+   documentation authored by the Ordo Companion contributors).
+
+2. Third-Party Intellectual Property (NOT Covered by GPL-3.0):
+   "Ordem Paranormal RPG" — including its game rules text, book prose,
+   creatures, rituals, origins, powers, items, worldbuilding, characters,
+   trademarks, logos, illustrations, and PDF publications — is the copyright
+   and intellectual property of Cellbit and Jambô Editora (and their respective
+   licensors). Such third-party copyrighted texts, illustrations, and PDF files
+   are NOT licensed under GPL-3.0 and are NOT distributed in this public Git
+   repository or in the compiled application bundles.
+
+3. Curated Data Packs & Proof-of-Possession Model:
+   This repository and the public app bundle include only the minimal structural
+   core required for basic character sheet mechanics (3 base classes, 28
+   skills, and 37 status conditions) plus a signature/metadata catalog.
+   Full book-specific curated JSON packs (`data/packs/<bookId>.pack.json`,
+   excluded from public version control) are delivered on demand via private
+   server validation ONLY after cryptographic proof of possession of the user's
+   legitimate local PDF file (SHA-256 / byte-chunk verification), or extracted
+   locally offline from the user's own file.
+
+--------------------------------------------------------------------------------
+
+1. Código-Fonte do Software (GPL-3.0):
+   A licença GNU General Public License v3.0 (GPL-3.0) acima aplica-se
+   EXCLUSIVAMENTE ao código-fonte autoral do Ordo Companion (TypeScript,
+   JavaScript, scripts Python de ferramentas, estilos, testes automatizados e
+   documentação própria do projeto).
+
+2. Propriedade Intelectual de Terceiros (NÃO Coberta pela GPL-3.0):
+   "Ordem Paranormal RPG" — incluindo textos integrais de regras, descrições
+   dos livros, criaturas, rituais, origens, poderes, itens, ambientação,
+   personagens, marcas registradas, ilustrações e arquivos PDF publicados — é
+   propriedade intelectual de Cellbit e da Jambô Editora (e seus respectivos
+   titulares). Esse material protegido de terceiros NÃO é licenciado sob
+   GPL-3.0 e NÃO é distribuído neste repositório Git público nem nos pacotes
+   de distribuição do aplicativo.
+
+3. Packs Curados Sob Demanda & Prova de Posse do PDF:
+   O repositório público e o bundle do aplicativo contêm apenas o núcleo
+   estrutural essencial (3 classes base, 28 perícias e 37 condições) e o
+   catálogo de assinaturas/metadados. Packs curados por livro
+   (`data/packs/<bookId>.pack.json`, fora do Git público) são entregues sob
+   demanda mediante validação criptográfica real de posse do PDF legítimo do
+   usuário (verificação de chunks de bytes e SHA-256), ou extraídos localmente
+   offline a partir do arquivo do próprio usuário.
+================================================================================

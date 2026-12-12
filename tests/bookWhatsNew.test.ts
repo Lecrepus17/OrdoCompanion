@@ -1,7 +1,7 @@
 import './setup';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import compendiumSeed from '../src/data/seed/compendium_seed.json';
+import { loadMergedCompendiumForTests } from './packTestHelper';
 import { BookInfo, CatalogBookInfo, CompendiumEntity } from '../src/types/compendium';
 import {
   buildBookWhatsNewReport,
@@ -11,6 +11,7 @@ import {
 } from '../src/utils/bookWhatsNew';
 
 describe('Sistema de Resumo de Novidades por Livro/PDF (bookWhatsNew.ts)', () => {
+  const compendiumSeed = loadMergedCompendiumForTests();
   const books = compendiumSeed.books as BookInfo[];
   const entities = compendiumSeed.entities as CompendiumEntity[];
 

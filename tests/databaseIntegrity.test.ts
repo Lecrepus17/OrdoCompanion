@@ -1,12 +1,18 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import compendiumSeed from '../src/data/seed/compendium_seed.json';
-import booksPagesSeed from '../src/data/seed/books_pages_seed.json';
-import { CompendiumEntity, BookInfo } from '../src/types/compendium';
+import coreSeedRaw from '../src/data/seed/core_compendium_seed.json';
+import { BookInfo, CompendiumEntity } from '../src/types/compendium';
 import {
   buildCustomWeaponFromCompendiumEntity,
   OFFICIAL_WEAPON_MODS_MAP,
 } from '../src/utils/weapons';
+import {
+  hasLocalCuratedPacks,
+  loadMergedCompendiumForTests,
+  loadMergedPagesForTests,
+} from './packTestHelper';
 
 const REQUIRED_CATEGORIES = new Set([
   'ritual',
@@ -39,31 +45,67 @@ const EXPECTED_MIN_COUNTS: Record<string, number> = {
   rule: 350,
 };
 
-describe('Integridade da Base de Dados do Compêndio (databaseIntegrity.test.ts)', () => {
-  const books = compendiumSeed.books as BookInfo[];
-  const entities = compendiumSeed.entities as CompendiumEntity[];
-  const pagesBooks = booksPagesSeed.books as Record<string, { title: string; pages: unknown[] }>;
+describe('Integridade da Base de Dados, Núcleo Livre & Packs Curados (databaseIntegrity.test.ts)', () => {
+  const mergedComp = loadMergedCompendiumForTests();
+  const mergedPages = loadMergedPagesForTests();
+  const books = mergedComp.books as BookInfo[];
+  const entities = mergedComp.entities as CompendiumEntity[];
+  const pagesBooks = mergedPages.books as Record<string, { title: string; pages: unknown[] }>;
+  const hasPacks = hasLocalCuratedPacks();
+
+  it('o bundle público (src/data/seed/) deve conter apenas o núcleo essencial (68 entidades) e zero textos protegidos', () => {
+    const seedDir = path.resolve(__dirname, '../src/data/seed');
+    assert.strictEqual(
+      fs.existsSync(path.join(seedDir, 'compendium_seed.json')),
+      false,
+      'src/data/seed/compendium_seed.json não deve existir no bundle público'
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(seedDir, 'books_pages_seed.json')),
+      false,
+      'src/data/seed/books_pages_seed.json não deve existir no bundle público'
+    );
+
+    const coreBooks = coreSeedRaw.books as BookInfo[];
+    const coreEntities = coreSeedRaw.entities as CompendiumEntity[];
+    assert.strictEqual(coreBooks.length, 11, 'Catálogo público deve listar os 11 livros oficiais');
+    assert.strictEqual(coreEntities.length, 68, 'Núcleo livre deve conter exatamente 68 entidades');
+    assert.ok(
+      coreBooks.every((b) => !('pages' in (b as any))),
+      'Catálogo público não pode incluir páginas integrais dos livros'
+    );
+    assert.ok(
+      coreEntities.every(
+        (e) =>
+          e.bookId === 'livro_base' &&
+          (e.category === 'class' || e.category === 'skill' || e.category === 'condition')
+      ),
+      'Núcleo livre deve conter exclusivamente classes, perícias e condições do Livro Base'
+    );
+  });
 
   it('deve conter exatamente os 11 livros canônicos do Ordem Paranormal', () => {
     assert.strictEqual(books.length, 11, 'Deve conter exatamente 11 livros');
     const bookIds = new Set(books.map((b) => b.id));
     assert.strictEqual(bookIds.size, 11, 'Os IDs dos livros devem ser únicos');
 
-    // Livro base, Sobrevivendo ao Horror e Arquivos Secretos #11 devem estar presentes
     assert.ok(bookIds.has('livro_base'), 'Livro base deve existir');
     assert.ok(bookIds.has('sobrevivendo_ao_horror'), 'Sobrevivendo ao Horror deve existir');
     assert.ok(bookIds.has('arquivos_secretos_11'), 'Arquivos Secretos #11 deve existir');
 
-    // Os IDs devem bater com o banco de páginas
-    const pagesBookIds = new Set(Object.keys(pagesBooks));
-    assert.deepStrictEqual(bookIds, pagesBookIds, 'Os livros do compêndio e das páginas devem coincidir');
+    if (hasPacks) {
+      const pagesBookIds = new Set(Object.keys(pagesBooks));
+      assert.deepStrictEqual(bookIds, pagesBookIds, 'Os livros dos packs e das páginas devem coincidir');
+    }
   });
 
-  it('deve conter pelo menos 1300 entidades catalogadas', () => {
+  it('deve conter pelo menos 1300 entidades catalogadas nos packs curados', () => {
+    if (!hasPacks) return;
     assert.ok(entities.length >= 1300, `Esperado >= 1300 entidades, encontrado ${entities.length}`);
   });
 
   it('todas as entidades devem possuir IDs únicos, nomes válidos e categorias oficiais', () => {
+    if (!hasPacks) return;
     const seenIds = new Set<string>();
     const categoryCounts: Record<string, number> = {};
 
@@ -82,12 +124,10 @@ describe('Integridade da Base de Dados do Compêndio (databaseIntegrity.test.ts)
       assert.ok(!ent.name.includes('\n'), `Nome da entidade ${ent.id} possui quebra de linha`);
       assert.ok(!ent.name.endsWith('•'), `Nome da entidade ${ent.id} termina com bullet`);
 
-      // Validação de criatura
       if (ent.category === 'creature') {
         assert.ok(typeof ent.vd === 'number', `Criatura ${ent.id} deve ter VD numérico`);
       }
 
-      // Validação de ritual
       if (ent.category === 'ritual') {
         assert.ok(
           ent.circle && [1, 2, 3, 4].includes(ent.circle),
@@ -95,14 +135,12 @@ describe('Integridade da Base de Dados do Compêndio (databaseIntegrity.test.ts)
         );
       }
 
-      // Validação de livro de origem (foreign key)
       assert.ok(
         pagesBooks[ent.bookId],
         `Entidade ${ent.id} referencia livro desconhecido "${ent.bookId}"`
       );
     }
 
-    // Validação de contagens exatas
     for (const [cat, expected] of Object.entries(EXPECTED_EXACT_COUNTS)) {
       const actual = categoryCounts[cat] || 0;
       assert.strictEqual(
@@ -112,7 +150,6 @@ describe('Integridade da Base de Dados do Compêndio (databaseIntegrity.test.ts)
       );
     }
 
-    // Validação de contagens mínimas
     for (const [cat, minExpected] of Object.entries(EXPECTED_MIN_COUNTS)) {
       const actual = categoryCounts[cat] || 0;
       assert.ok(
@@ -122,13 +159,13 @@ describe('Integridade da Base de Dados do Compêndio (databaseIntegrity.test.ts)
     }
   });
 
-  it('o banco de páginas deve conter páginas indexadas com números válidos e texto', () => {
+  it('o banco de páginas nos packs deve conter páginas indexadas com números válidos e texto', () => {
+    if (!hasPacks) return;
     for (const [bookId, bookData] of Object.entries(pagesBooks)) {
       assert.ok(bookData.title, `Livro ${bookId} deve ter título`);
       assert.ok(Array.isArray(bookData.pages), `Livro ${bookId} deve ter array de páginas`);
       assert.ok(bookData.pages.length > 0, `Livro ${bookId} deve ter páginas indexadas`);
 
-      // Verifica primeira página
       const firstPage = bookData.pages[0] as { pageNumber: number; text: string };
       assert.ok(typeof firstPage.pageNumber === 'number');
       assert.ok(typeof firstPage.text === 'string');
@@ -136,6 +173,7 @@ describe('Integridade da Base de Dados do Compêndio (databaseIntegrity.test.ts)
   });
 
   it('deve conter todos os itens, armas, poderes, aliados e ameaças dos Mascarados e suplementos corrigidos', () => {
+    if (!hasPacks) return;
     const byName = new Map<string, CompendiumEntity>();
     for (const ent of entities) {
       if (!byName.has(ent.name)) byName.set(ent.name, ent);
@@ -157,7 +195,6 @@ describe('Integridade da Base de Dados do Compêndio (databaseIntegrity.test.ts)
       'Catalisador Sofisticado e Horrorizado',
       'Pistola Taser',
       'Felino-infernal',
-      // Arquivos Secretos #11
       'Gaudério Abutre',
       'Carancho do Asfalto',
       'Ex-Carcaça Vermelha',

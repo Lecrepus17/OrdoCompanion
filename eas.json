@@ -17,7 +17,8 @@
         "EXPO_PUBLIC_SUPPORT_DISCORD_INVITE": "https://discord.gg/vPCZzr2wFR",
         "EXPO_PUBLIC_SUPABASE_URL": "https://avkzalgedowqyjejmtql.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_FocFzQGGoWOIA0NHgqT-jw_4WASLuyf",
-        "EXPO_PUBLIC_SUPPORT_PROXY_URL": "https://avkzalgedowqyjejmtql.supabase.co/functions/v1/support-webhook"
+        "EXPO_PUBLIC_SUPPORT_PROXY_URL": "https://avkzalgedowqyjejmtql.supabase.co/functions/v1/support-webhook",
+        "EXPO_PUBLIC_CURATED_PACK_URL": "https://avkzalgedowqyjejmtql.supabase.co/functions/v1/curated-book-pack"
       }
     },
     "preview": {
@@ -35,7 +36,8 @@
         "EXPO_PUBLIC_SUPPORT_DISCORD_INVITE": "https://discord.gg/vPCZzr2wFR",
         "EXPO_PUBLIC_SUPABASE_URL": "https://avkzalgedowqyjejmtql.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_FocFzQGGoWOIA0NHgqT-jw_4WASLuyf",
-        "EXPO_PUBLIC_SUPPORT_PROXY_URL": "https://avkzalgedowqyjejmtql.supabase.co/functions/v1/support-webhook"
+        "EXPO_PUBLIC_SUPPORT_PROXY_URL": "https://avkzalgedowqyjejmtql.supabase.co/functions/v1/support-webhook",
+        "EXPO_PUBLIC_CURATED_PACK_URL": "https://avkzalgedowqyjejmtql.supabase.co/functions/v1/curated-book-pack"
       }
     },
     "production": {
@@ -52,7 +54,8 @@
         "EXPO_PUBLIC_SUPPORT_DISCORD_INVITE": "https://discord.gg/vPCZzr2wFR",
         "EXPO_PUBLIC_SUPABASE_URL": "https://avkzalgedowqyjejmtql.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_FocFzQGGoWOIA0NHgqT-jw_4WASLuyf",
-        "EXPO_PUBLIC_SUPPORT_PROXY_URL": "https://avkzalgedowqyjejmtql.supabase.co/functions/v1/support-webhook"
+        "EXPO_PUBLIC_SUPPORT_PROXY_URL": "https://avkzalgedowqyjejmtql.supabase.co/functions/v1/support-webhook",
+        "EXPO_PUBLIC_CURATED_PACK_URL": "https://avkzalgedowqyjejmtql.supabase.co/functions/v1/curated-book-pack"
       }
     }
   },

@@ -2,7 +2,7 @@ import './setup';
 import test, { describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import compendiumSeedRaw from '../src/data/seed/compendium_seed.json';
+import { loadMergedCompendiumForTests } from './packTestHelper';
 import {
   areElementsIncompatible,
   calculateCurseCategoryIncrease,
@@ -22,7 +22,7 @@ import CharactersScreen from '../src/app/(tabs)/characters';
 import { defaultRepository } from '../src/repositories/OfflineDataRepository';
 import { CharacterSheet, CompendiumEntity } from '../src/types/compendium';
 
-const seedEntities = ((compendiumSeedRaw as any)?.entities || []) as CompendiumEntity[];
+const seedEntities = loadMergedCompendiumForTests().entities as CompendiumEntity[];
 import {
   renderWithProviders,
   cleanup,

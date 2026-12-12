@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getThemesByMode, ThemeColors, ThemeDefinition, useTheme, useThemedStyles } from '../theme';
 import { useApp } from '../context/AppContext';
+import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
 
 interface ThemeSelectorModalProps {
   visible: boolean;
@@ -25,6 +26,8 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
   const { openManual } = useApp();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
+
+  useWebEscapeClose(visible, onClose);
 
   // Intercepta botão físico de retorno no Android
   useEffect(() => {

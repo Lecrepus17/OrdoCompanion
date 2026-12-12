@@ -12,8 +12,6 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 RAW_BOOKS_PATH = ROOT_DIR / "data" / "raw_books.json"
 COMPENDIUM_OUT_PATH = ROOT_DIR / "data" / "compendium_seed.json"
 BOOKS_OUT_PATH = ROOT_DIR / "data" / "books_pages_seed.json"
-SRC_COMPENDIUM_OUT_PATH = ROOT_DIR / "src" / "data" / "seed" / "compendium_seed.json"
-SRC_BOOKS_OUT_PATH = ROOT_DIR / "src" / "data" / "seed" / "books_pages_seed.json"
 
 
 def make_id(category: str, book_id: str, name: str) -> str:
@@ -2677,9 +2675,10 @@ def run_entity_pipeline() -> Dict[str, Any]:
 
     COMPENDIUM_OUT_PATH.write_text(compendium_json, encoding="utf-8")
     BOOKS_OUT_PATH.write_text(books_json, encoding="utf-8")
-    SRC_COMPENDIUM_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SRC_COMPENDIUM_OUT_PATH.write_text(compendium_json, encoding="utf-8")
-    SRC_BOOKS_OUT_PATH.write_text(books_json, encoding="utf-8")
+
+    # Particiona packs privados e gera apenas o núcleo livre em src/data/seed/core_compendium_seed.json
+    from build_curated_packs import build_curated_packs
+    build_curated_packs()
 
     print("=== RELATÓRIO DE EXTRAÇÃO E UNIFICAÇÃO ===")
     print(json.dumps(stats, ensure_ascii=False, indent=2))

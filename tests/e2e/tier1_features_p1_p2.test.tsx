@@ -35,7 +35,8 @@ import {
 import {
   getCharacterProficiencies,
 } from '../../src/utils/proficiencies';
-import booksPagesSeedRaw from '../../src/data/seed/books_pages_seed.json';
+import { loadMergedPagesForTests } from '../packTestHelper';
+const booksPagesSeedRaw = loadMergedPagesForTests();
 import {
   changeInputText,
   clickSheetTab,

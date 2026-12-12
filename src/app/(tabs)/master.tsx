@@ -32,6 +32,18 @@ import { confirmAction, showAlert } from '../../utils/alert';
 import { parseAgentShareCode } from '../../utils/agentSharing';
 import { DEFAULT_LONG_PRESS_DELAY } from '../../types/recordPreview';
 import { ThreatCreatorModal, ThreatCreatorSavePayload } from '../../components/ThreatCreatorModal';
+import { MasterScreenModal } from '../../components/MasterScreenModal';
+import { AgentAvatar } from '../../components/AgentAvatar';
+import { HorrorSceneTrackerModal } from '../../components/HorrorSceneTrackerModal';
+import { InvestigationBoardModal } from '../../components/InvestigationBoardModal';
+import { TensionAndSoundModal } from '../../components/TensionAndSoundModal';
+import { SessionJournalPanel } from '../../components/SessionJournalPanel';
+import { useWebEscapeClose } from '../../utils/webKeyboardShortcuts';
+import {
+  buildEncounterAgentsFromLinks,
+  buildEncounterMonstersFromCampaign,
+  calculateEncounterBalance,
+} from '../../utils/encounterBalancer';
 
 type MasterSubTab = 'stories' | 'monsters' | 'agents' | 'combat';
 
@@ -75,6 +87,10 @@ export default function MasterScreen() {
     rollFormula,
     openRecordPreview,
     openEntityPreview,
+    tableStatus,
+    broadcastTableHorrorScene,
+    broadcastTableInvestigationBoard,
+    broadcastTableTensionTimer,
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<MasterSubTab>('stories');
@@ -126,6 +142,19 @@ export default function MasterScreen() {
   // Modal de Rolagem Rápida de Perícia para Agente
   const [skillRollAgent, setSkillRollAgent] = useState<CampaignAgentLink | null>(null);
 
+  // Modal do Escudo do Mestre (100% Offline) e opções do Balanceador de Encontro
+  const [masterScreenVisible, setMasterScreenVisible] = useState(false);
+  const [onlyAliveInBalancer, setOnlyAliveInBalancer] = useState(true);
+  const [balancerExpanded, setBalancerExpanded] = useState(false);
+
+  // Modais do Lote 7: Horror (SH), Mural de Investigação, Timer/Som e Diário da Campanha
+  const [horrorModalVisible, setHorrorModalVisible] = useState(false);
+  const [boardModalVisible, setBoardModalVisible] = useState(false);
+  const [tensionModalVisible, setTensionModalVisible] = useState(false);
+  const [journalModalVisible, setJournalModalVisible] = useState(false);
+
+  useWebEscapeClose(journalModalVisible, () => setJournalModalVisible(false));
+
   const hasOpenModalRef = useRef(false);
   hasOpenModalRef.current = Boolean(
     campaignModalVisible ||
@@ -133,13 +162,38 @@ export default function MasterScreen() {
       monsterModalVisible ||
       importCompendiumMonsterModal ||
       agentModalVisible ||
-      skillRollAgent !== null
+      skillRollAgent !== null ||
+      masterScreenVisible ||
+      horrorModalVisible ||
+      boardModalVisible ||
+      tensionModalVisible ||
+      journalModalVisible
   );
 
   // Intercepta botão de retorno físico no Android
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const onBackPress = () => {
+      if (horrorModalVisible) {
+        setHorrorModalVisible(false);
+        return true;
+      }
+      if (boardModalVisible) {
+        setBoardModalVisible(false);
+        return true;
+      }
+      if (tensionModalVisible) {
+        setTensionModalVisible(false);
+        return true;
+      }
+      if (journalModalVisible) {
+        setJournalModalVisible(false);
+        return true;
+      }
+      if (masterScreenVisible) {
+        setMasterScreenVisible(false);
+        return true;
+      }
       if (campaignModalVisible) {
         setCampaignModalVisible(false);
         return true;
@@ -183,6 +237,11 @@ export default function MasterScreen() {
     importCompendiumMonsterModal,
     agentModalVisible,
     skillRollAgent,
+    masterScreenVisible,
+    horrorModalVisible,
+    boardModalVisible,
+    tensionModalVisible,
+    journalModalVisible,
   ]);
 
   // Intercepta botão Voltar do navegador na Web apenas ao sair da campanha sem modais abertos
@@ -211,6 +270,16 @@ export default function MasterScreen() {
   const compendiumCreatures = useMemo(() => {
     return entities.filter((e) => e.category === 'creature');
   }, [entities]);
+
+  // Cálculo automático do Balanceador de Encontro (NEX x VD) da campanha ativa
+  const encounterBalance = useMemo(() => {
+    if (!activeCampaign) return null;
+    return calculateEncounterBalance({
+      agents: buildEncounterAgentsFromLinks(activeCampaign.agents || []),
+      monsters: buildEncounterMonstersFromCampaign(activeCampaign.monsters || []),
+      onlyAliveMonsters: onlyAliveInBalancer,
+    });
+  }, [activeCampaign, onlyAliveInBalancer]);
 
   const filteredCompendiumCreatures = useMemo(() => {
     if (!compendiumSearchQuery.trim()) return compendiumCreatures.slice(0, 50);
@@ -678,6 +747,17 @@ export default function MasterScreen() {
 
           <View style={styles.headerButtonsRow}>
             <TouchableOpacity
+              style={[styles.actionPillBtn, { backgroundColor: colors.surfaceElevated }]}
+              onPress={() => setMasterScreenVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir Escudo do Mestre"
+              testID="btn-open-master-screen"
+            >
+              <Ionicons name="shield-checkmark-outline" size={16} color="#F59E0B" />
+              <Text style={[styles.actionPillBtnTextWhite, { color: colors.text }]}>Escudo</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
               style={[styles.actionPillBtn, { backgroundColor: '#F59E0B' }]}
               onPress={() => router.push('/(tabs)/table')}
               accessibilityLabel="Abrir Mesa Virtual"
@@ -768,6 +848,83 @@ export default function MasterScreen() {
               </TouchableOpacity>
             </View>
           </View>
+
+          {/* Barra Compacta de Ferramentas de Sessão (Lote 7) */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{
+              flexGrow: 0,
+              backgroundColor: colors.surface,
+              borderBottomWidth: 1,
+              borderColor: colors.border,
+            }}
+            contentContainerStyle={{
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
+            <TouchableOpacity
+              style={[
+                styles.actionPillBtn,
+                activeCampaign.horrorScene && { borderColor: '#EF4444', backgroundColor: '#EF444418' },
+              ]}
+              onPress={() => setHorrorModalVisible(true)}
+              testID="btn-master-open-horror-tracker"
+            >
+              <Ionicons name="footsteps-outline" size={14} color="#EF4444" />
+              <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }}>
+                Horror (SH)
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.actionPillBtn,
+                (activeCampaign.investigationBoard?.nodes?.length || 0) > 0 && {
+                  borderColor: '#F59E0B',
+                  backgroundColor: '#F59E0B18',
+                },
+              ]}
+              onPress={() => setBoardModalVisible(true)}
+              testID="btn-master-open-investigation-board"
+            >
+              <Ionicons name="git-network-outline" size={14} color="#F59E0B" />
+              <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }}>
+                Mural de Pistas
+                {(activeCampaign.investigationBoard?.nodes?.length || 0) > 0
+                  ? ` (${activeCampaign.investigationBoard!.nodes.length})`
+                  : ''}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionPillBtn}
+              onPress={() => setTensionModalVisible(true)}
+              testID="btn-master-open-tension-sound"
+            >
+              <Ionicons name="timer-outline" size={14} color="#38BDF8" />
+              <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }}>
+                Timer & Som
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionPillBtn}
+              onPress={() => setJournalModalVisible(true)}
+              testID="btn-master-open-session-journal"
+            >
+              <Ionicons name="journal-outline" size={14} color="#10B981" />
+              <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }}>
+                Diário
+                {(activeCampaign.sessionLogs?.length || 0) > 0
+                  ? ` (${activeCampaign.sessionLogs!.length})`
+                  : ''}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
 
           {/* Sub Navigation Bar */}
           <View style={styles.subTabsContainer}>
@@ -944,6 +1101,187 @@ export default function MasterScreen() {
           {/* Sub-Aba 2: Ameaças & Monstros */}
           {activeSubTab === 'monsters' && (
             <ScrollView contentContainerStyle={[styles.tabContent, { paddingBottom: bottomInset + 80 }]}>
+              {/* Balanceador de Encontro (NEX do Grupo x VD das Ameaças) */}
+              {encounterBalance && (
+                <View style={styles.balancerCard} testID="master-encounter-balancer-card">
+                  <View style={styles.balancerHeaderRow}>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Ionicons name="scale-outline" size={16} color={colors.primary} />
+                        <Text style={styles.balancerTitle}>Balanceador de Encontro</Text>
+                      </View>
+                      <Text style={styles.balancerSub}>
+                        NEX do grupo ({encounterBalance.agentsCount}) × VD das ameaças ({encounterBalance.threatsCount})
+                      </Text>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.difficultyPill,
+                        {
+                          borderColor: encounterBalance.difficultyColor,
+                          backgroundColor: `${encounterBalance.difficultyColor}22`,
+                        },
+                      ]}
+                      testID="master-encounter-difficulty-badge"
+                    >
+                      <Text
+                        style={[
+                          styles.difficultyPillText,
+                          { color: encounterBalance.difficultyColor },
+                        ]}
+                      >
+                        {encounterBalance.difficultyLabel}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.balancerStatsRow}>
+                    <View style={styles.balancerStatBox}>
+                      <Text style={styles.balancerStatLabel}>NEX DO GRUPO</Text>
+                      <Text style={styles.balancerStatVal}>
+                        {encounterBalance.totalPartyNex}%
+                      </Text>
+                      {encounterBalance.survivorCount > 0 && (
+                        <Text style={styles.balancerStatHint}>
+                          {encounterBalance.survivorCount} Sobrev. (Estágio)
+                        </Text>
+                      )}
+                    </View>
+
+                    <View style={styles.balancerStatBox}>
+                      <Text style={styles.balancerStatLabel}>VD TOTAL</Text>
+                      <Text style={styles.balancerStatVal}>{encounterBalance.totalVd}</Text>
+                      <Text style={styles.balancerStatHint}>
+                        Alvo justo: ~{encounterBalance.recommendedVd.balanced}
+                      </Text>
+                    </View>
+
+                    <View style={styles.balancerStatBox}>
+                      <Text style={styles.balancerStatLabel}>RAZÃO VD/NEX</Text>
+                      <Text
+                        style={[
+                          styles.balancerStatVal,
+                          { color: encounterBalance.difficultyColor },
+                        ]}
+                      >
+                        {encounterBalance.ratio > 0 ? `${encounterBalance.ratio.toFixed(2)}×` : '—'}
+                      </Text>
+                      <Text style={styles.balancerStatHint}>1,00× = Canônico</Text>
+                    </View>
+                  </View>
+
+                  {/* Barra Proporcional Visual */}
+                  <View style={styles.balancerBarTrack}>
+                    <View
+                      style={[
+                        styles.balancerBarFill,
+                        {
+                          width: `${Math.min(100, Math.max(4, (encounterBalance.ratio / 1.6) * 100))}%`,
+                          backgroundColor: encounterBalance.difficultyColor,
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <Text style={styles.balancerSummary}>{encounterBalance.summary}</Text>
+
+                  <View style={styles.balancerRecommendedRow}>
+                    <Text style={styles.balancerRecText}>
+                      Faixas sugeridas: Mod {encounterBalance.recommendedVd.moderate} • Equil {encounterBalance.recommendedVd.balanced} • Dif {encounterBalance.recommendedVd.hard} • Mort {encounterBalance.recommendedVd.extreme}
+                    </Text>
+                  </View>
+
+                  {encounterBalance.warnings.length > 0 && (
+                    <View style={styles.balancerWarningsBox}>
+                      {encounterBalance.warnings.map((warn, idx) => (
+                        <View key={`warn-${idx}`} style={styles.balancerWarningRow}>
+                          <Ionicons name="warning-outline" size={14} color="#F59E0B" />
+                          <Text style={styles.balancerWarningText}>{warn}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  <View style={styles.balancerControlsRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.balancerToggleBtn,
+                        onlyAliveInBalancer && styles.balancerToggleBtnActive,
+                      ]}
+                      onPress={() => setOnlyAliveInBalancer((prev) => !prev)}
+                      testID="btn-balancer-only-alive"
+                    >
+                      <Ionicons
+                        name={onlyAliveInBalancer ? 'checkbox' : 'square-outline'}
+                        size={14}
+                        color={onlyAliveInBalancer ? colors.primary : colors.textMuted}
+                      />
+                      <Text style={styles.balancerToggleText}>
+                        Apenas vivas (PV {'>'} 0)
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.balancerToggleBtn}
+                      onPress={() => setBalancerExpanded((prev) => !prev)}
+                      testID="btn-balancer-details"
+                    >
+                      <Ionicons
+                        name={balancerExpanded ? 'chevron-up' : 'chevron-down'}
+                        size={14}
+                        color={colors.textSecondary}
+                      />
+                      <Text style={styles.balancerToggleText}>
+                        {balancerExpanded ? 'Ocultar detalhes' : 'Detalhar grupo'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {balancerExpanded && (
+                    <View style={styles.balancerBreakdownBox}>
+                      <Text style={styles.balancerBreakdownTitle}>
+                        Agentes ({encounterBalance.agentBreakdown.length})
+                      </Text>
+                      {encounterBalance.agentBreakdown.length === 0 ? (
+                        <Text style={styles.balancerBreakdownEmpty}>
+                          Nenhum agente vinculado na campanha.
+                        </Text>
+                      ) : (
+                        encounterBalance.agentBreakdown.map((ag) => (
+                          <Text key={ag.id} style={styles.balancerBreakdownLine}>
+                            • {ag.name}:{' '}
+                            {ag.isSurvivor
+                              ? `Sobrevivente Estágio ${ag.survivorStage} (${ag.effectiveNex}% eq.)`
+                              : `NEX ${ag.effectiveNex}%`}
+                          </Text>
+                        ))
+                      )}
+                      <Text style={[styles.balancerBreakdownTitle, { marginTop: 6 }]}>
+                        Ameaças ({encounterBalance.monsterBreakdown.length})
+                      </Text>
+                      {encounterBalance.monsterBreakdown.length === 0 ? (
+                        <Text style={styles.balancerBreakdownEmpty}>
+                          Nenhuma ameaça na sessão.
+                        </Text>
+                      ) : (
+                        encounterBalance.monsterBreakdown.map((m) => (
+                          <Text
+                            key={m.id}
+                            style={[
+                              styles.balancerBreakdownLine,
+                              !m.included && { opacity: 0.5, textDecorationLine: 'line-through' },
+                            ]}
+                          >
+                            • {m.name}: VD {m.vd} {m.isAlive ? '' : '(Derrotada)'}
+                          </Text>
+                        ))
+                      )}
+                    </View>
+                  )}
+                </View>
+              )}
+
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Ameaças da Sessão</Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -1221,9 +1559,16 @@ export default function MasterScreen() {
                       testID={`master-agent-${link.id}`}
                     >
                       <View style={styles.agentCardTop}>
-                        <View style={{ flex: 1 }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text style={styles.agentName}>{sheet.name}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                          <AgentAvatar
+                            uri={sheet.avatarUri}
+                            name={sheet.name}
+                            size={40}
+                            testID={`master-agent-avatar-${link.id}`}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <Text style={styles.agentName}>{sheet.name}</Text>
                             <View
                               style={[
                                 styles.sourceBadge,
@@ -1249,6 +1594,7 @@ export default function MasterScreen() {
                           <Text style={styles.agentMeta}>
                             NEX {sheet.nex}% • {sheet.rank} • DEF {def}
                           </Text>
+                          </View>
                         </View>
 
                         <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -2056,6 +2402,97 @@ export default function MasterScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Modal do Escudo do Mestre (100% Offline) */}
+      <MasterScreenModal
+        visible={masterScreenVisible}
+        onClose={() => setMasterScreenVisible(false)}
+      />
+
+      {/* Modais de Sessão do Lote 7 (Horror SH, Mural de Pistas, Timer/Som, Diário) */}
+      {activeCampaign && (
+        <>
+          <HorrorSceneTrackerModal
+            visible={horrorModalVisible}
+            onClose={() => setHorrorModalVisible(false)}
+            scene={activeCampaign.horrorScene}
+            campaignAgents={activeCampaign.agents}
+            isVttConnected={tableStatus === 'connected'}
+            onSaveScene={async (nextScene) => {
+              await upsertCampaign({
+                ...activeCampaign,
+                horrorScene: nextScene,
+                updatedAt: new Date().toISOString(),
+              });
+            }}
+            onMirrorToVtt={async (sceneToMirror) => {
+              await broadcastTableHorrorScene(sceneToMirror);
+            }}
+          />
+
+          <InvestigationBoardModal
+            visible={boardModalVisible}
+            onClose={() => setBoardModalVisible(false)}
+            board={activeCampaign.investigationBoard}
+            campaignScenes={activeCampaign.stories}
+            isVttConnected={tableStatus === 'connected'}
+            onSaveBoard={async (nextBoard) => {
+              await upsertCampaign({
+                ...activeCampaign,
+                investigationBoard: nextBoard,
+                updatedAt: new Date().toISOString(),
+              });
+            }}
+            onMirrorToVtt={async (boardForPlayers) => {
+              await broadcastTableInvestigationBoard(boardForPlayers);
+            }}
+          />
+
+          <TensionAndSoundModal
+            visible={tensionModalVisible}
+            onClose={() => setTensionModalVisible(false)}
+            isVttConnected={tableStatus === 'connected'}
+            onMirrorTimerToVtt={async (timer) => {
+              await broadcastTableTensionTimer(timer);
+            }}
+          />
+
+          <Modal
+            visible={journalModalVisible}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setJournalModalVisible(false)}
+            statusBarTranslucent
+          >
+            <View style={styles.modalOverlay}>
+              <View style={[styles.modalCard, { maxHeight: '88%' }]} testID="campaign-journal-modal">
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>Diário da Campanha</Text>
+                  <TouchableOpacity
+                    onPress={() => setJournalModalVisible(false)}
+                    testID="campaign-journal-close-btn"
+                  >
+                    <Ionicons name="close" size={22} color={colors.text} />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView contentContainerStyle={styles.modalBody}>
+                  <SessionJournalPanel
+                    logs={activeCampaign.sessionLogs}
+                    onChangeLogs={async (nextLogs) => {
+                      await upsertCampaign({
+                        ...activeCampaign,
+                        sessionLogs: nextLogs,
+                        updatedAt: new Date().toISOString(),
+                      });
+                    }}
+                    contextTitle={`Diário • ${activeCampaign.title}`}
+                  />
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
+        </>
+      )}
     </View>
   );
 }
@@ -2994,6 +3431,162 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 11,
       fontWeight: '800',
       color: colors.elements.Medo.text,
+    },
+    balancerCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 12,
+      gap: 10,
+    },
+    balancerHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    balancerTitle: {
+      fontSize: 14,
+      fontWeight: '900',
+      color: colors.text,
+    },
+    balancerSub: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginTop: 1,
+    },
+    difficultyPill: {
+      borderWidth: 1,
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    difficultyPillText: {
+      fontSize: 11,
+      fontWeight: '900',
+    },
+    balancerStatsRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    balancerStatBox: {
+      flex: 1,
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 8,
+      alignItems: 'center',
+      gap: 2,
+    },
+    balancerStatLabel: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: colors.textMuted,
+    },
+    balancerStatVal: {
+      fontSize: 15,
+      fontWeight: '900',
+      color: colors.text,
+    },
+    balancerStatHint: {
+      fontSize: 10,
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
+    balancerBarTrack: {
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: colors.surfaceElevated,
+      overflow: 'hidden',
+    },
+    balancerBarFill: {
+      height: '100%',
+      borderRadius: 4,
+    },
+    balancerSummary: {
+      fontSize: 12,
+      color: colors.text,
+      lineHeight: 17,
+    },
+    balancerRecommendedRow: {
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    balancerRecText: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      fontWeight: '700',
+    },
+    balancerWarningsBox: {
+      backgroundColor: 'rgba(245, 158, 11, 0.1)',
+      borderWidth: 1,
+      borderColor: 'rgba(245, 158, 11, 0.4)',
+      borderRadius: 8,
+      padding: 8,
+      gap: 6,
+    },
+    balancerWarningRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 6,
+    },
+    balancerWarningText: {
+      flex: 1,
+      fontSize: 11,
+      color: colors.text,
+      lineHeight: 16,
+    },
+    balancerControlsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    balancerToggleBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+      borderRadius: 8,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    balancerToggleBtnActive: {
+      borderColor: colors.primary,
+    },
+    balancerToggleText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    balancerBreakdownBox: {
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: 8,
+      padding: 10,
+      gap: 3,
+    },
+    balancerBreakdownTitle: {
+      fontSize: 11,
+      fontWeight: '900',
+      color: colors.primary,
+    },
+    balancerBreakdownEmpty: {
+      fontSize: 11,
+      color: colors.textMuted,
+      fontStyle: 'italic',
+    },
+    balancerBreakdownLine: {
+      fontSize: 11,
+      color: colors.text,
+      lineHeight: 16,
     },
   });
 

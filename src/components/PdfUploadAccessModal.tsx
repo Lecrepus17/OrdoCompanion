@@ -26,6 +26,7 @@ import {
   downloadBookPdfOffline,
   downloadAllUnlockedBooksOffline,
 } from '../services/pdf/PdfAccessService';
+import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
 
 interface PdfUploadAccessModalProps {
   visible: boolean;
@@ -41,6 +42,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
     catalogBooks,
     entities,
     uploadAndUnlockPdf,
+    syncCuratedBookPack,
     unlockWithMasterPassword,
     deletePdfBook,
     syncAuthState,
@@ -57,6 +59,8 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
   const [lastUploadedBookId, setLastUploadedBookId] = useState<string | null>(null);
   const [summaryBookId, setSummaryBookId] = useState<string | null>(null);
 
+  useWebEscapeClose(visible, onClose);
+
   useEffect(() => {
     if (!visible) {
       setSummaryBookId(null);
@@ -68,6 +72,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
   const [verifyingCode, setVerifyingCode] = useState(false);
   const [downloadingOffline, setDownloadingOffline] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState('');
+  const [syncingBookId, setSyncingBookId] = useState<string | null>(null);
 
   const fileInputRef = useRef<any>(null);
   const targetBookFileNameRef = useRef<string | null>(null);
@@ -130,6 +135,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
           const res = await uploadAndUnlockPdf({
             fileName: effectiveName,
             bytes,
+            blob: file,
             fileSize: file.size,
           });
           messages.push(res.message);
@@ -369,6 +375,23 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
     }
   }, []);
 
+  const handleSyncPack = useCallback(
+    async (book: CatalogBookInfo) => {
+      if (syncingBookId) return;
+      setSyncingBookId(book.id);
+      try {
+        const res = await syncCuratedBookPack(book.id);
+        setStatusBanner({
+          type: res.ok ? 'success' : 'error',
+          text: res.message,
+        });
+      } finally {
+        setSyncingBookId(null);
+      }
+    },
+    [syncCuratedBookPack, syncingBookId]
+  );
+
   const handleDeleteBook = useCallback(
     (book: CatalogBookInfo) => {
       const isCustom = Boolean(book.isCustomBook);
@@ -477,6 +500,19 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
               </Text>
             </View>
 
+            {book.isUnlocked && book.packInstalled && (
+              <View style={styles.offlinePill}>
+                <Ionicons
+                  name={book.packSource === 'curated_pack' ? 'sparkles-outline' : 'construct-outline'}
+                  size={11}
+                  color="#60A5FA"
+                />
+                <Text style={styles.offlinePillText}>
+                  {book.packSource === 'curated_pack' ? 'Pack Curado' : 'Extração Local'}
+                </Text>
+              </View>
+            )}
+
             {book.isUnlocked && book.localPdfAvailable && (
               <View style={styles.offlinePill}>
                 <Ionicons name="cloud-done-outline" size={11} color="#60A5FA" />
@@ -528,6 +564,21 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
               </>
             ) : (
               <>
+                {book.pendingCuratedSync && (
+                  <TouchableOpacity
+                    testID={`btn-sync-pack-${book.id}`}
+                    style={[styles.uploadBookBtn, { backgroundColor: '#7C3AED', paddingHorizontal: 10 }]}
+                    onPress={() => handleSyncPack(book)}
+                    disabled={syncingBookId === book.id}
+                  >
+                    {syncingBookId === book.id ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <Ionicons name="sync-outline" size={13} color="#FFF" />
+                    )}
+                    <Text style={styles.uploadBookBtnText}>Sincronizar Pack</Text>
+                  </TouchableOpacity>
+                )}
                 {!book.localPdfAvailable && (
                   <TouchableOpacity
                     style={[styles.uploadBookBtn, { backgroundColor: '#2563EB', paddingHorizontal: 10 }]}
@@ -668,14 +719,14 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
                 <Text style={styles.sectionTitle}>1. Disponibilizar Meus Arquivos PDF</Text>
               </View>
               <Text style={styles.sectionDesc}>
-                Envie os arquivos <Text style={styles.bold}>.pdf</Text> que você possui acesso (como{' '}
+                Envie os arquivos <Text style={styles.bold}>.pdf</Text> aos quais você possui acesso (como{' '}
                 <Text style={styles.bold}>Livro Base</Text>,{' '}
                 <Text style={styles.bold}>Sobrevivendo ao Horror</Text>,{' '}
                 <Text style={styles.bold}>Arquivos Secretos #01, #03</Text>, etc.).{'\n'}• Se for um
-                livro registrado, o sistema valida o arquivo e libera imediatamente os dados desse
-                livro no Compêndio e o PDF no Leitor.{'\n'}• Se for um PDF inédito (não registrado),
-                ele será extraído <Text style={styles.bold}>100% com os scripts .py</Text> e
-                adicionado ao seu Compêndio e Leitor.{'\n'}• Todos os PDFs enviados ficam salvos{' '}
+                livro registrado, o app gera uma prova criptográfica local (<Text style={styles.bold}>SHA-256</Text> de
+                amostras, sem enviar o PDF) e baixa o pack curado correspondente para cache{' '}
+                <Text style={styles.bold}>offline</Text> — com fallback automático para extração local se estiver sem internet.{'\n'}• Se for um PDF inédito (não registrado),
+                ele será extraído e integrado localmente ao seu Compêndio e Leitor.{'\n'}• Todos os PDFs enviados ficam salvos{' '}
                 <Text style={styles.bold}>offline</Text> e sincronizados no seu{' '}
                 <Text style={styles.bold}>Google Drive</Text>.
               </Text>

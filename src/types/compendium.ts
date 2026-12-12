@@ -122,6 +122,56 @@ export interface TocEntry {
 
 export type BookUnlockMethod = 'pdf_upload' | 'email_code' | 'master_code' | 'custom_py' | 'cloud_sync';
 
+export type BookPackSource = 'curated_pack' | 'local_extractor' | 'core_only';
+
+export interface PdfChunkHashes {
+  headSha256: string;
+  midSha256: string;
+  tailSha256: string;
+}
+
+export interface PdfPossessionProof {
+  bookId: string;
+  fileSize: number;
+  pdfHeaderMagicValid: boolean;
+  sampleSha256: string;
+  chunkHashes: PdfChunkHashes;
+  fullSha256?: string;
+  pageCount?: number;
+}
+
+export interface CuratedBookPack {
+  schemaVersion: number;
+  packVersion: string;
+  generatedAt: string;
+  bookId: string;
+  book: BookInfo;
+  entityCount?: number;
+  pageCount?: number;
+  categoryCounts?: Partial<Record<EntityCategory, number>>;
+  entities: CompendiumEntity[];
+  pages: BookPage[];
+  contentSha256?: string;
+}
+
+export interface CuratedPackMeta {
+  bookId: string;
+  packVersion: string;
+  packSource: BookPackSource;
+  installedAt: string;
+  entityCount: number;
+  pageCount: number;
+  contentSha256?: string;
+}
+
+export interface CuratedPackFetchResult {
+  status: 'downloaded' | 'up_to_date' | 'proof_rejected' | 'offline_or_unavailable';
+  bookId: string;
+  packVersion?: string;
+  pack?: CuratedBookPack;
+  message: string;
+}
+
 export interface UnlockedBookRecord {
   bookId: string;
   unlockedAt: string;
@@ -130,6 +180,11 @@ export interface UnlockedBookRecord {
   sha256?: string;
   localPdfStored?: boolean;
   driveFileId?: string;
+  packVersion?: string;
+  packSource?: BookPackSource;
+  packInstalledAt?: string;
+  pendingCuratedSync?: boolean;
+  proof?: PdfPossessionProof;
 }
 
 export interface BookInfo {
@@ -147,6 +202,14 @@ export interface BookInfo {
   driveSynced?: boolean;
   hasLocalPdf?: boolean;
   pdfUrl?: string;
+  packVersion?: string;
+  packInstalled?: boolean;
+  packSource?: BookPackSource;
+  pendingCuratedSync?: boolean;
+  entityCount?: number;
+  defaultUnlockedEntityCount?: number;
+  categoryCounts?: Partial<Record<EntityCategory, number>>;
+  packContentSha256?: string;
 }
 
 export interface CatalogBookInfo extends BookInfo {
@@ -157,6 +220,10 @@ export interface CatalogBookInfo extends BookInfo {
   categoryCounts?: Partial<Record<EntityCategory, number>>;
   localPdfAvailable: boolean;
   driveSynced?: boolean;
+  packVersion?: string;
+  packInstalled?: boolean;
+  packSource?: BookPackSource;
+  pendingCuratedSync?: boolean;
 }
 
 export interface KnownPdfSignature {
@@ -166,6 +233,8 @@ export interface KnownPdfSignature {
   pageCount: number;
   fileSize: number;
   sha256: string;
+  knownFileSizes?: number[];
+  knownSha256s?: string[];
   aliases: string[];
   sampleKeywords: string[];
 }
@@ -551,7 +620,20 @@ export interface CharacterSheet {
   sceneAmmoByAttackId?: Record<string, SceneAmmoTracker>;
   interludeExerciseBonusCount?: number; // Bônus +1d6/+1d8 de Exercitar-se acumulados (máx. VIG)
   interludeReadBonusCount?: number; // Bônus +1d6 de Ler acumulados (máx. INT)
+  avatarUri?: string; // Data URI (JPEG/PNG/WebP) estritamente <= 40KB
+  sessionLogs?: SessionLogEntry[];
   notes: string;
+  updatedAt: string;
+}
+
+export interface SessionLogEntry {
+  id: string;
+  sessionNumber?: number;
+  date: string; // YYYY-MM-DD
+  title: string;
+  summary: string;
+  highlights?: string[];
+  createdAt: string;
   updatedAt: string;
 }
 
@@ -886,6 +968,111 @@ export interface CampaignInitiativeEntry {
   notes?: string;
 }
 
+export type HorrorSceneMode = 'chase' | 'stealth';
+export type ChaseRole = 'prey' | 'hunter';
+export type ChaseParticipantStatus = 'active' | 'won' | 'lost';
+
+export interface ChaseParticipant {
+  id: string;
+  name: string;
+  role: ChaseRole;
+  successes: number;
+  failures: number;
+  extraEffortCount: number;
+  status: ChaseParticipantStatus;
+  notes?: string;
+}
+
+export interface ChaseEventEntry {
+  roll: number;
+  type: 'none' | 'obstacle' | 'shortcut';
+  title: string;
+  test?: string;
+  effect: string;
+}
+
+export interface ChaseSceneState {
+  id: string;
+  title: string;
+  mode: 'chase';
+  role: ChaseRole;
+  targetSuccesses: number;
+  maxFailures: number;
+  baseDt: number;
+  round: number;
+  obstacleCreatedThisRound: boolean;
+  skillMode: 'foot' | 'vehicle' | 'mount';
+  participants: ChaseParticipant[];
+  lastEvent?: ChaseEventEntry;
+  updatedAt: string;
+}
+
+export interface StealthParticipant {
+  id: string;
+  name: string;
+  visibility: number;
+  isExposed: boolean;
+  notes?: string;
+}
+
+export interface StealthEventEntry {
+  roll: number;
+  title: string;
+  effect: string;
+  deltaAll?: number;
+  deltaTarget?: number;
+  mentalDamageNote?: string;
+  targetParticipantId?: string;
+  targetParticipantName?: string;
+}
+
+export interface StealthSceneState {
+  id: string;
+  title: string;
+  mode: 'stealth';
+  algozName: string;
+  useGroupVisibility: boolean;
+  groupThreshold: number;
+  individualThreshold: number;
+  round: number;
+  distractUsesInScene: number;
+  distractUsedThisRound: boolean;
+  participants: StealthParticipant[];
+  lastEvent?: StealthEventEntry;
+  updatedAt: string;
+}
+
+export type HorrorSceneState = ChaseSceneState | StealthSceneState;
+
+export type InvestigationNodeType = 'clue' | 'suspect' | 'location' | 'event' | 'entity';
+export type InvestigationNodeStatus = 'open' | 'confirmed' | 'debunked';
+
+export interface InvestigationNode {
+  id: string;
+  type: InvestigationNodeType;
+  title: string;
+  notes?: string;
+  status?: InvestigationNodeStatus;
+  x: number; // 0..100 (%)
+  y: number; // 0..100 (%)
+  isHiddenFromPlayers?: boolean;
+  createdAt: string;
+}
+
+export interface InvestigationEdge {
+  id: string;
+  fromNodeId: string;
+  toNodeId: string;
+  label?: string;
+  style?: 'solid' | 'dashed';
+}
+
+export interface InvestigationBoardState {
+  nodes: InvestigationNode[];
+  edges: InvestigationEdge[];
+  updatedAt: string;
+}
+
 export interface Campaign {
   id: string;
   title: string;
@@ -899,6 +1086,9 @@ export interface Campaign {
   agents: CampaignAgentLink[];
   initiatives: CampaignInitiativeEntry[];
   currentTurnIndex?: number;
+  sessionLogs?: SessionLogEntry[];
+  horrorScene?: HorrorSceneState;
+  investigationBoard?: InvestigationBoardState;
   createdAt: string;
   updatedAt: string;
 }

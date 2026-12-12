@@ -8,6 +8,7 @@ import {
   CharacterSheet,
   CompendiumEntity,
   CompendiumFilters,
+  CuratedBookPack,
   CustomCatalogItem,
   CustomWeapon,
   SavedList,
@@ -45,6 +46,13 @@ export interface IDataRepository {
   unlockAllBooks(method?: BookUnlockMethod): Promise<UnlockedBookRecord[]>;
   lockBook(bookId: string): Promise<void>;
   lockAllBooks(): Promise<void>;
+  installCuratedBookPack(
+    pack: CuratedBookPack,
+    record?: Partial<UnlockedBookRecord>
+  ): Promise<UnlockedBookRecord>;
+  removeCuratedBookPack(bookId: string): Promise<void>;
+  hasCuratedBookPack(bookId: string): boolean;
+  getInstalledPackVersion(bookId: string): string | undefined;
   registerDynamicPdfBook(
     book: BookWithPages,
     entities: CompendiumEntity[],

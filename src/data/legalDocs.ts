@@ -6,7 +6,7 @@ export interface LegalSection {
   bullets?: string[];
 }
 
-export const LEGAL_DOCS_UPDATED_AT = '06 de dezembro de 2026';
+export const LEGAL_DOCS_UPDATED_AT = '08 de dezembro de 2026';
 
 export const LEGAL_URLS = {
   privacy: 'https://ordo-companion.expo.app/privacy',
@@ -45,6 +45,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
       'IA G.L.I.T.C.H. externa (Gemini, Groq, OpenRouter): Consentimento (Art. 7º, I) — pergunta enviada, histórico recente e resumo opcional da ficha vinculada.',
       'Microfone / Reconhecimento de Voz (RECORD_AUDIO): Consentimento (Art. 7º, I) — captação pontual de áudio apenas quando você aciona o ditado.',
       'Central de Suporte & Proxy (support-webhook): Consentimento explícito (Art. 7º, I) para envio do relato ao Discord e Legítimo Interesse (Art. 7º, IX) para controle transitório de spam por IP em memória.',
+      'Verificação de Posse de PDF (curated-book-pack): Execução de funcionalidade solicitada (Art. 7º, V) e Legítimo Interesse (Art. 7º, IX) — transmite apenas hashes SHA-256 de 3 amostras locais de bytes e tamanho do arquivo (nunca o arquivo PDF) para validar posse legítima e baixar o pack estruturado para cache offline.',
       'Mesa Virtual (VTT via Supabase Realtime): Execução de funcionalidade solicitada / Consentimento (Art. 7º, I e V) — transmissão em tempo real dos dados da sala ativa.',
     ],
   },
@@ -98,7 +99,7 @@ export const TERMS_OF_SERVICE_SECTIONS: LegalSection[] = [
   {
     title: '1. Natureza do Aplicativo (Projeto Não Oficial de Fã)',
     paragraphs: [
-      'O Ordo Companion é uma ferramenta digital gratuita e de código aberto criada por fã para auxiliar jogadores e mestres em sessões de RPG de mesa do sistema Ordem Paranormal.',
+      'O Ordo Companion é uma ferramenta digital gratuita e de código aberto criada por fã para auxiliar jogadores e mestres em sessões de RPG de mesa do sistema Ordem Paranormal. A licença GPL-3.0 aplica-se exclusivamente ao código-fonte autoral do aplicativo.',
       'Este aplicativo não possui vínculo oficial, patrocínio ou afiliação com a Jambô Editora, Cellbit ou detentores dos direitos comerciais de Ordem Paranormal RPG. Todas as marcas registradas e propriedades intelectuais pertencem aos seus respectivos titulares.',
     ],
   },
@@ -116,7 +117,7 @@ export const TERMS_OF_SERVICE_SECTIONS: LegalSection[] = [
     title: '3. Conteúdo do Usuário, Backups e PDFs',
     paragraphs: [
       'Você é o único responsável pelas fichas, campanhas, textos e homebrews que criar ou compartilhar nas sessões.',
-      'O aplicativo permite importar e visualizar arquivos PDF pessoais localmente ou na sua própria pasta privada do Google Drive (appDataFolder). Você declara possuir direito legítimo de acesso aos PDFs carregados; o desenvolvedor não hospeda nem distribui livros protegidos publicamente.',
+      'O repositório e o pacote público do app contêm apenas o núcleo estrutural essencial (3 classes, 28 perícias e 37 condições). Ao validar um PDF pessoal localmente, o app calcula apenas hashes SHA-256 de amostras de bytes (nunca enviando o PDF) para baixar o pack estruturado correspondente (curated-book-pack) ou realizar extração local offline. Você declara possuir direito legítimo de acesso aos PDFs carregados; o desenvolvedor não hospeda nem distribui livros protegidos publicamente.',
       'Recomenda-se exportar periodicamente uma cópia de backup .json em Perfil ➔ Nuvem. Você pode excluir todos os seus dados locais ou remotos no Drive a qualquer momento pelo aplicativo.',
     ],
   },

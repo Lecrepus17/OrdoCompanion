@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import { CharacterSheet, CompendiumEntity, CustomWeapon } from '../types/compendium';
-import compendiumSeedRaw from '../data/seed/compendium_seed.json';
+import { getRuntimeCompendiumEntityById } from '../data/compendiumRuntimeStore';
 import {
   summarizeAbility,
   summarizeAttackCritSpec,
@@ -296,11 +296,10 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
   // Include any linked rituals or powers from entityIds not already in list
   const entityMetaById = new Map<string, { circle?: number | string }>();
   if (char.entityIds && char.entityIds.length > 0) {
-    const seedEntities = (compendiumSeedRaw as any)?.entities || [];
     char.entityIds.forEach((eid) => {
       const ent =
         (getEntityById ? getEntityById(eid) : undefined) ||
-        seedEntities.find((e: any) => e.id === eid);
+        getRuntimeCompendiumEntityById(eid);
       if (ent && (ent.category === 'ritual' || ent.category === 'power')) {
         entityMetaById.set(ent.id, { circle: ent.circle });
         const alreadyIn = allAbilities.some(

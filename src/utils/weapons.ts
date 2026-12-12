@@ -1,4 +1,4 @@
-import compendiumSeedRaw from '../data/seed/compendium_seed.json';
+import { getRuntimeCompendiumEntityById } from '../data/compendiumRuntimeStore';
 import {
   CharacterAttack,
   CharacterInventoryItem,
@@ -101,15 +101,11 @@ export function isAmmoModification(modOrId: WeaponModificationDef | string): boo
   );
 }
 
-const SEED_ENTITY_MAP = new Map<string, CompendiumEntity>(
-  ((compendiumSeedRaw as any).entities || []).map((e: any) => [e.id, e])
-);
-
 function getSeedInfo(
   canonicalId: string,
   fallback: { name: string; description: string; source: any; element?: ParanormalElement }
 ) {
-  const ent = SEED_ENTITY_MAP.get(canonicalId);
+  const ent = getRuntimeCompendiumEntityById(canonicalId);
   if (!ent) return fallback;
   return {
     name: ent.name || fallback.name,

@@ -20,6 +20,7 @@ import {
   utf8ByteArrayToStringLossy,
 } from '../src/utils/agentSharing';
 import { SmartMergeEngine } from '../src/services/sync/SmartMergeEngine';
+import { loadAllLocalPacks } from './packTestHelper';
 import BooksScreen from '../src/app/(tabs)/books';
 import CompendiumScreen from '../src/app/(tabs)/index';
 import EntityDetailScreen from '../src/app/entity/[id]';
@@ -147,15 +148,21 @@ describe('Controle de Acesso por Origem de PDF, Upload, Extração .py e Código
       id3.sha256
     );
 
-    await repo.unlockBook('arquivos_secretos_01', {
+    const allPacks = loadAllLocalPacks();
+    const pack01 = allPacks.find((p) => p.bookId === 'arquivos_secretos_01')!;
+    const pack03 = allPacks.find((p) => p.bookId === 'arquivos_secretos_03')!;
+
+    await repo.installCuratedBookPack(pack01, {
       method: 'pdf_upload',
       fileName: id1.matchedSignature!.fileName,
       localPdfStored: true,
+      packSource: 'curated_pack',
     });
-    await repo.unlockBook('arquivos_secretos_03', {
+    await repo.installCuratedBookPack(pack03, {
       method: 'pdf_upload',
       fileName: id3.matchedSignature!.fileName,
       localPdfStored: true,
+      packSource: 'curated_pack',
     });
 
     // Verifica que apenas os livros 01 e 03 estão disponíveis no leitor
@@ -287,7 +294,13 @@ describe('Controle de Acesso por Origem de PDF, Upload, Extração .py e Código
     const lowerVerify = await verifyMasterUnlockPassword('ORDOCOMPANIONEOMELHOR');
     assert.strictEqual(lowerVerify.valid, true);
 
-    // Desbloqueia todos os livros atuais e salva offline
+    // Instala os packs curados locais e desbloqueia todos os livros no cache offline
+    for (const pack of loadAllLocalPacks()) {
+      await repo.installCuratedBookPack(pack, {
+        method: 'master_code',
+        packSource: 'curated_pack',
+      });
+    }
     const records = await repo.unlockAllBooks('master_code');
     await cacheUnlockedBooksOffline(records.map((r) => r.bookId));
 

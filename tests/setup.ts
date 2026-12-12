@@ -1,6 +1,11 @@
 // Test setup to provide in-memory mocks for React Native / Web globals in Node.js test environment
 import Module from 'module';
 import { JSDOM } from 'jsdom';
+import {
+  registerRuntimePackEntities,
+  resetRuntimeCompendiumStore,
+} from '../src/data/compendiumRuntimeStore';
+import type { CompendiumEntity } from '../src/types/compendium';
 
 // Polyfill environment variables expected by Expo
 process.env.EXPO_OS = 'web';
@@ -95,9 +100,104 @@ export function getMockSecureStoreSnapshot(): Record<string, string> {
 
 // Mock FileSystem Map for native cache & storage tests
 const mockFileSystemFiles = new Set<string>();
+const mockFileSystemContents = new Map<string, string | Uint8Array>();
 
-export function addMockFileSystemFile(uri: string): void {
+const mockFileSystemModule = {
+  cacheDirectory: 'file:///mock-cache/',
+  documentDirectory: 'file:///mock-documents/',
+  getInfoAsync: async (uri: string) => {
+    const cleanUri = uri.endsWith('/') ? uri : `${uri}/`;
+    const isDir = uri.endsWith('/') || Array.from(mockFileSystemFiles).some((f) => f.startsWith(cleanUri));
+    const exists = mockFileSystemFiles.has(uri) || isDir;
+    const content = mockFileSystemContents.get(uri);
+    const size =
+      content instanceof Uint8Array
+        ? content.length
+        : typeof content === 'string'
+        ? Buffer.byteLength(content, 'utf8')
+        : 100;
+    return { exists, isDirectory: isDir, size };
+  },
+  makeDirectoryAsync: async (_uri: string) => {},
+  copyAsync: async ({ from, to }: { from: string; to: string }) => {
+    mockFileSystemFiles.add(to);
+    if (mockFileSystemContents.has(from)) {
+      mockFileSystemContents.set(to, mockFileSystemContents.get(from)!);
+    }
+  },
+  moveAsync: async ({ from, to }: { from: string; to: string }) => {
+    mockFileSystemFiles.delete(from);
+    mockFileSystemFiles.add(to);
+    if (mockFileSystemContents.has(from)) {
+      mockFileSystemContents.set(to, mockFileSystemContents.get(from)!);
+      mockFileSystemContents.delete(from);
+    }
+  },
+  downloadAsync: async (_url: string, fileUri: string) => {
+    mockFileSystemFiles.add(fileUri);
+    return { uri: fileUri, status: 200, headers: {} };
+  },
+  readAsStringAsync: async (
+    uri: string,
+    options?: { encoding?: string; position?: number; length?: number }
+  ) => {
+    const content = mockFileSystemContents.get(uri);
+    if (content === undefined) return '';
+    const buf =
+      content instanceof Uint8Array ? Buffer.from(content) : Buffer.from(String(content), 'utf8');
+    const start = typeof options?.position === 'number' ? Math.max(0, options.position) : 0;
+    const end =
+      typeof options?.length === 'number'
+        ? Math.min(buf.length, start + Math.max(0, options.length))
+        : buf.length;
+    const slice = buf.subarray(start, end);
+    if (options?.encoding === 'base64') {
+      return slice.toString('base64');
+    }
+    return slice.toString('utf8');
+  },
+  writeAsStringAsync: async (uri: string, content: string) => {
+    mockFileSystemFiles.add(uri);
+    mockFileSystemContents.set(uri, String(content));
+  },
+  deleteAsync: async (uri: string) => {
+    mockFileSystemFiles.delete(uri);
+    mockFileSystemContents.delete(uri);
+    const prefix = uri.endsWith('/') ? uri : `${uri}/`;
+    for (const item of Array.from(mockFileSystemFiles)) {
+      if (item === uri || item.startsWith(prefix)) {
+        mockFileSystemFiles.delete(item);
+        mockFileSystemContents.delete(item);
+      }
+    }
+  },
+  readDirectoryAsync: async (dirUri: string) => {
+    const cleanDir = dirUri.endsWith('/') ? dirUri : `${dirUri}/`;
+    const entries = new Set<string>();
+    for (const f of mockFileSystemFiles) {
+      if (f.startsWith(cleanDir)) {
+        const rel = f.slice(cleanDir.length).split('/')[0];
+        if (rel) entries.add(rel);
+      }
+    }
+    return Array.from(entries);
+  },
+  getContentUriAsync: async (uri: string) => {
+    mockContentUriCalls.push(uri);
+    if (mockContentUriThrows) {
+      throw new Error('Simulated SecurityException on Android');
+    }
+    return uri.startsWith('file://')
+      ? uri.replace('file://', 'content://com.ordocompanion.fileprovider')
+      : uri;
+  },
+};
+
+export function addMockFileSystemFile(uri: string, content?: string | Uint8Array): void {
   mockFileSystemFiles.add(uri);
+  if (content !== undefined) {
+    mockFileSystemContents.set(uri, content);
+  }
 }
 
 export function hasMockFileSystemFile(uri: string): boolean {
@@ -106,6 +206,7 @@ export function hasMockFileSystemFile(uri: string): boolean {
 
 export function clearMockFileSystem(): void {
   mockFileSystemFiles.clear();
+  mockFileSystemContents.clear();
 }
 
 const DEFAULT_TEST_UNLOCKED_BOOKS = [
@@ -122,15 +223,105 @@ const DEFAULT_TEST_UNLOCKED_BOOKS = [
   'arquivos_secretos_11',
 ];
 
+let cachedLocalPacksRaw: Array<{
+  bookId: string;
+  rawJson: string;
+  meta: any;
+  entities: CompendiumEntity[];
+}> | null = null;
+
+function getLocalTestPacksRaw(): Array<{
+  bookId: string;
+  rawJson: string;
+  meta: any;
+  entities: CompendiumEntity[];
+}> {
+  if (cachedLocalPacksRaw !== null) return cachedLocalPacksRaw;
+  cachedLocalPacksRaw = [];
+  try {
+    const nodeFs = require('node:fs');
+    const nodePath = require('node:path');
+    const packsDir = nodePath.resolve(__dirname, '../data/packs');
+    const manifestPath = nodePath.join(packsDir, 'manifest.json');
+    if (nodeFs.existsSync(manifestPath)) {
+      const manifest = JSON.parse(nodeFs.readFileSync(manifestPath, 'utf8'));
+      const packs = manifest?.packs || {};
+      for (const entry of Object.values(packs) as any[]) {
+        const packFile = nodePath.join(packsDir, entry.packFile || `${entry.bookId}.pack.json`);
+        if (nodeFs.existsSync(packFile)) {
+          const rawJson = nodeFs.readFileSync(packFile, 'utf8');
+          let entities: CompendiumEntity[] = [];
+          try {
+            const parsedPack = JSON.parse(rawJson);
+            if (Array.isArray(parsedPack?.entities)) {
+              entities = parsedPack.entities;
+            }
+          } catch {}
+          cachedLocalPacksRaw.push({
+            bookId: entry.bookId,
+            rawJson,
+            entities,
+            meta: {
+              bookId: entry.bookId,
+              packVersion: entry.packVersion || manifest.packVersion || '2026.12.08-v1',
+              packSource: 'curated_pack',
+              installedAt: '2026-12-08T00:00:00.000Z',
+              entityCount: entry.entityCount || 0,
+              pageCount: entry.pageCount || 0,
+              contentSha256: entry.contentSha256,
+            },
+          });
+        }
+      }
+    }
+  } catch {}
+  return cachedLocalPacksRaw;
+}
+
+function bumpTestStorageEpoch(): void {
+  const g = globalThis as any;
+  g.__ORDO_TEST_STORAGE_EPOCH__ = (g.__ORDO_TEST_STORAGE_EPOCH__ || 0) + 1;
+}
+
 export function seedDefaultUnlockedBooksForTest(): void {
   storageMap.set(
     '@ordem_paranormal:unlocked_books_v1',
     JSON.stringify(DEFAULT_TEST_UNLOCKED_BOOKS)
   );
+  const localPacks = getLocalTestPacksRaw();
+  if (localPacks.length > 0) {
+    const metaObj: Record<string, any> = {};
+    for (const item of localPacks) {
+      metaObj[item.bookId] = item.meta;
+      storageMap.set(`@ordem_paranormal:curated_pack_v1:${item.bookId}`, item.rawJson);
+      const fsUri = `file:///mock-documents/curated_packs/${item.bookId}.pack.json`;
+      mockFileSystemFiles.add(fsUri);
+      mockFileSystemContents.set(fsUri, item.rawJson);
+      if (item.entities.length > 0) {
+        registerRuntimePackEntities(item.bookId, item.entities);
+      }
+    }
+    storageMap.set('@ordem_paranormal:curated_packs_meta_v1', JSON.stringify(metaObj));
+  }
+  bumpTestStorageEpoch();
 }
 
 export function clearUnlockedBooksForTest(): void {
   storageMap.delete('@ordem_paranormal:unlocked_books_v1');
+  storageMap.delete('@ordem_paranormal:curated_packs_meta_v1');
+  for (const key of Array.from(storageMap.keys())) {
+    if (key.startsWith('@ordem_paranormal:curated_pack_v1:')) {
+      storageMap.delete(key);
+    }
+  }
+  for (const uri of Array.from(mockFileSystemFiles)) {
+    if (uri.includes('/curated_packs/')) {
+      mockFileSystemFiles.delete(uri);
+      mockFileSystemContents.delete(uri);
+    }
+  }
+  resetRuntimeCompendiumStore();
+  bumpTestStorageEpoch();
 }
 
 seedDefaultUnlockedBooksForTest();
@@ -330,63 +521,7 @@ Module.prototype.require = function (id: string) {
     };
   }
   if (id === 'expo-file-system' || id === 'expo-file-system/legacy') {
-    const CACHE_DIR = 'file:///mock-cache/';
-    const DOC_DIR = 'file:///mock-documents/';
-    return {
-      cacheDirectory: CACHE_DIR,
-      documentDirectory: DOC_DIR,
-      getInfoAsync: async (uri: string) => {
-        const cleanUri = uri.endsWith('/') ? uri : `${uri}/`;
-        const isDir = uri.endsWith('/') || Array.from(mockFileSystemFiles).some((f) => f.startsWith(cleanUri));
-        const exists = mockFileSystemFiles.has(uri) || isDir;
-        return { exists, isDirectory: isDir, size: 100 };
-      },
-      makeDirectoryAsync: async (_uri: string) => {},
-      copyAsync: async ({ from, to }: { from: string; to: string }) => {
-        mockFileSystemFiles.add(to);
-      },
-      moveAsync: async ({ from, to }: { from: string; to: string }) => {
-        mockFileSystemFiles.delete(from);
-        mockFileSystemFiles.add(to);
-      },
-      downloadAsync: async (_url: string, fileUri: string) => {
-        mockFileSystemFiles.add(fileUri);
-        return { uri: fileUri, status: 200, headers: {} };
-      },
-      readAsStringAsync: async () => '',
-      writeAsStringAsync: async (uri: string, _content: string) => {
-        mockFileSystemFiles.add(uri);
-      },
-      deleteAsync: async (uri: string) => {
-        mockFileSystemFiles.delete(uri);
-        const prefix = uri.endsWith('/') ? uri : `${uri}/`;
-        for (const item of Array.from(mockFileSystemFiles)) {
-          if (item === uri || item.startsWith(prefix)) {
-            mockFileSystemFiles.delete(item);
-          }
-        }
-      },
-      readDirectoryAsync: async (dirUri: string) => {
-        const cleanDir = dirUri.endsWith('/') ? dirUri : `${dirUri}/`;
-        const entries = new Set<string>();
-        for (const f of mockFileSystemFiles) {
-          if (f.startsWith(cleanDir)) {
-            const rel = f.slice(cleanDir.length).split('/')[0];
-            if (rel) entries.add(rel);
-          }
-        }
-        return Array.from(entries);
-      },
-      getContentUriAsync: async (uri: string) => {
-        mockContentUriCalls.push(uri);
-        if (mockContentUriThrows) {
-          throw new Error('Simulated SecurityException on Android');
-        }
-        return uri.startsWith('file://')
-          ? uri.replace('file://', 'content://com.ordocompanion.fileprovider')
-          : uri;
-      },
-    };
+    return mockFileSystemModule;
   }
   if (id === 'expo-document-picker') {
     return {

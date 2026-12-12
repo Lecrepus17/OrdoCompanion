@@ -127,6 +127,7 @@ export default function OracleScreen() {
   const voiceNoticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const conversationsStoreRef = useRef<AiConversationsStore>(conversationsStore);
   const isNearBottomRef = useRef(true);
+  const suppressScrollUntilRef = useRef(0);
 
   const activeConversation = useMemo(() => {
     return (
@@ -620,6 +621,7 @@ export default function OracleScreen() {
 
   const handleMessagesScroll = useCallback((event: any) => {
     if (!isMountedRef.current) return;
+    if (Date.now() < suppressScrollUntilRef.current) return;
     const ne = event?.nativeEvent;
     const contentHeight = ne?.contentSize?.height ?? 0;
     const layoutHeight = ne?.layoutMeasurement?.height ?? 0;
@@ -631,6 +633,7 @@ export default function OracleScreen() {
 
   const handleScrollToBottom = useCallback(() => {
     if (!isMountedRef.current) return;
+    suppressScrollUntilRef.current = Date.now() + 450;
     isNearBottomRef.current = true;
     setShowScrollToBottom(false);
     flatListRef.current?.scrollToEnd({ animated: true });

@@ -9,6 +9,7 @@ import {
   CharacterSheet,
   CompendiumEntity,
   CompendiumFilters,
+  CuratedBookPack,
   CustomCatalogItem,
   CustomWeapon,
   EntityCategory,
@@ -24,10 +25,14 @@ import {
 import { isLegacyDefaultNavigationConfig } from '../utils/tabNavigation';
 import { IDataRepository } from './IDataRepository';
 import { localPdfStorage } from '../services/pdf/PdfAccessService';
+import { curatedPackStorage } from '../services/pdf/CuratedBookPackService';
 import { clearAllSecureItems } from '../utils/secureStorage';
-
-import compendiumSeedRaw from '../data/seed/compendium_seed.json';
-import booksPagesSeedRaw from '../data/seed/books_pages_seed.json';
+import {
+  CORE_COMPENDIUM_SEED,
+  registerRuntimePackEntities,
+  resetRuntimeCompendiumStore,
+  unregisterRuntimePackEntities,
+} from '../data/compendiumRuntimeStore';
 
 export const UNLOCKED_BOOKS_STORAGE_KEY = '@ordem_paranormal:unlocked_books_v1';
 
@@ -194,7 +199,9 @@ export function isDefaultUnlockedBaseEntity(
 }
 
 export class OfflineDataRepository implements IDataRepository {
-  private seedEntitiesMap: Map<string, CompendiumEntity> = new Map();
+  private coreEntitiesMap: Map<string, CompendiumEntity> = new Map();
+  private curatedPacksMap: Map<string, CuratedBookPack> = new Map();
+  private packEntitiesMap: Map<string, CompendiumEntity> = new Map();
   private customEntitiesMap: Map<string, CompendiumEntity> = new Map();
   private editedEntitiesMap: Map<string, CompendiumEntity> = new Map();
   private dynamicEntitiesMap: Map<string, CompendiumEntity> = new Map();
@@ -217,60 +224,36 @@ export class OfflineDataRepository implements IDataRepository {
 
   async initialize(): Promise<void> {
     await localPdfStorage.initialize();
+    await curatedPackStorage.initialize();
 
     if (!this.initialized) {
-      const compData = compendiumSeedRaw as unknown as {
-        books: BookInfo[];
-        entities: CompendiumEntity[];
-      };
-      const pagesData = booksPagesSeedRaw as unknown as {
-        books: Record<string, BookWithPages>;
-      };
-
-      this.booksList = sortBooksCanonical(compData.books || []);
-      this.seedEntitiesMap.clear();
+      this.booksList = sortBooksCanonical(CORE_COMPENDIUM_SEED.books || []);
+      this.coreEntitiesMap.clear();
       this.bookFileNameByIdMap.clear();
       this.entityCountByBookMap.clear();
       this.entityCategoryCountsByBookMap.clear();
       this.defaultUnlockedCountByBookMap.clear();
-      this.booksPagesMap.clear();
-      this.bookPagesByNumMap.clear();
 
       for (const b of this.booksList) {
         this.bookFileNameByIdMap.set(b.id, b.fileName);
-        this.entityCountByBookMap.set(b.id, 0);
-        this.entityCategoryCountsByBookMap.set(b.id, {});
-        this.defaultUnlockedCountByBookMap.set(b.id, 0);
+        this.entityCountByBookMap.set(b.id, b.entityCount || 0);
+        this.entityCategoryCountsByBookMap.set(b.id, b.categoryCounts || {});
+        this.defaultUnlockedCountByBookMap.set(b.id, b.defaultUnlockedEntityCount || 0);
       }
 
-      for (const ent of compData.entities || []) {
-        const sourcePdf = ent.sourcePdf || this.bookFileNameByIdMap.get(ent.bookId) || `${ent.bookId}.pdf`;
+      for (const ent of CORE_COMPENDIUM_SEED.entities || []) {
+        const sourcePdf =
+          ent.sourcePdf || this.bookFileNameByIdMap.get(ent.bookId) || `${ent.bookId}.pdf`;
         const enriched: CompendiumEntity = {
           ...ent,
           sourcePdf,
         };
-        this.seedEntitiesMap.set(ent.id, enriched);
-        this.entityCountByBookMap.set(
-          ent.bookId,
-          (this.entityCountByBookMap.get(ent.bookId) || 0) + 1
-        );
-        this.incrementBookCategoryCount(ent.bookId, ent.category);
-        if (isDefaultUnlockedBaseEntity(enriched)) {
+        this.coreEntitiesMap.set(ent.id, enriched);
+        if (isDefaultUnlockedBaseEntity(enriched) && !this.defaultUnlockedCountByBookMap.get(ent.bookId)) {
           this.defaultUnlockedCountByBookMap.set(
             ent.bookId,
             (this.defaultUnlockedCountByBookMap.get(ent.bookId) || 0) + 1
           );
-        }
-      }
-
-      if (pagesData && pagesData.books) {
-        for (const [bid, bval] of Object.entries(pagesData.books)) {
-          this.booksPagesMap.set(bid, bval);
-          if (bval && Array.isArray(bval.pages)) {
-            for (const page of bval.pages) {
-              this.bookPagesByNumMap.set(`${bid}:${page.pageNumber}`, page);
-            }
-          }
         }
       }
     }
@@ -280,6 +263,11 @@ export class OfflineDataRepository implements IDataRepository {
     this.dynamicEntitiesMap.clear();
     this.customEntitiesMap.clear();
     this.editedEntitiesMap.clear();
+    this.curatedPacksMap.clear();
+    this.packEntitiesMap.clear();
+    this.booksPagesMap.clear();
+    this.bookPagesByNumMap.clear();
+    resetRuntimeCompendiumStore();
     this.invalidateEntityCache();
 
     try {
@@ -353,20 +341,36 @@ export class OfflineDataRepository implements IDataRepository {
       if (dynamicEntitiesRaw) {
         try {
           const parsedDynEnts: CompendiumEntity[] = JSON.parse(dynamicEntitiesRaw);
+          const dynByBook = new Map<string, CompendiumEntity[]>();
           for (const de of parsedDynEnts) {
             if (de && de.id) {
               const sourcePdf =
                 de.sourcePdf || this.bookFileNameByIdMap.get(de.bookId) || `${de.bookId}.pdf`;
-              this.dynamicEntitiesMap.set(de.id, { ...de, sourcePdf });
+              const enriched = { ...de, sourcePdf };
+              this.dynamicEntitiesMap.set(de.id, enriched);
               this.entityCountByBookMap.set(
                 de.bookId,
                 (this.entityCountByBookMap.get(de.bookId) || 0) + 1
               );
               this.incrementBookCategoryCount(de.bookId, de.category);
+              const list = dynByBook.get(de.bookId) || [];
+              list.push(enriched);
+              dynByBook.set(de.bookId, list);
             }
+          }
+          for (const [bid, list] of dynByBook.entries()) {
+            registerRuntimePackEntities(bid, list);
           }
         } catch {}
       }
+
+      // Carrega packs curados salvos offline (IndexedDB na Web ou disco no Android)
+      try {
+        const installedPacks = await curatedPackStorage.getAllPacks();
+        for (const pack of installedPacks) {
+          this.applyPackToMemory(pack);
+        }
+      } catch {}
 
       if (customRaw) {
         const parsedCustom: CompendiumEntity[] = JSON.parse(customRaw);
@@ -452,6 +456,114 @@ export class OfflineDataRepository implements IDataRepository {
     return isDefaultUnlockedBaseEntity(entity);
   }
 
+  private applyPackToMemory(pack: CuratedBookPack): void {
+    const bid = pack.bookId;
+    if (!bid) return;
+    this.curatedPacksMap.set(bid, pack);
+
+    const fileName = pack.book?.fileName || this.bookFileNameByIdMap.get(bid) || `${bid}.pdf`;
+    if (fileName) {
+      this.bookFileNameByIdMap.set(bid, fileName);
+    }
+
+    // Remove entidades anteriores deste pack antes de reinserir
+    for (const [eid, ent] of Array.from(this.packEntitiesMap.entries())) {
+      if (ent.bookId === bid) {
+        this.packEntitiesMap.delete(eid);
+      }
+    }
+
+    const enrichedList: CompendiumEntity[] = [];
+    for (const ent of pack.entities || []) {
+      if (!ent || !ent.id) continue;
+      const enriched: CompendiumEntity = {
+        ...ent,
+        bookId: ent.bookId || bid,
+        bookTitle: ent.bookTitle || pack.book?.title || bid,
+        sourcePdf: ent.sourcePdf || fileName,
+      };
+      this.packEntitiesMap.set(enriched.id, enriched);
+      enrichedList.push(enriched);
+    }
+
+    const bookWithPages: BookWithPages = {
+      id: bid,
+      title: pack.book?.title || bid,
+      fileName,
+      pageCount: pack.book?.pageCount || pack.pages?.length || 0,
+      toc: pack.book?.toc || [],
+      pages: pack.pages || [],
+      isUnlocked: true,
+      packVersion: pack.packVersion,
+    };
+    this.booksPagesMap.set(bid, bookWithPages);
+    for (const key of Array.from(this.bookPagesByNumMap.keys())) {
+      if (key.startsWith(`${bid}:`)) {
+        this.bookPagesByNumMap.delete(key);
+      }
+    }
+    for (const page of bookWithPages.pages) {
+      this.bookPagesByNumMap.set(`${bid}:${page.pageNumber}`, page);
+    }
+
+    if (!this.entityCountByBookMap.get(bid)) {
+      this.entityCountByBookMap.set(bid, enrichedList.length);
+    }
+
+    registerRuntimePackEntities(bid, enrichedList);
+  }
+
+  async installCuratedBookPack(
+    pack: CuratedBookPack,
+    record?: Partial<UnlockedBookRecord>
+  ): Promise<UnlockedBookRecord> {
+    const packSource =
+      record?.packSource ||
+      (pack.packVersion === 'local-offline-1' ? 'local_extractor' : 'curated_pack');
+
+    await curatedPackStorage.savePack(pack, packSource);
+    this.applyPackToMemory(pack);
+    this.invalidateEntityCache();
+
+    return await this.unlockBook(pack.bookId, {
+      ...record,
+      fileName: record?.fileName || pack.book?.fileName,
+      packVersion: pack.packVersion,
+      packSource,
+      packInstalledAt: record?.packInstalledAt || new Date().toISOString(),
+    });
+  }
+
+  async removeCuratedBookPack(bookId: string): Promise<void> {
+    this.curatedPacksMap.delete(bookId);
+    this.booksPagesMap.delete(bookId);
+    for (const key of Array.from(this.bookPagesByNumMap.keys())) {
+      if (key.startsWith(`${bookId}:`)) {
+        this.bookPagesByNumMap.delete(key);
+      }
+    }
+    for (const [eid, ent] of Array.from(this.packEntitiesMap.entries())) {
+      if (ent.bookId === bookId) {
+        this.packEntitiesMap.delete(eid);
+      }
+    }
+    unregisterRuntimePackEntities(bookId);
+    await curatedPackStorage.removePack(bookId);
+    this.invalidateEntityCache();
+  }
+
+  hasCuratedBookPack(bookId: string): boolean {
+    return this.curatedPacksMap.has(bookId) || curatedPackStorage.hasPack(bookId);
+  }
+
+  getInstalledPackVersion(bookId: string): string | undefined {
+    return (
+      this.curatedPacksMap.get(bookId)?.packVersion ||
+      curatedPackStorage.getPackMeta(bookId)?.packVersion ||
+      this.unlockedBooksMap.get(bookId)?.packVersion
+    );
+  }
+
   async unlockBook(
     bookId: string,
     record?: Partial<UnlockedBookRecord>
@@ -472,6 +584,11 @@ export class OfflineDataRepository implements IDataRepository {
       localPdfStored:
         record?.localPdfStored ?? existing?.localPdfStored ?? localPdfStorage.hasPdfOffline(bookId),
       driveFileId: record?.driveFileId || existing?.driveFileId,
+      packVersion: record?.packVersion || existing?.packVersion,
+      packSource: record?.packSource || existing?.packSource,
+      packInstalledAt: record?.packInstalledAt || existing?.packInstalledAt,
+      pendingCuratedSync: record?.pendingCuratedSync ?? existing?.pendingCuratedSync,
+      proof: record?.proof || existing?.proof,
     };
 
     this.unlockedBooksMap.set(bookId, fullRecord);
@@ -499,6 +616,11 @@ export class OfflineDataRepository implements IDataRepository {
         sha256: existing?.sha256,
         localPdfStored: true,
         driveFileId: existing?.driveFileId,
+        packVersion: existing?.packVersion || this.getInstalledPackVersion(bid),
+        packSource: existing?.packSource,
+        packInstalledAt: existing?.packInstalledAt,
+        pendingCuratedSync: existing?.pendingCuratedSync,
+        proof: existing?.proof,
       };
       this.unlockedBooksMap.set(bid, rec);
       records.push(rec);
@@ -510,8 +632,9 @@ export class OfflineDataRepository implements IDataRepository {
   }
 
   async lockBook(bookId: string): Promise<void> {
-    if (this.unlockedBooksMap.has(bookId)) {
-      this.unlockedBooksMap.delete(bookId);
+    const hadUnlocked = this.unlockedBooksMap.delete(bookId);
+    await this.removeCuratedBookPack(bookId);
+    if (hadUnlocked) {
       this.invalidateEntityCache();
       await this.persistUnlockedBooks();
     }
@@ -519,6 +642,12 @@ export class OfflineDataRepository implements IDataRepository {
 
   async lockAllBooks(): Promise<void> {
     this.unlockedBooksMap.clear();
+    this.curatedPacksMap.clear();
+    this.packEntitiesMap.clear();
+    this.booksPagesMap.clear();
+    this.bookPagesByNumMap.clear();
+    resetRuntimeCompendiumStore();
+    await curatedPackStorage.clearAllPacks();
     this.invalidateEntityCache();
     await this.persistUnlockedBooks();
   }
@@ -554,6 +683,7 @@ export class OfflineDataRepository implements IDataRepository {
 
     let count = 0;
     this.entityCategoryCountsByBookMap.set(cleanBook.id, {});
+    const enrichedDynList: CompendiumEntity[] = [];
     for (const ent of entities) {
       const enriched: CompendiumEntity = {
         ...ent,
@@ -562,10 +692,12 @@ export class OfflineDataRepository implements IDataRepository {
         sourcePdf: cleanBook.fileName,
       };
       this.dynamicEntitiesMap.set(enriched.id, enriched);
+      enrichedDynList.push(enriched);
       this.incrementBookCategoryCount(cleanBook.id, enriched.category);
       count++;
     }
     this.entityCountByBookMap.set(cleanBook.id, count);
+    registerRuntimePackEntities(cleanBook.id, enrichedDynList);
 
     await Promise.all([this.persistDynamicBooks(), this.persistDynamicEntities()]);
 
@@ -631,8 +763,9 @@ export class OfflineDataRepository implements IDataRepository {
       }
     }
 
-    // 4. Remove do mapa de livros desbloqueados
+    // 4. Remove do mapa de livros desbloqueados e runtime store
     this.unlockedBooksMap.delete(bookId);
+    unregisterRuntimePackEntities(bookId);
 
     // 5. Invalida cache de entidades
     this.invalidateEntityCache();
@@ -676,24 +809,36 @@ export class OfflineDataRepository implements IDataRepository {
     }
 
     const merged: CompendiumEntity[] = [];
+    const seenIds = new Set<string>();
 
     // 1. Entidades customizadas (Homebrew do usuário) estão sempre liberadas
     for (const custom of this.customEntitiesMap.values()) {
+      seenIds.add(custom.id);
       merged.push(custom);
     }
 
     // 2. Entidades extraídas de PDFs dinâmicos (via .py) cujos livros estão liberados
     for (const [id, dynEnt] of this.dynamicEntitiesMap.entries()) {
-      if (!this.isEntityUnlocked(dynEnt)) continue;
+      if (!this.isEntityUnlocked(dynEnt) || seenIds.has(id)) continue;
+      seenIds.add(id);
       const edited = this.editedEntitiesMap.get(id);
       merged.push(edited ? { ...dynEnt, ...edited, isEdited: true } : dynEnt);
     }
 
-    // 3. Entidades dos 11 livros oficiais — livros liberados + núcleo essencial padrão do Livro Base
-    for (const [id, seedEnt] of this.seedEntitiesMap.entries()) {
-      if (!this.isEntityUnlocked(seedEnt)) continue;
+    // 3. Entidades dos packs curados instalados cujos livros estão liberados
+    for (const [id, packEnt] of this.packEntitiesMap.entries()) {
+      if (!this.isEntityUnlocked(packEnt) || seenIds.has(id)) continue;
+      seenIds.add(id);
       const edited = this.editedEntitiesMap.get(id);
-      merged.push(edited ? { ...seedEnt, ...edited, isEdited: true } : seedEnt);
+      merged.push(edited ? { ...packEnt, ...edited, isEdited: true } : packEnt);
+    }
+
+    // 4. Núcleo essencial padrão do Livro Base (Classes, Perícias e Condições)
+    for (const [id, coreEnt] of this.coreEntitiesMap.entries()) {
+      if (!this.isEntityUnlocked(coreEnt) || seenIds.has(id)) continue;
+      seenIds.add(id);
+      const edited = this.editedEntitiesMap.get(id);
+      merged.push(edited ? { ...coreEnt, ...edited, isEdited: true } : coreEnt);
     }
 
     this.cachedAllEntities = merged;
@@ -710,20 +855,28 @@ export class OfflineDataRepository implements IDataRepository {
       const edited = this.editedEntitiesMap.get(id);
       return edited ? { ...dyn, ...edited, isEdited: true } : dyn;
     }
-    const seed = this.seedEntitiesMap.get(id);
-    if (seed && !this.isEntityUnlocked(seed)) {
+    const packEnt = this.packEntitiesMap.get(id);
+    if (packEnt) {
+      if (!this.isEntityUnlocked(packEnt)) return undefined;
+      const edited = this.editedEntitiesMap.get(id);
+      return edited ? { ...packEnt, ...edited, isEdited: true } : packEnt;
+    }
+    const core = this.coreEntitiesMap.get(id);
+    if (core && !this.isEntityUnlocked(core)) {
       return undefined;
     }
     const edited = this.editedEntitiesMap.get(id);
-    if (seed && edited) {
-      return { ...seed, ...edited, isEdited: true };
+    if (core && edited) {
+      return { ...core, ...edited, isEdited: true };
     }
-    return seed || edited;
+    return core || edited;
   }
 
   hasOriginalSeedVersion(id: string): boolean {
     return (
-      (this.seedEntitiesMap.has(id) || this.dynamicEntitiesMap.has(id)) &&
+      (this.coreEntitiesMap.has(id) ||
+        this.packEntitiesMap.has(id) ||
+        this.dynamicEntitiesMap.has(id)) &&
       this.editedEntitiesMap.has(id)
     );
   }
@@ -945,7 +1098,11 @@ export class OfflineDataRepository implements IDataRepository {
       return updated;
     }
 
-    const base = this.getEntityById(id) || this.seedEntitiesMap.get(id) || this.dynamicEntitiesMap.get(id);
+    const base =
+      this.getEntityById(id) ||
+      this.packEntitiesMap.get(id) ||
+      this.coreEntitiesMap.get(id) ||
+      this.dynamicEntitiesMap.get(id);
     if (!base) {
       throw new Error(`Entidade ${id} não encontrada`);
     }
@@ -977,7 +1134,11 @@ export class OfflineDataRepository implements IDataRepository {
       this.invalidateEntityCache(id);
       await this.persistEditedEntities();
     }
-    return this.seedEntitiesMap.get(id) || this.dynamicEntitiesMap.get(id);
+    return (
+      this.packEntitiesMap.get(id) ||
+      this.coreEntitiesMap.get(id) ||
+      this.dynamicEntitiesMap.get(id)
+    );
   }
 
   private async persistCustomEntities(): Promise<void> {
@@ -1003,6 +1164,7 @@ export class OfflineDataRepository implements IDataRepository {
     for (const b of this.booksList) {
       if (!this.isBookUnlocked(b.id)) continue;
       const rec = this.unlockedBooksMap.get(b.id);
+      const packMeta = curatedPackStorage.getPackMeta(b.id);
       combined.push({
         ...b,
         isUnlocked: true,
@@ -1010,6 +1172,10 @@ export class OfflineDataRepository implements IDataRepository {
         unlockMethod: rec?.method,
         localPdfAvailable: Boolean(rec?.localPdfStored || localPdfStorage.hasPdfOffline(b.id)),
         driveFileId: rec?.driveFileId,
+        packVersion: packMeta?.packVersion || rec?.packVersion || b.packVersion,
+        packInstalled: this.curatedPacksMap.has(b.id) || Boolean(packMeta),
+        packSource: packMeta?.packSource || rec?.packSource,
+        pendingCuratedSync: rec?.pendingCuratedSync,
       });
     }
 
@@ -1044,21 +1210,33 @@ export class OfflineDataRepository implements IDataRepository {
     for (const b of this.booksList) {
       const unlocked = this.isBookUnlocked(b.id);
       const rec = this.unlockedBooksMap.get(b.id);
+      const packMeta = curatedPackStorage.getPackMeta(b.id);
+      const packInstalled = this.curatedPacksMap.has(b.id) || Boolean(packMeta);
       const localAvail = Boolean(rec?.localPdfStored || localPdfStorage.hasPdfOffline(b.id));
-      const totalCount = this.entityCountByBookMap.get(b.id) || 0;
-      const defaultCount = this.defaultUnlockedCountByBookMap.get(b.id) || 0;
+      const totalCount = this.entityCountByBookMap.get(b.id) || b.entityCount || 0;
+      const defaultCount = this.defaultUnlockedCountByBookMap.get(b.id) || b.defaultUnlockedEntityCount || 0;
+      const installedPackCount =
+        this.curatedPacksMap.get(b.id)?.entities.length ?? packMeta?.entityCount;
+      const unlockedEntityCount = unlocked
+        ? installedPackCount ?? defaultCount
+        : defaultCount;
+
       catalog.push({
         ...b,
         isUnlocked: unlocked,
         unlockedAt: rec?.unlockedAt,
         unlockMethod: rec?.method,
         entityCount: totalCount,
-        unlockedEntityCount: unlocked ? totalCount : defaultCount,
+        unlockedEntityCount,
         hasDefaultUnlockedEntities: defaultCount > 0,
-        categoryCounts: this.entityCategoryCountsByBookMap.get(b.id) || {},
+        categoryCounts: this.entityCategoryCountsByBookMap.get(b.id) || b.categoryCounts || {},
         localPdfAvailable: localAvail,
         driveFileId: rec?.driveFileId,
         driveSynced: Boolean(rec?.driveFileId),
+        packVersion: packMeta?.packVersion || rec?.packVersion || b.packVersion,
+        packInstalled,
+        packSource: packMeta?.packSource || rec?.packSource || (defaultCount > 0 ? 'core_only' : undefined),
+        pendingCuratedSync: rec?.pendingCuratedSync,
       });
     }
 
@@ -1555,9 +1733,18 @@ export class OfflineDataRepository implements IDataRepository {
     } catch {}
 
     try {
+      await curatedPackStorage.clearAllPacks();
+    } catch {}
+
+    try {
       await clearAllSecureItems();
     } catch {}
 
+    this.curatedPacksMap.clear();
+    this.packEntitiesMap.clear();
+    this.booksPagesMap.clear();
+    this.bookPagesByNumMap.clear();
+    resetRuntimeCompendiumStore();
     this.customEntitiesMap.clear();
     this.editedEntitiesMap.clear();
     this.dynamicEntitiesMap.clear();

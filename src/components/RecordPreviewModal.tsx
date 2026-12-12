@@ -31,6 +31,8 @@ import {
 import { OFFICIAL_SKILLS_LIST } from '../utils/progression';
 import { CriticalModePromptModal } from './CriticalModePromptModal';
 import { RecordImageExportModal } from './cardImage/RecordImageExportModal';
+import { AgentAvatar } from './AgentAvatar';
+import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
 
 export interface RecordPreviewModalProps {
   request: RecordPreviewRequest | null;
@@ -63,6 +65,8 @@ export const RecordPreviewModal: React.FC<RecordPreviewModalProps> = ({
     attackId?: string;
     isMaxDamage: boolean;
   } | null>(null);
+
+  useWebEscapeClose(Boolean(request) && !critPromptTarget && !cardImageModalOpen, onClose);
 
   // Intercepta botão de retorno físico no Android
   useEffect(() => {
@@ -1012,6 +1016,16 @@ export const RecordPreviewModal: React.FC<RecordPreviewModalProps> = ({
 
                 return (
                   <>
+                    {c.avatarUri ? (
+                      <View style={{ alignItems: 'center', marginBottom: 10 }}>
+                        <AgentAvatar
+                          uri={c.avatarUri}
+                          name={c.name}
+                          size={72}
+                          testID="preview-character-avatar"
+                        />
+                      </View>
+                    ) : null}
                     <View style={styles.statsCard}>
                       <Text style={styles.sectionTitle}>Status Vitais & Atributos</Text>
                       <View style={styles.gridStats}>

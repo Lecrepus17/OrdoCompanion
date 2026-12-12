@@ -1,0 +1,5214 @@
+{
+  "version": "1.1.0",
+  "schemaVersion": 1,
+  "packVersion": "2026.12.08-v1",
+  "generatedAt": "2026-12-08T21:54:07Z",
+  "stats": {
+    "coreEntities": 68,
+    "catalogBooks": 11,
+    "totalCatalogEntities": 1768
+  },
+  "books": [
+    {
+      "id": "livro_base",
+      "title": "Livro Base",
+      "fileName": "livro-base-v1-3.pdf",
+      "pageCount": 332,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Pré-textuais",
+          "page": 1
+        },
+        {
+          "level": 2,
+          "title": "Sobrecapa",
+          "page": 1
+        },
+        {
+          "level": 2,
+          "title": "Arte: Agentes da Ordem",
+          "page": 2
+        },
+        {
+          "level": 2,
+          "title": "Arte: Os Cinco Elementos",
+          "page": 4
+        },
+        {
+          "level": 2,
+          "title": "Prefácio",
+          "page": 6
+        },
+        {
+          "level": 2,
+          "title": "Capa",
+          "page": 7
+        },
+        {
+          "level": 2,
+          "title": "Registro de atualizações (v1.3)",
+          "page": 8
+        },
+        {
+          "level": 2,
+          "title": "Registro de atualizações (v1.2)",
+          "page": 9
+        },
+        {
+          "level": 2,
+          "title": "Folha de rosto",
+          "page": 11
+        },
+        {
+          "level": 2,
+          "title": "Créditos",
+          "page": 12
+        },
+        {
+          "level": 2,
+          "title": "Sumário",
+          "page": 13
+        },
+        {
+          "level": 2,
+          "title": "Prólogo",
+          "page": 14
+        },
+        {
+          "level": 1,
+          "title": "Introdução",
+          "page": 16
+        },
+        {
+          "level": 2,
+          "title": "O Que É RPG?",
+          "page": 18
+        },
+        {
+          "level": 2,
+          "title": "A Mecânica Básica: Testes",
+          "page": 19
+        },
+        {
+          "level": 2,
+          "title": "Termos Importantes",
+          "page": 20
+        },
+        {
+          "level": 2,
+          "title": "Começando",
+          "page": 21
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 1: Criação de Personagem",
+          "page": 23
+        },
+        {
+          "level": 2,
+          "title": "Passo a Passo para Criar seu Agente",
+          "page": 23
+        },
+        {
+          "level": 2,
+          "title": "Conceito de Personagem",
+          "page": 24
+        },
+        {
+          "level": 2,
+          "title": "Atributos",
+          "page": 24
+        },
+        {
+          "level": 2,
+          "title": "Origens",
+          "page": 26
+        },
+        {
+          "level": 3,
+          "title": "Acadêmico",
+          "page": 26
+        },
+        {
+          "level": 3,
+          "title": "Agente de Saúde",
+          "page": 26
+        },
+        {
+          "level": 3,
+          "title": "Amnésico",
+          "page": 26
+        },
+        {
+          "level": 3,
+          "title": "Artista",
+          "page": 27
+        },
+        {
+          "level": 3,
+          "title": "Atleta",
+          "page": 27
+        },
+        {
+          "level": 3,
+          "title": "Chef",
+          "page": 27
+        },
+        {
+          "level": 3,
+          "title": "Criminoso",
+          "page": 27
+        },
+        {
+          "level": 3,
+          "title": "Cultista Arrependido",
+          "page": 28
+        },
+        {
+          "level": 3,
+          "title": "Desgarrado",
+          "page": 28
+        },
+        {
+          "level": 3,
+          "title": "Engenheiro",
+          "page": 28
+        },
+        {
+          "level": 3,
+          "title": "Executivo",
+          "page": 28
+        },
+        {
+          "level": 3,
+          "title": "Investigador",
+          "page": 29
+        },
+        {
+          "level": 3,
+          "title": "Lutador",
+          "page": 29
+        },
+        {
+          "level": 3,
+          "title": "Magnata",
+          "page": 30
+        },
+        {
+          "level": 3,
+          "title": "Mercenário",
+          "page": 30
+        },
+        {
+          "level": 3,
+          "title": "Militar",
+          "page": 30
+        },
+        {
+          "level": 3,
+          "title": "Operário",
+          "page": 30
+        },
+        {
+          "level": 3,
+          "title": "Policial",
+          "page": 30
+        },
+        {
+          "level": 3,
+          "title": "Religioso",
+          "page": 30
+        },
+        {
+          "level": 3,
+          "title": "Servidor Público",
+          "page": 30
+        },
+        {
+          "level": 3,
+          "title": "Teórico da Conspiração",
+          "page": 31
+        },
+        {
+          "level": 3,
+          "title": "T.I.",
+          "page": 31
+        },
+        {
+          "level": 3,
+          "title": "Trabalhador Rural",
+          "page": 31
+        },
+        {
+          "level": 3,
+          "title": "Trambiqueiro",
+          "page": 31
+        },
+        {
+          "level": 3,
+          "title": "Universitário",
+          "page": 31
+        },
+        {
+          "level": 3,
+          "title": "Vítima",
+          "page": 31
+        },
+        {
+          "level": 2,
+          "title": "Classes",
+          "page": 32
+        },
+        {
+          "level": 3,
+          "title": "Características das Classes",
+          "page": 32
+        },
+        {
+          "level": 3,
+          "title": "Habilidades de Classe",
+          "page": 32
+        },
+        {
+          "level": 3,
+          "title": "Exposição Paranormal",
+          "page": 33
+        },
+        {
+          "level": 3,
+          "title": "Combatente",
+          "page": 34
+        },
+        {
+          "level": 4,
+          "title": "Trilhas de Combatente",
+          "page": 36
+        },
+        {
+          "level": 5,
+          "title": "Aniquilador",
+          "page": 36
+        },
+        {
+          "level": 5,
+          "title": "Comandante de Campo",
+          "page": 36
+        },
+        {
+          "level": 5,
+          "title": "Guerreiro",
+          "page": 37
+        },
+        {
+          "level": 5,
+          "title": "Operações Especiais",
+          "page": 37
+        },
+        {
+          "level": 5,
+          "title": "Tropa de Choque",
+          "page": 37
+        },
+        {
+          "level": 3,
+          "title": "Especialista",
+          "page": 38
+        },
+        {
+          "level": 4,
+          "title": "Trilhas de Especialista",
+          "page": 40
+        },
+        {
+          "level": 5,
+          "title": "Atirador de Elite",
+          "page": 40
+        },
+        {
+          "level": 5,
+          "title": "Infiltrador",
+          "page": 40
+        },
+        {
+          "level": 5,
+          "title": "Médico de Campo",
+          "page": 41
+        },
+        {
+          "level": 5,
+          "title": "Negociador",
+          "page": 41
+        },
+        {
+          "level": 5,
+          "title": "Técnico",
+          "page": 41
+        },
+        {
+          "level": 3,
+          "title": "Ocultista",
+          "page": 42
+        },
+        {
+          "level": 4,
+          "title": "Trilhas de Ocultista",
+          "page": 44
+        },
+        {
+          "level": 5,
+          "title": "Conduíte",
+          "page": 44
+        },
+        {
+          "level": 5,
+          "title": "Flagelador",
+          "page": 44
+        },
+        {
+          "level": 5,
+          "title": "Graduado",
+          "page": 45
+        },
+        {
+          "level": 5,
+          "title": "Intuitivo",
+          "page": 45
+        },
+        {
+          "level": 5,
+          "title": "Lâmina Paranormal",
+          "page": 45
+        },
+        {
+          "level": 2,
+          "title": "Toques Finais",
+          "page": 46
+        },
+        {
+          "level": 3,
+          "title": "Características Derivadas",
+          "page": 46
+        },
+        {
+          "level": 4,
+          "title": "Pontos de Vida • PV",
+          "page": 46
+        },
+        {
+          "level": 4,
+          "title": "Pontos de Esforço • PE",
+          "page": 46
+        },
+        {
+          "level": 4,
+          "title": "Sanidade • SAN",
+          "page": 46
+        },
+        {
+          "level": 4,
+          "title": "Ataques",
+          "page": 46
+        },
+        {
+          "level": 4,
+          "title": "Defesa",
+          "page": 46
+        },
+        {
+          "level": 4,
+          "title": "Deslocamento",
+          "page": 46
+        },
+        {
+          "level": 3,
+          "title": "Descrição",
+          "page": 46
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 2: Perícias",
+          "page": 48
+        },
+        {
+          "level": 2,
+          "title": "Usando Perícias",
+          "page": 49
+        },
+        {
+          "level": 2,
+          "title": "Acrobacia",
+          "page": 50
+        },
+        {
+          "level": 2,
+          "title": "Adestramento",
+          "page": 52
+        },
+        {
+          "level": 2,
+          "title": "Artes",
+          "page": 52
+        },
+        {
+          "level": 2,
+          "title": "Atletismo",
+          "page": 52
+        },
+        {
+          "level": 2,
+          "title": "Atualidades",
+          "page": 53
+        },
+        {
+          "level": 2,
+          "title": "Ciências",
+          "page": 53
+        },
+        {
+          "level": 2,
+          "title": "Crime",
+          "page": 53
+        },
+        {
+          "level": 2,
+          "title": "Diplomacia",
+          "page": 54
+        },
+        {
+          "level": 2,
+          "title": "Enganação",
+          "page": 54
+        },
+        {
+          "level": 2,
+          "title": "Fortitude",
+          "page": 55
+        },
+        {
+          "level": 2,
+          "title": "Furtividade",
+          "page": 55
+        },
+        {
+          "level": 2,
+          "title": "Iniciativa",
+          "page": 55
+        },
+        {
+          "level": 2,
+          "title": "Intimidação",
+          "page": 55
+        },
+        {
+          "level": 2,
+          "title": "Intuição",
+          "page": 55
+        },
+        {
+          "level": 2,
+          "title": "Investigação",
+          "page": 56
+        },
+        {
+          "level": 2,
+          "title": "Luta",
+          "page": 56
+        },
+        {
+          "level": 2,
+          "title": "Medicina",
+          "page": 56
+        },
+        {
+          "level": 2,
+          "title": "Ocultismo",
+          "page": 57
+        },
+        {
+          "level": 2,
+          "title": "Percepção",
+          "page": 57
+        },
+        {
+          "level": 2,
+          "title": "Pilotagem",
+          "page": 57
+        },
+        {
+          "level": 2,
+          "title": "Pontaria",
+          "page": 57
+        },
+        {
+          "level": 2,
+          "title": "Profissão",
+          "page": 57
+        },
+        {
+          "level": 2,
+          "title": "Reflexos",
+          "page": 58
+        },
+        {
+          "level": 2,
+          "title": "Religião",
+          "page": 58
+        },
+        {
+          "level": 2,
+          "title": "Sobrevivência",
+          "page": 58
+        },
+        {
+          "level": 2,
+          "title": "Tática",
+          "page": 58
+        },
+        {
+          "level": 2,
+          "title": "Tecnologia",
+          "page": 58
+        },
+        {
+          "level": 2,
+          "title": "Vontade",
+          "page": 59
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 3: Equipamento",
+          "page": 60
+        },
+        {
+          "level": 2,
+          "title": "Patente",
+          "page": 61
+        },
+        {
+          "level": 2,
+          "title": "Pontos de Prestígio",
+          "page": 61
+        },
+        {
+          "level": 2,
+          "title": "Capacidade de Carga",
+          "page": 63
+        },
+        {
+          "level": 2,
+          "title": "Limites de Uso",
+          "page": 63
+        },
+        {
+          "level": 2,
+          "title": "Armas",
+          "page": 64
+        },
+        {
+          "level": 3,
+          "title": "Munições",
+          "page": 69
+        },
+        {
+          "level": 3,
+          "title": "Modificações para Armas",
+          "page": 70
+        },
+        {
+          "level": 2,
+          "title": "Proteções",
+          "page": 72
+        },
+        {
+          "level": 3,
+          "title": "Modificações para Proteções",
+          "page": 72
+        },
+        {
+          "level": 2,
+          "title": "Equipamento Geral",
+          "page": 73
+        },
+        {
+          "level": 3,
+          "title": "Acessórios",
+          "page": 73
+        },
+        {
+          "level": 4,
+          "title": "Modificações para Acessórios",
+          "page": 74
+        },
+        {
+          "level": 3,
+          "title": "Explosivos",
+          "page": 74
+        },
+        {
+          "level": 3,
+          "title": "Itens Operacionais",
+          "page": 74
+        },
+        {
+          "level": 3,
+          "title": "Itens Paranormais",
+          "page": 76
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 4: Regras",
+          "page": 78
+        },
+        {
+          "level": 2,
+          "title": "O Papel do Jogador",
+          "page": 80
+        },
+        {
+          "level": 3,
+          "title": "Declarando sua Ação",
+          "page": 80
+        },
+        {
+          "level": 3,
+          "title": "Interpretando",
+          "page": 81
+        },
+        {
+          "level": 3,
+          "title": "Reagindo",
+          "page": 82
+        },
+        {
+          "level": 3,
+          "title": "Quem É seu Personaem",
+          "page": 82
+        },
+        {
+          "level": 3,
+          "title": "Lidando com as Regras",
+          "page": 84
+        },
+        {
+          "level": 3,
+          "title": "Vitórias & Derrotas",
+          "page": 84
+        },
+        {
+          "level": 2,
+          "title": "Testes & Habilidades",
+          "page": 85
+        },
+        {
+          "level": 3,
+          "title": "Regras Adicionais",
+          "page": 86
+        },
+        {
+          "level": 3,
+          "title": "Testes Estendidos",
+          "page": 87
+        },
+        {
+          "level": 3,
+          "title": "Usando Habilidades",
+          "page": 88
+        },
+        {
+          "level": 2,
+          "title": "Investigação",
+          "page": 89
+        },
+        {
+          "level": 2,
+          "title": "Combate",
+          "page": 92
+        },
+        {
+          "level": 3,
+          "title": "Estatísticas de Combate",
+          "page": 92
+        },
+        {
+          "level": 3,
+          "title": "Iniciativa",
+          "page": 93
+        },
+        {
+          "level": 3,
+          "title": "A Rodada de Combate",
+          "page": 94
+        },
+        {
+          "level": 3,
+          "title": "Ferimentos & Mortes",
+          "page": 98
+        },
+        {
+          "level": 3,
+          "title": "Insanidade & Loucura",
+          "page": 98
+        },
+        {
+          "level": 3,
+          "title": "Movimentação",
+          "page": 99
+        },
+        {
+          "level": 3,
+          "title": "Situações Especiais",
+          "page": 99
+        },
+        {
+          "level": 2,
+          "title": "Interlúdio",
+          "page": 102
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 5: O Outro Lado",
+          "page": 104
+        },
+        {
+          "level": 2,
+          "title": "A Membrana",
+          "page": 105
+        },
+        {
+          "level": 2,
+          "title": "Entidades do Outro Lado",
+          "page": 108
+        },
+        {
+          "level": 3,
+          "title": "Sangue",
+          "page": 110
+        },
+        {
+          "level": 3,
+          "title": "Morte",
+          "page": 112
+        },
+        {
+          "level": 3,
+          "title": "Conhecimento",
+          "page": 114
+        },
+        {
+          "level": 3,
+          "title": "Energia",
+          "page": 116
+        },
+        {
+          "level": 3,
+          "title": "Medo",
+          "page": 118
+        },
+        {
+          "level": 2,
+          "title": "Exposição Paranormal",
+          "page": 120
+        },
+        {
+          "level": 2,
+          "title": "Sanidade",
+          "page": 121
+        },
+        {
+          "level": 2,
+          "title": "Poderes Paranormais",
+          "page": 124
+        },
+        {
+          "level": 3,
+          "title": "Poderes de Conhecimento",
+          "page": 124
+        },
+        {
+          "level": 3,
+          "title": "Poderes de Energia",
+          "page": 125
+        },
+        {
+          "level": 3,
+          "title": "Poderes de Morte",
+          "page": 125
+        },
+        {
+          "level": 3,
+          "title": "Poderes de Sangue",
+          "page": 126
+        },
+        {
+          "level": 2,
+          "title": "Rituais",
+          "page": 127
+        },
+        {
+          "level": 3,
+          "title": "Aprendendo Rituais",
+          "page": 129
+        },
+        {
+          "level": 3,
+          "title": "Conjurando Rituais",
+          "page": 129
+        },
+        {
+          "level": 3,
+          "title": "Lista de Rituais",
+          "page": 132
+        },
+        {
+          "level": 3,
+          "title": "Descrição dos Rituais",
+          "page": 134
+        },
+        {
+          "level": 2,
+          "title": "Itens Amaldiçoados",
+          "page": 154
+        },
+        {
+          "level": 3,
+          "title": "Adquirindo Itens Amaldiçoados",
+          "page": 154
+        },
+        {
+          "level": 3,
+          "title": "Usando Itens Amaldiçoados",
+          "page": 154
+        },
+        {
+          "level": 3,
+          "title": "Limite de Itens Amaldiçoados",
+          "page": 155
+        },
+        {
+          "level": 3,
+          "title": "Destruindo Itens Amaldiçoados",
+          "page": 155
+        },
+        {
+          "level": 3,
+          "title": "Maldições para Armas",
+          "page": 155
+        },
+        {
+          "level": 3,
+          "title": "Maldições para Proteções",
+          "page": 156
+        },
+        {
+          "level": 3,
+          "title": "Maldições para Acessórios",
+          "page": 157
+        },
+        {
+          "level": 3,
+          "title": "Itens Amaldiçoados Especiais",
+          "page": 158
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 6: O Mestre",
+          "page": 162
+        },
+        {
+          "level": 2,
+          "title": "O Papel do Mestre",
+          "page": 163
+        },
+        {
+          "level": 2,
+          "title": "Preparando a Sessão",
+          "page": 164
+        },
+        {
+          "level": 3,
+          "title": "Criando a História",
+          "page": 164
+        },
+        {
+          "level": 3,
+          "title": "Gerador de Missões",
+          "page": 165
+        },
+        {
+          "level": 3,
+          "title": "Otimizando a Preparação",
+          "page": 168
+        },
+        {
+          "level": 2,
+          "title": "Narrando",
+          "page": 170
+        },
+        {
+          "level": 3,
+          "title": "Descrevendo",
+          "page": 170
+        },
+        {
+          "level": 3,
+          "title": "Criando Suspense",
+          "page": 172
+        },
+        {
+          "level": 3,
+          "title": "Criando Terror",
+          "page": 173
+        },
+        {
+          "level": 3,
+          "title": "Criando Horror",
+          "page": 173
+        },
+        {
+          "level": 3,
+          "title": "NPCs",
+          "page": 173
+        },
+        {
+          "level": 3,
+          "title": "Gerador de NPCs",
+          "page": 174
+        },
+        {
+          "level": 2,
+          "title": "Arbitrando Regras",
+          "page": 176
+        },
+        {
+          "level": 3,
+          "title": "Passagem de Tempo",
+          "page": 178
+        },
+        {
+          "level": 3,
+          "title": "Aliados",
+          "page": 180
+        },
+        {
+          "level": 2,
+          "title": "Regras Opcionais",
+          "page": 181
+        },
+        {
+          "level": 3,
+          "title": "Personagens de NEX 0%",
+          "page": 181
+        },
+        {
+          "level": 3,
+          "title": "Personagens de Idade Variada",
+          "page": 182
+        },
+        {
+          "level": 3,
+          "title": "Contagem de Munição",
+          "page": 184
+        },
+        {
+          "level": 3,
+          "title": "Lesões",
+          "page": 184
+        },
+        {
+          "level": 3,
+          "title": "Inspiração Resoluta",
+          "page": 184
+        },
+        {
+          "level": 3,
+          "title": "Loucura Não Letal",
+          "page": 185
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 7: Ameaças",
+          "page": 186
+        },
+        {
+          "level": 2,
+          "title": "Construindo Combates",
+          "page": 187
+        },
+        {
+          "level": 2,
+          "title": "Fichas de Ameaças",
+          "page": 188
+        },
+        {
+          "level": 3,
+          "title": "Habilidades de Ameaças",
+          "page": 189
+        },
+        {
+          "level": 2,
+          "title": "Criaturas de Sangue",
+          "page": 192
+        },
+        {
+          "level": 3,
+          "title": "Aberração de Carne",
+          "page": 192
+        },
+        {
+          "level": 3,
+          "title": "Aniquilação",
+          "page": 194
+        },
+        {
+          "level": 3,
+          "title": "Carente",
+          "page": 198
+        },
+        {
+          "level": 3,
+          "title": "Dama de Sangue",
+          "page": 200
+        },
+        {
+          "level": 3,
+          "title": "Enpap-X",
+          "page": 202
+        },
+        {
+          "level": 3,
+          "title": "Kerberos",
+          "page": 204
+        },
+        {
+          "level": 3,
+          "title": "Minotauro",
+          "page": 206
+        },
+        {
+          "level": 3,
+          "title": "Mulher Afogada",
+          "page": 208
+        },
+        {
+          "level": 3,
+          "title": "Titã de Sangue",
+          "page": 210
+        },
+        {
+          "level": 3,
+          "title": "Zumbi de Sangue",
+          "page": 212
+        },
+        {
+          "level": 3,
+          "title": "Zumbi de Sangue Bestial",
+          "page": 213
+        },
+        {
+          "level": 3,
+          "title": "O Diabo",
+          "page": 214
+        },
+        {
+          "level": 2,
+          "title": "Criaturas de Morte",
+          "page": 218
+        },
+        {
+          "level": 3,
+          "title": "Aracnasita",
+          "page": 218
+        },
+        {
+          "level": 3,
+          "title": "Carniçal Preto da Morte",
+          "page": 220
+        },
+        {
+          "level": 3,
+          "title": "Ceifador Espiral",
+          "page": 222
+        },
+        {
+          "level": 3,
+          "title": "Enraizado",
+          "page": 224
+        },
+        {
+          "level": 3,
+          "title": "Escutado",
+          "page": 225
+        },
+        {
+          "level": 3,
+          "title": "Esqueleto de Lodo",
+          "page": 227
+        },
+        {
+          "level": 3,
+          "title": "Marionete",
+          "page": 228
+        },
+        {
+          "level": 3,
+          "title": "Múmia Xipófaga",
+          "page": 230
+        },
+        {
+          "level": 3,
+          "title": "Nidere",
+          "page": 232
+        },
+        {
+          "level": 3,
+          "title": "Sempiternal",
+          "page": 235
+        },
+        {
+          "level": 3,
+          "title": "Succ",
+          "page": 237
+        },
+        {
+          "level": 3,
+          "title": "O Deus da Morte",
+          "page": 238
+        },
+        {
+          "level": 2,
+          "title": "Criaturas de Conhecimento",
+          "page": 242
+        },
+        {
+          "level": 3,
+          "title": "Anjo",
+          "page": 242
+        },
+        {
+          "level": 3,
+          "title": "Bicho-Papão",
+          "page": 246
+        },
+        {
+          "level": 3,
+          "title": "Espreitador",
+          "page": 248
+        },
+        {
+          "level": 3,
+          "title": "???",
+          "page": 250
+        },
+        {
+          "level": 3,
+          "title": "Existido",
+          "page": 252
+        },
+        {
+          "level": 3,
+          "title": "Lembrado",
+          "page": 253
+        },
+        {
+          "level": 3,
+          "title": "Ocioso",
+          "page": 254
+        },
+        {
+          "level": 3,
+          "title": "Parasita de Culpa",
+          "page": 255
+        },
+        {
+          "level": 3,
+          "title": "Rastejador Sombrio",
+          "page": 257
+        },
+        {
+          "level": 3,
+          "title": "Silhueta",
+          "page": 259
+        },
+        {
+          "level": 3,
+          "title": "Vulto",
+          "page": 261
+        },
+        {
+          "level": 3,
+          "title": "Máscara do Desespero",
+          "page": 262
+        },
+        {
+          "level": 2,
+          "title": "Criaturas de Energia",
+          "page": 266
+        },
+        {
+          "level": 3,
+          "title": "Anárquico",
+          "page": 266
+        },
+        {
+          "level": 3,
+          "title": "Anárquico Descontrolado",
+          "page": 268
+        },
+        {
+          "level": 3,
+          "title": "Anomalia",
+          "page": 270
+        },
+        {
+          "level": 3,
+          "title": "Anomiático",
+          "page": 272
+        },
+        {
+          "level": 3,
+          "title": "Ciborgue",
+          "page": 274
+        },
+        {
+          "level": 3,
+          "title": "Infecticídio",
+          "page": 276
+        },
+        {
+          "level": 3,
+          "title": "Perturbado de Energia",
+          "page": 278
+        },
+        {
+          "level": 3,
+          "title": "Sukkalgir",
+          "page": 279
+        },
+        {
+          "level": 3,
+          "title": "Telopsia",
+          "page": 280
+        },
+        {
+          "level": 3,
+          "title": "Tempestuoso",
+          "page": 282
+        },
+        {
+          "level": 3,
+          "title": "Viajante",
+          "page": 284
+        },
+        {
+          "level": 3,
+          "title": "Anfitrião",
+          "page": 286
+        },
+        {
+          "level": 2,
+          "title": "Degolificada",
+          "page": 290
+        },
+        {
+          "level": 2,
+          "title": "Ameaças da Realidade",
+          "page": 294
+        },
+        {
+          "level": 3,
+          "title": "Criminosos & Mercenários",
+          "page": 294
+        },
+        {
+          "level": 3,
+          "title": "Cultistas",
+          "page": 296
+        },
+        {
+          "level": 3,
+          "title": "Policiais",
+          "page": 297
+        },
+        {
+          "level": 3,
+          "title": "Animais",
+          "page": 298
+        },
+        {
+          "level": 2,
+          "title": "Perigos",
+          "page": 300
+        },
+        {
+          "level": 3,
+          "title": "Ácido",
+          "page": 300
+        },
+        {
+          "level": 3,
+          "title": "Armadilhas",
+          "page": 300
+        },
+        {
+          "level": 3,
+          "title": "Clima, Calor e Frio",
+          "page": 300
+        },
+        {
+          "level": 3,
+          "title": "Doenças",
+          "page": 301
+        },
+        {
+          "level": 3,
+          "title": "Eletricidade",
+          "page": 302
+        },
+        {
+          "level": 3,
+          "title": "Fogo",
+          "page": 302
+        },
+        {
+          "level": 3,
+          "title": "Fome e Sede",
+          "page": 302
+        },
+        {
+          "level": 3,
+          "title": "Fumaça",
+          "page": 302
+        },
+        {
+          "level": 3,
+          "title": "Lava",
+          "page": 302
+        },
+        {
+          "level": 3,
+          "title": "Queda",
+          "page": 302
+        },
+        {
+          "level": 3,
+          "title": "Sono",
+          "page": 303
+        },
+        {
+          "level": 3,
+          "title": "Sufocamento",
+          "page": 303
+        },
+        {
+          "level": 3,
+          "title": "Venenos",
+          "page": 303
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 8: O Mundo de Ordem Paranormal",
+          "page": 304
+        },
+        {
+          "level": 2,
+          "title": "Marcas da Realidade",
+          "page": 306
+        },
+        {
+          "level": 3,
+          "title": "Veritus",
+          "page": 306
+        },
+        {
+          "level": 3,
+          "title": "Senhor Veríssimo",
+          "page": 306
+        },
+        {
+          "level": 3,
+          "title": "Arnaldo Fritz",
+          "page": 307
+        },
+        {
+          "level": 3,
+          "title": "Chizue Akechi",
+          "page": 307
+        },
+        {
+          "level": 3,
+          "title": "Hell Hunters",
+          "page": 308
+        },
+        {
+          "level": 3,
+          "title": "Famiglia Leone",
+          "page": 308
+        },
+        {
+          "level": 3,
+          "title": "Obscurité",
+          "page": 309
+        },
+        {
+          "level": 2,
+          "title": "Organizações Paranormais",
+          "page": 310
+        },
+        {
+          "level": 3,
+          "title": "Seita das Máscaras",
+          "page": 310
+        },
+        {
+          "level": 3,
+          "title": "Produção do Anfitrião",
+          "page": 311
+        },
+        {
+          "level": 3,
+          "title": "Luzidios",
+          "page": 312
+        },
+        {
+          "level": 3,
+          "title": "Transtornados",
+          "page": 313
+        },
+        {
+          "level": 3,
+          "title": "Kian e os Escriptas",
+          "page": 314
+        },
+        {
+          "level": 2,
+          "title": "A Ordem da Realidade",
+          "page": 315
+        },
+        {
+          "level": 3,
+          "title": "Ordo Realitas",
+          "page": 315
+        },
+        {
+          "level": 3,
+          "title": "Veríssimo",
+          "page": 315
+        },
+        {
+          "level": 3,
+          "title": "Base da Ordem",
+          "page": 316
+        },
+        {
+          "level": 3,
+          "title": "Agentes da Ordem",
+          "page": 318
+        },
+        {
+          "level": 3,
+          "title": "Missões",
+          "page": 318
+        },
+        {
+          "level": 3,
+          "title": "Aposentadoria",
+          "page": 318
+        },
+        {
+          "level": 1,
+          "title": "Apêndice",
+          "page": 320
+        },
+        {
+          "level": 2,
+          "title": "Condições",
+          "page": 320
+        },
+        {
+          "level": 2,
+          "title": "Clarificações de Regras",
+          "page": 322
+        },
+        {
+          "level": 1,
+          "title": "Índice Remissivo",
+          "page": 324
+        },
+        {
+          "level": 1,
+          "title": "Ficha de Personagem",
+          "page": 329
+        },
+        {
+          "level": 1,
+          "title": "4ª Capa",
+          "page": 331
+        },
+        {
+          "level": 1,
+          "title": "4ª Sobrecapa",
+          "page": 332
+        }
+      ],
+      "entityCount": 802,
+      "defaultUnlockedEntityCount": 68,
+      "categoryCounts": {
+        "ritual": 82,
+        "origin": 26,
+        "class": 3,
+        "track": 15,
+        "power": 65,
+        "weapon": 41,
+        "item": 142,
+        "skill": 28,
+        "condition": 37,
+        "creature": 62,
+        "rule": 301
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "4b8572b402a3ec846368fd328e67c11cc6a6713b48309b7ac9d2a0689fa3dc3f"
+    },
+    {
+      "id": "sobrevivendo_ao_horror",
+      "title": "Sobrevivendo ao Horror",
+      "fileName": "Sobrevivendo-Ao-Horror-v1.pdf",
+      "pageCount": 226,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Folha de rosto",
+          "page": 2
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 3
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 4
+        },
+        {
+          "level": 1,
+          "title": "Prefácio",
+          "page": 5
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 1: Sobreviventes",
+          "page": 7
+        },
+        {
+          "level": 2,
+          "title": "Novas Origens",
+          "page": 8
+        },
+        {
+          "level": 2,
+          "title": "Novas Opções para Classes",
+          "page": 15
+        },
+        {
+          "level": 3,
+          "title": "O Combatente Sobrevivente",
+          "page": 15
+        },
+        {
+          "level": 3,
+          "title": "O Especialista Sobrevivente",
+          "page": 23
+        },
+        {
+          "level": 3,
+          "title": "O Ocultista Sobrevivente",
+          "page": 27
+        },
+        {
+          "level": 2,
+          "title": "Nova Classe: O Sobrevivente",
+          "page": 31
+        },
+        {
+          "level": 2,
+          "title": "Poderes Gerais",
+          "page": 34
+        },
+        {
+          "level": 2,
+          "title": "Equipamentos",
+          "page": 38
+        },
+        {
+          "level": 3,
+          "title": "Armas",
+          "page": 38
+        },
+        {
+          "level": 3,
+          "title": "Equipamentos Gerais",
+          "page": 40
+        },
+        {
+          "level": 2,
+          "title": "Poderes Paranormais",
+          "page": 47
+        },
+        {
+          "level": 2,
+          "title": "Novos Rituais",
+          "page": 49
+        },
+        {
+          "level": 3,
+          "title": "Rituais de Sangue",
+          "page": 49
+        },
+        {
+          "level": 3,
+          "title": "Rituais de Morte",
+          "page": 51
+        },
+        {
+          "level": 3,
+          "title": "Rituais de Conhecimento",
+          "page": 54
+        },
+        {
+          "level": 3,
+          "title": "Rituais de Energia",
+          "page": 56
+        },
+        {
+          "level": 2,
+          "title": "Novos Itens Amaldiçoados",
+          "page": 58
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 2: O Horror",
+          "page": 63
+        },
+        {
+          "level": 2,
+          "title": "Mestrando Terror",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "Novas Regras",
+          "page": 82
+        },
+        {
+          "level": 3,
+          "title": "Novas Ações de Investigação",
+          "page": 82
+        },
+        {
+          "level": 3,
+          "title": "Eventos de Investigação",
+          "page": 83
+        },
+        {
+          "level": 3,
+          "title": "Medo em Jogo",
+          "page": 88
+        },
+        {
+          "level": 3,
+          "title": "Perseguições",
+          "page": 91
+        },
+        {
+          "level": 3,
+          "title": "Furtividade",
+          "page": 93
+        },
+        {
+          "level": 3,
+          "title": "Fabricação em Campo",
+          "page": 95
+        },
+        {
+          "level": 3,
+          "title": "Vida Além da Ordem",
+          "page": 95
+        },
+        {
+          "level": 2,
+          "title": "Novas Regras Opcionais",
+          "page": 99
+        },
+        {
+          "level": 3,
+          "title": "NEX & Experiência",
+          "page": 99
+        },
+        {
+          "level": 3,
+          "title": "Jogando sem Sanidade",
+          "page": 105
+        },
+        {
+          "level": 3,
+          "title": "Ferimentos Debilitantes",
+          "page": 106
+        },
+        {
+          "level": 3,
+          "title": "Jogando sem Mapa",
+          "page": 107
+        },
+        {
+          "level": 3,
+          "title": "Evolução por Patentes",
+          "page": 109
+        },
+        {
+          "level": 3,
+          "title": "Os Limites da Compreensão Humana",
+          "page": 114
+        },
+        {
+          "level": 3,
+          "title": "Conjuração Complexa",
+          "page": 115
+        },
+        {
+          "level": 3,
+          "title": "Conjurando Rituais Desconhecidos",
+          "page": 118
+        },
+        {
+          "level": 3,
+          "title": "Combate Narrativo",
+          "page": 120
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 3: Ameaças Paranormais",
+          "page": 125
+        },
+        {
+          "level": 2,
+          "title": "Sepultado",
+          "page": 127
+        },
+        {
+          "level": 2,
+          "title": "Mescla",
+          "page": 129
+        },
+        {
+          "level": 2,
+          "title": "Espectro Inesquecido",
+          "page": 131
+        },
+        {
+          "level": 2,
+          "title": "Uivar",
+          "page": 135
+        },
+        {
+          "level": 2,
+          "title": "Derretido",
+          "page": 137
+        },
+        {
+          "level": 2,
+          "title": "Melancolia",
+          "page": 139
+        },
+        {
+          "level": 2,
+          "title": "Quibungo",
+          "page": 143
+        },
+        {
+          "level": 2,
+          "title": "Profundo",
+          "page": 145
+        },
+        {
+          "level": 2,
+          "title": "Memento Mori",
+          "page": 149
+        },
+        {
+          "level": 2,
+          "title": "Rascunho",
+          "page": 151
+        },
+        {
+          "level": 2,
+          "title": "Medusa",
+          "page": 153
+        },
+        {
+          "level": 2,
+          "title": "Amigo Imaginário",
+          "page": 155
+        },
+        {
+          "level": 2,
+          "title": "Novas Ameaças da Realidade",
+          "page": 159
+        },
+        {
+          "level": 1,
+          "title": "Capítulo 4: Missões",
+          "page": 167
+        },
+        {
+          "level": 2,
+          "title": "Missão 1: Noite de Compras",
+          "page": 169
+        },
+        {
+          "level": 2,
+          "title": "Missão 2: O Terminal do Fim",
+          "page": 195
+        },
+        {
+          "level": 1,
+          "title": "Ficha de Personagem Alternativa",
+          "page": 223
+        },
+        {
+          "level": 1,
+          "title": "Ficha de Série",
+          "page": 225
+        }
+      ],
+      "entityCount": 272,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "ritual": 16,
+        "origin": 20,
+        "class": 1,
+        "track": 12,
+        "power": 73,
+        "weapon": 11,
+        "item": 51,
+        "creature": 30,
+        "rule": 58
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "8cc459095667d725b0ff7b0675025ae080ca62198a2e53c055011d13a953ea15"
+    },
+    {
+      "id": "arquivos_secretos_01",
+      "title": "Arquivos Secretos #01",
+      "fileName": "Arquivos-Secretos-01.pdf",
+      "pageCount": 74,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 4
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 5
+        },
+        {
+          "level": 1,
+          "title": "Prefácio",
+          "page": 6
+        },
+        {
+          "level": 1,
+          "title": "Conteúdo 1: Agatha",
+          "page": 8
+        },
+        {
+          "level": 1,
+          "title": "Conteúdo 2: Os Transtornados",
+          "page": 20
+        },
+        {
+          "level": 2,
+          "title": "O Culto",
+          "page": 21
+        },
+        {
+          "level": 3,
+          "title": "Como Surge um Covil",
+          "page": 21
+        },
+        {
+          "level": 3,
+          "title": "Membros Típicos",
+          "page": 22
+        },
+        {
+          "level": 3,
+          "title": "Gerador de Transtornados",
+          "page": 23
+        },
+        {
+          "level": 3,
+          "title": "Exemplos de Transtornados",
+          "page": 24
+        },
+        {
+          "level": 3,
+          "title": "Crenças e Motivação",
+          "page": 25
+        },
+        {
+          "level": 3,
+          "title": "Práticas e Rituais",
+          "page": 26
+        },
+        {
+          "level": 3,
+          "title": "Estrutura do Culto",
+          "page": 27
+        },
+        {
+          "level": 2,
+          "title": "Transtornados Típicos",
+          "page": 28
+        },
+        {
+          "level": 3,
+          "title": "Assecla",
+          "page": 28
+        },
+        {
+          "level": 3,
+          "title": "Investido",
+          "page": 29
+        },
+        {
+          "level": 3,
+          "title": "Apóstolo do Sangue",
+          "page": 30
+        },
+        {
+          "level": 3,
+          "title": "Giovanni Opspor",
+          "page": 32
+        },
+        {
+          "level": 3,
+          "title": "Mosto",
+          "page": 34
+        },
+        {
+          "level": 3,
+          "title": "Tarrafa",
+          "page": 36
+        },
+        {
+          "level": 3,
+          "title": "Carrara",
+          "page": 38
+        },
+        {
+          "level": 3,
+          "title": "Nando Salles",
+          "page": 39
+        },
+        {
+          "level": 2,
+          "title": "Missões com Transtornados",
+          "page": 40
+        },
+        {
+          "level": 1,
+          "title": "Conteúdo 3: Ritos & Maldições",
+          "page": 42
+        },
+        {
+          "level": 2,
+          "title": "Origens",
+          "page": 43
+        },
+        {
+          "level": 2,
+          "title": "Novo Uso Para Perícia Ocultismo",
+          "page": 43
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Ocultista",
+          "page": 44
+        },
+        {
+          "level": 2,
+          "title": "Trilha de Ocultista: Maledictólogo",
+          "page": 45
+        },
+        {
+          "level": 2,
+          "title": "Poderes Gerais",
+          "page": 46
+        },
+        {
+          "level": 2,
+          "title": "Poderes Paranormais de Sangue",
+          "page": 47
+        },
+        {
+          "level": 2,
+          "title": "Novos Rituais",
+          "page": 48
+        },
+        {
+          "level": 3,
+          "title": "Anulado",
+          "page": 52
+        },
+        {
+          "level": 2,
+          "title": "Itens Paranormais",
+          "page": 54
+        },
+        {
+          "level": 2,
+          "title": "Itens Amaldiçoados",
+          "page": 55
+        },
+        {
+          "level": 2,
+          "title": "Regras Opcionais",
+          "page": 56
+        },
+        {
+          "level": 1,
+          "title": "Conteúdo Bônus 1: Os Três Atos do Hexatombe",
+          "page": 60
+        },
+        {
+          "level": 2,
+          "title": "A Jornada do Herói",
+          "page": 61
+        },
+        {
+          "level": 2,
+          "title": "Os Três Atos do Hexatombe",
+          "page": 62
+        },
+        {
+          "level": 2,
+          "title": "A Lição do Hexatombe",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "O Destino dos Agentes",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "RPG: uma criação compartilhada",
+          "page": 66
+        },
+        {
+          "level": 1,
+          "title": "Conteúdo Bônus 2: A Volante e o Cangaceiro",
+          "page": 68
+        },
+        {
+          "level": 1,
+          "title": "Mural dos Agentes",
+          "page": 72
+        }
+      ],
+      "entityCount": 75,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "ritual": 2,
+        "origin": 2,
+        "track": 1,
+        "power": 13,
+        "item": 5,
+        "creature": 11,
+        "rule": 41
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "2259a2491775396ed5d51118afb6ae5246b14f8f08a6dc07e5097f8ecf136a51"
+    },
+    {
+      "id": "arquivos_secretos_02",
+      "title": "Arquivos Secretos #02",
+      "fileName": "Arquivos-Secretos-02.pdf",
+      "pageCount": 108,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 2
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 3
+        },
+        {
+          "level": 1,
+          "title": "Conteúdo 1: O Hexatombe",
+          "page": 4
+        },
+        {
+          "level": 1,
+          "title": "Conteúdo 2: Os Mascarados",
+          "page": 34
+        },
+        {
+          "level": 2,
+          "title": "Jonas Aguiar",
+          "page": 36
+        },
+        {
+          "level": 2,
+          "title": "Dalmo Magno",
+          "page": 42
+        },
+        {
+          "level": 2,
+          "title": "Park Jae-Yoon",
+          "page": 48
+        },
+        {
+          "level": 2,
+          "title": "Kemi",
+          "page": 54
+        },
+        {
+          "level": 2,
+          "title": "Labirinto",
+          "page": 60
+        },
+        {
+          "level": 2,
+          "title": "Os Agentes",
+          "page": 68
+        },
+        {
+          "level": 2,
+          "title": "O Sacrifício",
+          "page": 88
+        },
+        {
+          "level": 1,
+          "title": "Conteúdo Bônus 1: Poderes de Intenção",
+          "page": 94
+        },
+        {
+          "level": 1,
+          "title": "Conteúdo Bônus 2: As Máscaras",
+          "page": 96
+        },
+        {
+          "level": 1,
+          "title": "Mural dos Agentes",
+          "page": 98
+        }
+      ],
+      "entityCount": 99,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "ritual": 4,
+        "power": 30,
+        "item": 30,
+        "creature": 23,
+        "rule": 12
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "dac2607a39f3b743eec1e80f858ee5d19f8dfebc4de7dea1623a1056229a6837"
+    },
+    {
+      "id": "arquivos_secretos_03",
+      "title": "Arquivos Secretos #03",
+      "fileName": "Arquivos-secretos-03.pdf",
+      "pageCount": 142,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 2
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 3
+        },
+        {
+          "level": 1,
+          "title": "PSIKOLERA",
+          "page": 4
+        },
+        {
+          "level": 2,
+          "title": "Alê",
+          "page": 6
+        },
+        {
+          "level": 2,
+          "title": "Caio",
+          "page": 12
+        },
+        {
+          "level": 2,
+          "title": "Eloy Furtado",
+          "page": 18
+        },
+        {
+          "level": 2,
+          "title": "Franco",
+          "page": 24
+        },
+        {
+          "level": 2,
+          "title": "Cindy Lopes",
+          "page": 30
+        },
+        {
+          "level": 2,
+          "title": "Caíto",
+          "page": 38
+        },
+        {
+          "level": 1,
+          "title": "Os Couraças",
+          "page": 42
+        },
+        {
+          "level": 2,
+          "title": "Ana",
+          "page": 44
+        },
+        {
+          "level": 2,
+          "title": "Argano",
+          "page": 48
+        },
+        {
+          "level": 2,
+          "title": "Chispa",
+          "page": 52
+        },
+        {
+          "level": 2,
+          "title": "Torvo",
+          "page": 58
+        },
+        {
+          "level": 2,
+          "title": "Escarlata",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "Miasma",
+          "page": 70
+        },
+        {
+          "level": 1,
+          "title": "Os Pássaros",
+          "page": 74
+        },
+        {
+          "level": 2,
+          "title": "Coruja",
+          "page": 76
+        },
+        {
+          "level": 2,
+          "title": "Corvo",
+          "page": 82
+        },
+        {
+          "level": 2,
+          "title": "Papagaio",
+          "page": 89
+        },
+        {
+          "level": 2,
+          "title": "Pomba",
+          "page": 93
+        },
+        {
+          "level": 2,
+          "title": "Harpia",
+          "page": 96
+        },
+        {
+          "level": 2,
+          "title": "Suellen",
+          "page": 102
+        },
+        {
+          "level": 1,
+          "title": "Mais Hexatombe",
+          "page": 106
+        },
+        {
+          "level": 2,
+          "title": "Mais Poderes",
+          "page": 108
+        },
+        {
+          "level": 2,
+          "title": "Mais Itens",
+          "page": 112
+        },
+        {
+          "level": 2,
+          "title": "Mais Aliados",
+          "page": 116
+        },
+        {
+          "level": 2,
+          "title": "Mais Regras Opcionais",
+          "page": 120
+        },
+        {
+          "level": 3,
+          "title": "Batalha de Intenções",
+          "page": 120
+        },
+        {
+          "level": 3,
+          "title": "Troca de Recursos",
+          "page": 121
+        },
+        {
+          "level": 3,
+          "title": "Tempo de Construção de Bases",
+          "page": 121
+        },
+        {
+          "level": 3,
+          "title": "Jogos do Circo dos Irmãos Davo",
+          "page": 122
+        },
+        {
+          "level": 3,
+          "title": "Regras da Paixão",
+          "page": 124
+        },
+        {
+          "level": 3,
+          "title": "Veículos Operacionais",
+          "page": 125
+        },
+        {
+          "level": 3,
+          "title": "Animais Treinados",
+          "page": 132
+        },
+        {
+          "level": 1,
+          "title": "Alguns Recados!",
+          "page": 135
+        },
+        {
+          "level": 1,
+          "title": "Mural dos Agentes",
+          "page": 138
+        },
+        {
+          "level": 2,
+          "title": "Inquérito Mensal",
+          "page": 140
+        }
+      ],
+      "entityCount": 126,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "track": 1,
+        "power": 13,
+        "weapon": 1,
+        "item": 55,
+        "condition": 2,
+        "creature": 18,
+        "rule": 36
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "0ae8776c6c73533248b1e204f2f5df7e43e45673ab84b63766bfdadfcb55598f"
+    },
+    {
+      "id": "arquivos_secretos_04",
+      "title": "Arquivos Secretos #04",
+      "fileName": "Arquivos-Secretos-04.pdf",
+      "pageCount": 82,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 2
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 3
+        },
+        {
+          "level": 1,
+          "title": "Complexo 0413",
+          "page": 4
+        },
+        {
+          "level": 2,
+          "title": "01",
+          "page": 6
+        },
+        {
+          "level": 2,
+          "title": "02",
+          "page": 7
+        },
+        {
+          "level": 2,
+          "title": "03",
+          "page": 7
+        },
+        {
+          "level": 2,
+          "title": "04",
+          "page": 7
+        },
+        {
+          "level": 2,
+          "title": "05",
+          "page": 7
+        },
+        {
+          "level": 2,
+          "title": "06",
+          "page": 7
+        },
+        {
+          "level": 2,
+          "title": "07",
+          "page": 8
+        },
+        {
+          "level": 2,
+          "title": "08",
+          "page": 9
+        },
+        {
+          "level": 2,
+          "title": "09",
+          "page": 9
+        },
+        {
+          "level": 2,
+          "title": "10",
+          "page": 9
+        },
+        {
+          "level": 2,
+          "title": "11",
+          "page": 9
+        },
+        {
+          "level": 2,
+          "title": "12",
+          "page": 9
+        },
+        {
+          "level": 2,
+          "title": "13",
+          "page": 10
+        },
+        {
+          "level": 2,
+          "title": "14",
+          "page": 11
+        },
+        {
+          "level": 2,
+          "title": "15",
+          "page": 11
+        },
+        {
+          "level": 2,
+          "title": "16",
+          "page": 11
+        },
+        {
+          "level": 2,
+          "title": "17",
+          "page": 11
+        },
+        {
+          "level": 2,
+          "title": "18",
+          "page": 12
+        },
+        {
+          "level": 2,
+          "title": "19",
+          "page": 13
+        },
+        {
+          "level": 2,
+          "title": "20",
+          "page": 13
+        },
+        {
+          "level": 2,
+          "title": "21",
+          "page": 13
+        },
+        {
+          "level": 2,
+          "title": "22",
+          "page": 13
+        },
+        {
+          "level": 2,
+          "title": "23",
+          "page": 13
+        },
+        {
+          "level": 2,
+          "title": "24",
+          "page": 14
+        },
+        {
+          "level": 2,
+          "title": "25",
+          "page": 15
+        },
+        {
+          "level": 2,
+          "title": "26",
+          "page": 15
+        },
+        {
+          "level": 2,
+          "title": "27",
+          "page": 15
+        },
+        {
+          "level": 2,
+          "title": "28",
+          "page": 15
+        },
+        {
+          "level": 2,
+          "title": "29",
+          "page": 16
+        },
+        {
+          "level": 2,
+          "title": "30",
+          "page": 17
+        },
+        {
+          "level": 2,
+          "title": "31",
+          "page": 17
+        },
+        {
+          "level": 2,
+          "title": "32",
+          "page": 17
+        },
+        {
+          "level": 2,
+          "title": "33",
+          "page": 17
+        },
+        {
+          "level": 2,
+          "title": "34",
+          "page": 17
+        },
+        {
+          "level": 2,
+          "title": "35",
+          "page": 18
+        },
+        {
+          "level": 2,
+          "title": "36",
+          "page": 19
+        },
+        {
+          "level": 2,
+          "title": "37",
+          "page": 19
+        },
+        {
+          "level": 2,
+          "title": "38",
+          "page": 19
+        },
+        {
+          "level": 2,
+          "title": "39",
+          "page": 19
+        },
+        {
+          "level": 2,
+          "title": "40",
+          "page": 19
+        },
+        {
+          "level": 2,
+          "title": "41",
+          "page": 20
+        },
+        {
+          "level": 2,
+          "title": "42",
+          "page": 21
+        },
+        {
+          "level": 2,
+          "title": "43",
+          "page": 21
+        },
+        {
+          "level": 2,
+          "title": "44",
+          "page": 21
+        },
+        {
+          "level": 2,
+          "title": "45",
+          "page": 21
+        },
+        {
+          "level": 2,
+          "title": "46",
+          "page": 21
+        },
+        {
+          "level": 2,
+          "title": "47",
+          "page": 22
+        },
+        {
+          "level": 2,
+          "title": "48",
+          "page": 23
+        },
+        {
+          "level": 2,
+          "title": "49",
+          "page": 23
+        },
+        {
+          "level": 2,
+          "title": "50",
+          "page": 23
+        },
+        {
+          "level": 2,
+          "title": "51",
+          "page": 23
+        },
+        {
+          "level": 2,
+          "title": "52",
+          "page": 23
+        },
+        {
+          "level": 1,
+          "title": "O Anfitrião",
+          "page": 24
+        },
+        {
+          "level": 2,
+          "title": "Amphitruo",
+          "page": 26
+        },
+        {
+          "level": 2,
+          "title": "Aeneas",
+          "page": 29
+        },
+        {
+          "level": 2,
+          "title": "Liber",
+          "page": 32
+        },
+        {
+          "level": 2,
+          "title": "Silenius",
+          "page": 35
+        },
+        {
+          "level": 2,
+          "title": "Plautus",
+          "page": 38
+        },
+        {
+          "level": 2,
+          "title": "Anfitrião",
+          "page": 41
+        },
+        {
+          "level": 1,
+          "title": "A Produção do Anfitrião",
+          "page": 42
+        },
+        {
+          "level": 2,
+          "title": "A Produção",
+          "page": 44
+        },
+        {
+          "level": 2,
+          "title": "Membros Típicos",
+          "page": 46
+        },
+        {
+          "level": 2,
+          "title": "Gerador de Produção do Anfitrião",
+          "page": 48
+        },
+        {
+          "level": 2,
+          "title": "Práticas e Rituais",
+          "page": 50
+        },
+        {
+          "level": 2,
+          "title": "Os Três Pilares da Produção do Anfitrião",
+          "page": 50
+        },
+        {
+          "level": 2,
+          "title": "Estrutura do Culto",
+          "page": 52
+        },
+        {
+          "level": 2,
+          "title": "Missões com a Produção do Anfitrião",
+          "page": 53
+        },
+        {
+          "level": 2,
+          "title": "Produção Típica",
+          "page": 55
+        },
+        {
+          "level": 3,
+          "title": "Assistente de Produção",
+          "page": 55
+        },
+        {
+          "level": 3,
+          "title": "Produtor",
+          "page": 56
+        },
+        {
+          "level": 3,
+          "title": "Diretor",
+          "page": 57
+        },
+        {
+          "level": 2,
+          "title": "Simulacro",
+          "page": 58
+        },
+        {
+          "level": 1,
+          "title": "Regras Caóticas",
+          "page": 62
+        },
+        {
+          "level": 2,
+          "title": "Origens",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Combatente",
+          "page": 65
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Especialista",
+          "page": 65
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Ocultista",
+          "page": 66
+        },
+        {
+          "level": 2,
+          "title": "Poderes Gerais",
+          "page": 66
+        },
+        {
+          "level": 2,
+          "title": "Poderes Paranormais",
+          "page": 67
+        },
+        {
+          "level": 2,
+          "title": "Ritual: Backup",
+          "page": 68
+        },
+        {
+          "level": 2,
+          "title": "Trilha de Especialista: Granadeiro Blaster",
+          "page": 69
+        },
+        {
+          "level": 2,
+          "title": "Itens",
+          "page": 70
+        },
+        {
+          "level": 2,
+          "title": "Hacking",
+          "page": 72
+        },
+        {
+          "level": 1,
+          "title": "Mural dos Agentes",
+          "page": 74
+        },
+        {
+          "level": 2,
+          "title": "Inquérito Mensal",
+          "page": 76
+        }
+      ],
+      "entityCount": 55,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "ritual": 1,
+        "origin": 2,
+        "track": 1,
+        "power": 9,
+        "weapon": 1,
+        "item": 3,
+        "creature": 4,
+        "rule": 34
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "aefae567eb6e328f1d28c9a2bc53fc5aaf843e05754c33b16c1ead4fd32eb4f7"
+    },
+    {
+      "id": "arquivos_secretos_05",
+      "title": "Arquivos Secretos #05",
+      "fileName": "Arquivos-Secretos-05.pdf",
+      "pageCount": 70,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 2
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 3
+        },
+        {
+          "level": 1,
+          "title": "Transcrição",
+          "page": 4
+        },
+        {
+          "level": 1,
+          "title": "Origem da Transmissão",
+          "page": 12
+        },
+        {
+          "level": 2,
+          "title": "Transmissão",
+          "page": 18
+        },
+        {
+          "level": 2,
+          "title": "TV Varminho",
+          "page": 20
+        },
+        {
+          "level": 2,
+          "title": "Funcionários",
+          "page": 21
+        },
+        {
+          "level": 2,
+          "title": "Gerador de funcionários da TV Varminho",
+          "page": 23
+        },
+        {
+          "level": 2,
+          "title": "Exemplos de  Funcionários da Torre",
+          "page": 24
+        },
+        {
+          "level": 2,
+          "title": "Estrutura da Emissora",
+          "page": 26
+        },
+        {
+          "level": 2,
+          "title": "Programas",
+          "page": 28
+        },
+        {
+          "level": 2,
+          "title": "Funcionamento  da TV Varminho",
+          "page": 29
+        },
+        {
+          "level": 2,
+          "title": "Missões com  a TV Varminho",
+          "page": 30
+        },
+        {
+          "level": 1,
+          "title": "Alheios Ameaçadores",
+          "page": 34
+        },
+        {
+          "level": 2,
+          "title": "Hospedeiro Parasitado",
+          "page": 36
+        },
+        {
+          "level": 2,
+          "title": "Hospedeiro Aflorado",
+          "page": 38
+        },
+        {
+          "level": 2,
+          "title": "Interflorado",
+          "page": 39
+        },
+        {
+          "level": 2,
+          "title": "Fummu",
+          "page": 40
+        },
+        {
+          "level": 2,
+          "title": "Doppelganger",
+          "page": 42
+        },
+        {
+          "level": 3,
+          "title": "Doppelganger Civil",
+          "page": 42
+        },
+        {
+          "level": 3,
+          "title": "Doppelganger Combatente",
+          "page": 43
+        },
+        {
+          "level": 3,
+          "title": "Doppelganger Cultista",
+          "page": 44
+        },
+        {
+          "level": 2,
+          "title": "Bilu",
+          "page": 47
+        },
+        {
+          "level": 2,
+          "title": "Rastropoda",
+          "page": 48
+        },
+        {
+          "level": 2,
+          "title": "Memoflígico",
+          "page": 50
+        },
+        {
+          "level": 1,
+          "title": "Regras Alheias",
+          "page": 52
+        },
+        {
+          "level": 2,
+          "title": "Origens",
+          "page": 54
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Combatente",
+          "page": 55
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Especialista",
+          "page": 55
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Ocultista",
+          "page": 56
+        },
+        {
+          "level": 2,
+          "title": "Poderes Gerais",
+          "page": 56
+        },
+        {
+          "level": 2,
+          "title": "Poderes Paranormais",
+          "page": 57
+        },
+        {
+          "level": 2,
+          "title": "Nova Trilha de Ocultista: Criptologista do Oculto",
+          "page": 58
+        },
+        {
+          "level": 2,
+          "title": "Novas Regalias para Veículos",
+          "page": 59
+        },
+        {
+          "level": 2,
+          "title": "Itens",
+          "page": 60
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Transmissão",
+          "page": 62
+        },
+        {
+          "level": 1,
+          "title": "Mural dos Agentes",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "Inquérito Mensal",
+          "page": 66
+        }
+      ],
+      "entityCount": 80,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "origin": 2,
+        "track": 1,
+        "power": 18,
+        "item": 13,
+        "creature": 10,
+        "rule": 36
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "ef0334133f04131ec37c43d37ca43375ebd371faff346ef564aa7c4c9ed2be51"
+    },
+    {
+      "id": "arquivos_secretos_06",
+      "title": "Arquivos Secretos #06",
+      "fileName": "Arquivos-secretos-06..pdf",
+      "pageCount": 84,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 2
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 3
+        },
+        {
+          "level": 1,
+          "title": "A Corporação",
+          "page": 4
+        },
+        {
+          "level": 2,
+          "title": "O EXPERIMENTO PANACEA: A Pesquisa da Cura para o Insanável",
+          "page": 6
+        },
+        {
+          "level": 2,
+          "title": "HOLDING FARMACÊUTICA GANHA CAPITAL BRASILEIRO",
+          "page": 13
+        },
+        {
+          "level": 2,
+          "title": "Do diário de Paula Verdante",
+          "page": 16
+        },
+        {
+          "level": 2,
+          "title": "Sedes internacionais da Panacea Industries",
+          "page": 20
+        },
+        {
+          "level": 2,
+          "title": "Alguns Funcionários Importantes",
+          "page": 24
+        },
+        {
+          "level": 3,
+          "title": "Alice Cruzes",
+          "page": 24
+        },
+        {
+          "level": 3,
+          "title": "Ketan Arjuna",
+          "page": 29
+        },
+        {
+          "level": 3,
+          "title": "Laila Verdante",
+          "page": 34
+        },
+        {
+          "level": 3,
+          "title": "Dr. Neruda",
+          "page": 38
+        },
+        {
+          "level": 2,
+          "title": "Relatórios de Projetos da Panacea Industries",
+          "page": 43
+        },
+        {
+          "level": 2,
+          "title": "Projeto Titanomaquia",
+          "page": 48
+        },
+        {
+          "level": 1,
+          "title": "Ameaças Experimentais",
+          "page": 54
+        },
+        {
+          "level": 2,
+          "title": "Cientista da Panacea",
+          "page": 56
+        },
+        {
+          "level": 2,
+          "title": "Manda-Chuva da Panacea",
+          "page": 57
+        },
+        {
+          "level": 2,
+          "title": "Segurança da Panacea",
+          "page": 58
+        },
+        {
+          "level": 2,
+          "title": "Hikikomori",
+          "page": 60
+        },
+        {
+          "level": 2,
+          "title": "Marca-Passo",
+          "page": 61
+        },
+        {
+          "level": 2,
+          "title": "Estímulo",
+          "page": 62
+        },
+        {
+          "level": 2,
+          "title": "Experimento Ssabáka",
+          "page": 63
+        },
+        {
+          "level": 1,
+          "title": "Regras Intoxicantes",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "Origens",
+          "page": 66
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Combatente",
+          "page": 67
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Especialista",
+          "page": 68
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Ocultista",
+          "page": 69
+        },
+        {
+          "level": 2,
+          "title": "Poderes Gerais",
+          "page": 70
+        },
+        {
+          "level": 2,
+          "title": "Poderes Paranormais",
+          "page": 71
+        },
+        {
+          "level": 2,
+          "title": "Ritual",
+          "page": 72
+        },
+        {
+          "level": 2,
+          "title": "Itens",
+          "page": 73
+        },
+        {
+          "level": 2,
+          "title": "Doenças",
+          "page": 75
+        },
+        {
+          "level": 2,
+          "title": "Venenos",
+          "page": 76
+        },
+        {
+          "level": 1,
+          "title": "Mural dos Agentes",
+          "page": 78
+        },
+        {
+          "level": 2,
+          "title": "Inquérito Mensal",
+          "page": 80
+        }
+      ],
+      "entityCount": 82,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "ritual": 1,
+        "origin": 3,
+        "power": 15,
+        "weapon": 1,
+        "item": 18,
+        "creature": 11,
+        "rule": 33
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "69b9ca695a46da0e5318871aa6e862dbceed152a9e22ea14ae1cef19920ef995"
+    },
+    {
+      "id": "arquivos_secretos_07",
+      "title": "Arquivos Secretos #07",
+      "fileName": "Arquivos-Secretos-07.pdf",
+      "pageCount": 93,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 2
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 3
+        },
+        {
+          "level": 1,
+          "title": "Vampyrus",
+          "page": 4
+        },
+        {
+          "level": 2,
+          "title": "Emails",
+          "page": 6
+        },
+        {
+          "level": 2,
+          "title": "Os Caçadores",
+          "page": 10
+        },
+        {
+          "level": 2,
+          "title": "A sombra do Vampiro",
+          "page": 28
+        },
+        {
+          "level": 2,
+          "title": "Espécime: Zéfero",
+          "page": 34
+        },
+        {
+          "level": 2,
+          "title": "Os Vampiros",
+          "page": 40
+        },
+        {
+          "level": 3,
+          "title": "Raziel",
+          "page": 40
+        },
+        {
+          "level": 3,
+          "title": "O Verdadeiro Raziel",
+          "page": 41
+        },
+        {
+          "level": 3,
+          "title": "Alvira",
+          "page": 42
+        },
+        {
+          "level": 3,
+          "title": "Sabara",
+          "page": 43
+        },
+        {
+          "level": 3,
+          "title": "Velisar",
+          "page": 44
+        },
+        {
+          "level": 3,
+          "title": "Zéfero",
+          "page": 45
+        },
+        {
+          "level": 1,
+          "title": "Terribilis Fides",
+          "page": 46
+        },
+        {
+          "level": 2,
+          "title": "Diário",
+          "page": 48
+        },
+        {
+          "level": 2,
+          "title": "Ritos Fúnebres",
+          "page": 56
+        },
+        {
+          "level": 3,
+          "title": "Incinerado",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "Stryzga",
+          "page": 66
+        },
+        {
+          "level": 2,
+          "title": "Apóstata",
+          "page": 68
+        },
+        {
+          "level": 3,
+          "title": "Enigma de Medo",
+          "page": 73
+        },
+        {
+          "level": 1,
+          "title": "Regulae Obscurae",
+          "page": 74
+        },
+        {
+          "level": 2,
+          "title": "Ritual",
+          "page": 76
+        },
+        {
+          "level": 2,
+          "title": "Itens",
+          "page": 78
+        },
+        {
+          "level": 2,
+          "title": "Origens",
+          "page": 80
+        },
+        {
+          "level": 2,
+          "title": "Novo uso para a perícia Religião",
+          "page": 80
+        },
+        {
+          "level": 2,
+          "title": "Nova Trilha de Especialista: Monstruoso",
+          "page": 81
+        },
+        {
+          "level": 2,
+          "title": "Nova Trilha de Ocultista:  Monstruoso",
+          "page": 85
+        },
+        {
+          "level": 1,
+          "title": "Mural dos Agentes",
+          "page": 90
+        },
+        {
+          "level": 2,
+          "title": "Inquérito Mensal",
+          "page": 92
+        }
+      ],
+      "entityCount": 45,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "ritual": 1,
+        "origin": 2,
+        "track": 2,
+        "item": 3,
+        "creature": 9,
+        "rule": 28
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "807e8cbeed742dac2a81572030a2bcebf254e6a2d6bec8d59db2a3b36df3157e"
+    },
+    {
+      "id": "arquivos_secretos_09",
+      "title": "Arquivos Secretos #09",
+      "fileName": "Arquivos-Secretos-09.pdf",
+      "pageCount": 60,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 2
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 3
+        },
+        {
+          "level": 1,
+          "title": "Hell Hunters",
+          "page": 4
+        },
+        {
+          "level": 2,
+          "title": "Onde Tudo Começou",
+          "page": 6
+        },
+        {
+          "level": 2,
+          "title": "Crescimento da Organização",
+          "page": 8
+        },
+        {
+          "level": 2,
+          "title": "Base Temporária",
+          "page": 10
+        },
+        {
+          "level": 2,
+          "title": "Funcionamento Organizacional",
+          "page": 12
+        },
+        {
+          "level": 2,
+          "title": "Gerador de Mercenários  Hell Hunters",
+          "page": 14
+        },
+        {
+          "level": 2,
+          "title": "Missões com Hell Hunters",
+          "page": 15
+        },
+        {
+          "level": 1,
+          "title": "Membros da Equipe",
+          "page": 18
+        },
+        {
+          "level": 2,
+          "title": "Jason Bloom",
+          "page": 20
+        },
+        {
+          "level": 2,
+          "title": "Karen Brown",
+          "page": 22
+        },
+        {
+          "level": 2,
+          "title": "Troy Walker",
+          "page": 24
+        },
+        {
+          "level": 2,
+          "title": "Roy Stevens",
+          "page": 26
+        },
+        {
+          "level": 2,
+          "title": "Stella Green",
+          "page": 28
+        },
+        {
+          "level": 2,
+          "title": "Arnold Strolley",
+          "page": 30
+        },
+        {
+          "level": 2,
+          "title": "Chloe Grey",
+          "page": 32
+        },
+        {
+          "level": 2,
+          "title": "Ryder Staten",
+          "page": 34
+        },
+        {
+          "level": 1,
+          "title": "Regras Mercenárias",
+          "page": 36
+        },
+        {
+          "level": 2,
+          "title": "Origens",
+          "page": 38
+        },
+        {
+          "level": 2,
+          "title": "Poderes de Combatente",
+          "page": 39
+        },
+        {
+          "level": 2,
+          "title": "Trilha de Combatente: Incursor",
+          "page": 40
+        },
+        {
+          "level": 2,
+          "title": "Trilha de Especialista: Piloto de Drone",
+          "page": 41
+        },
+        {
+          "level": 2,
+          "title": "Regalias para Veículos",
+          "page": 42
+        },
+        {
+          "level": 2,
+          "title": "Itens",
+          "page": 42
+        },
+        {
+          "level": 3,
+          "title": "Aliado Drone",
+          "page": 44
+        },
+        {
+          "level": 2,
+          "title": "Dicas dos Autores",
+          "page": 52
+        },
+        {
+          "level": 1,
+          "title": "Mural dos Agentes",
+          "page": 54
+        },
+        {
+          "level": 2,
+          "title": "Inquérito Mensal",
+          "page": 56
+        }
+      ],
+      "entityCount": 75,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "origin": 2,
+        "track": 2,
+        "power": 4,
+        "weapon": 5,
+        "item": 26,
+        "rule": 28,
+        "creature": 8
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "367835d55377ec4c21f64a61e0dcc0f00634b94367019429efeab55402535c88"
+    },
+    {
+      "id": "arquivos_secretos_11",
+      "title": "Arquivos Secretos #11",
+      "fileName": "Arquivos-Secretos-11-v1.1.pdf",
+      "pageCount": 118,
+      "toc": [
+        {
+          "level": 1,
+          "title": "Capa",
+          "page": 1
+        },
+        {
+          "level": 1,
+          "title": "Créditos",
+          "page": 2
+        },
+        {
+          "level": 1,
+          "title": "Sumário",
+          "page": 3
+        },
+        {
+          "level": 1,
+          "title": "Diário de Arthur Cervero",
+          "page": 6
+        },
+        {
+          "level": 1,
+          "title": "Entrevista com Rafael Cunha",
+          "page": 25
+        },
+        {
+          "level": 2,
+          "title": "1. O PASSADO DE ARTHUR",
+          "page": 25
+        },
+        {
+          "level": 2,
+          "title": "2. AS PESSOAS QUE FICARAM PELO CAMINHO",
+          "page": 26
+        },
+        {
+          "level": 2,
+          "title": "3. TRAUMAS, MEDOS E EXPERIÊNCIAS NO OUTRO LADO",
+          "page": 28
+        },
+        {
+          "level": 2,
+          "title": "4. A EVOLUÇÃO DE UM AGENTE",
+          "page": 29
+        },
+        {
+          "level": 2,
+          "title": "5. A PRINCESA E OUTRAS CURIOSIDADES",
+          "page": 31
+        },
+        {
+          "level": 2,
+          "title": "6. UMA ÚLTIMA CONVERSA",
+          "page": 32
+        },
+        {
+          "level": 1,
+          "title": "Mestrando nas Estradas",
+          "page": 34
+        },
+        {
+          "level": 2,
+          "title": "Missões nas Estradas",
+          "page": 36
+        },
+        {
+          "level": 2,
+          "title": "Tipos de Missões nas Estradas",
+          "page": 42
+        },
+        {
+          "level": 2,
+          "title": "Encontros Aleatórios",
+          "page": 44
+        },
+        {
+          "level": 2,
+          "title": "Acidentes",
+          "page": 54
+        },
+        {
+          "level": 1,
+          "title": "Missão: Carcaças Vermelhas",
+          "page": 58
+        },
+        {
+          "level": 2,
+          "title": "Resumo da missão",
+          "page": 60
+        },
+        {
+          "level": 2,
+          "title": "Histórico",
+          "page": 61
+        },
+        {
+          "level": 2,
+          "title": "Ambiente",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "Prólogo",
+          "page": 64
+        },
+        {
+          "level": 2,
+          "title": "Cena 1: Itinerário e Partida",
+          "page": 67
+        },
+        {
+          "level": 2,
+          "title": "Cena 2: Motociclistas",
+          "page": 69
+        },
+        {
+          "level": 2,
+          "title": "Cena 3: Parada ou Encontro",
+          "page": 75
+        },
+        {
+          "level": 2,
+          "title": "Cena 4: Fumaça",
+          "page": 78
+        },
+        {
+          "level": 2,
+          "title": "Cena 5: Barreira Honesta",
+          "page": 83
+        },
+        {
+          "level": 2,
+          "title": "Cena 6: Carlinhos",
+          "page": 84
+        },
+        {
+          "level": 2,
+          "title": "Cena 7: Confronto Final",
+          "page": 85
+        },
+        {
+          "level": 2,
+          "title": "Epílogo",
+          "page": 90
+        },
+        {
+          "level": 2,
+          "title": "NPCs & Criaturas",
+          "page": 92
+        },
+        {
+          "level": 1,
+          "title": "Mural dos Agentes",
+          "page": 112
+        },
+        {
+          "level": 2,
+          "title": "Inquérito Mensal",
+          "page": 114
+        }
+      ],
+      "entityCount": 57,
+      "defaultUnlockedEntityCount": 0,
+      "categoryCounts": {
+        "origin": 3,
+        "power": 2,
+        "item": 15,
+        "creature": 5,
+        "rule": 32
+      },
+      "packVersion": "2026.12.08-v1",
+      "packContentSha256": "198e3365f9d3c278857860ede4cbbbfea92aec72a945e29e233ca538577fa9cf"
+    }
+  ],
+  "entities": [
+    {
+      "id": "class__livro_base__combatente",
+      "category": "class",
+      "subCategory": "Classe Principal",
+      "name": "Combatente",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 32,
+      "element": "Nenhum",
+      "initialPV": "20 + Vigor",
+      "pvPerNex": "4 PV (+Vig)",
+      "initialPE": "2 + Presença",
+      "pePerNex": "2 PE (+Pre)",
+      "initialSAN": "12",
+      "sanPerNex": "3 SAN",
+      "trainedSkills": "Luta ou Pontaria (uma das duas) e Fortitude ou Reflexos (uma das duas), mais 1 + Intelecto perícias.",
+      "proficiencies": "Armas simples, armas táticas e proteções leves.",
+      "summary": "Treinado para lutar com todo tipo de armas, e com a força e a coragem para encarar os perigos de frente.",
+      "description": "Treinado para lutar com todo tipo de armas, e com a força e a coragem para encarar os perigos de frente. É o tipo de agente que prefere abordagens mais diretas e costuma atirar primeiro e perguntar depois.\n\n• Ataque Especial (NEX 5%): Quando faz um ataque, você pode gastar 2 PE para receber +5 no teste de ataque ou na rolagem de dano. Conforme avança de NEX, pode gastar mais PE para bônus maiores (NEX 25%: 3 PE/+10; NEX 55%: 4 PE/+15; NEX 85%: 5 PE/+20).\n• Habilidade de Trilha (NEX 10%, 40%, 65%, 99%).\n• Poder de Combatente (NEX 15%, 30%, 45%, 60%, 75%, 90%).",
+      "tags": [
+        "Classe",
+        "Combatente",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "class__livro_base__especialista",
+      "category": "class",
+      "subCategory": "Classe Principal",
+      "name": "Especialista",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 38,
+      "element": "Nenhum",
+      "initialPV": "16 + Vigor",
+      "pvPerNex": "3 PV (+Vig)",
+      "initialPE": "3 + Presença",
+      "pePerNex": "3 PE (+Pre)",
+      "initialSAN": "16",
+      "sanPerNex": "4 SAN",
+      "trainedSkills": "Uma quantidade de perícias à sua escolha igual a 7 + Intelecto.",
+      "proficiencies": "Armas simples e proteções leves.",
+      "summary": "Um agente que confia mais em esperteza, raciocínio rápido e vasto conhecimento técnico para resolver mistérios.",
+      "description": "Um agente que confia mais em esperteza do que em força bruta. Um especialista se vale de conhecimento técnico, raciocínio rápido ou mesmo lábia para resolver mistérios e enfrentar o paranormal.\n\n• Eclético (NEX 5%): Quando faz um teste de uma perícia, você pode gastar 2 PE para receber os benefícios de ser treinado nesta perícia.\n• Perito (NEX 5%): Escolha duas perícias nas quais você é treinado (exceto Luta e Pontaria). Quando faz um teste de uma delas, você pode gastar 2 PE para somar +1d6 no resultado do teste (aumenta para +1d8 em 25%, +1d10 em 55%, +1d12 em 85%).\n• Habilidade de Trilha (NEX 10%, 40%, 65%, 99%).\n• Poder de Especialista (NEX 15%, 30%, 45%, 60%, 75%, 90%).",
+      "tags": [
+        "Classe",
+        "Especialista",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "class__livro_base__ocultista",
+      "category": "class",
+      "subCategory": "Classe Principal",
+      "name": "Ocultista",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 42,
+      "element": "Variável",
+      "initialPV": "12 + Vigor",
+      "pvPerNex": "2 PV (+Vig)",
+      "initialPE": "4 + Presença",
+      "pePerNex": "4 PE (+Pre)",
+      "initialSAN": "20",
+      "sanPerNex": "5 SAN",
+      "trainedSkills": "Ocultismo e Vontade, mais uma quantidade de perícias à sua escolha igual a 3 + Intelecto.",
+      "proficiencies": "Armas simples.",
+      "summary": "Estudioso do Outro Lado capaz de canalizar os elementos paranormais e conjurar rituais de 1º a 4º Círculo.",
+      "description": "O Outro Lado é misterioso, perigoso e, de certa forma, cativante. Muitos estudiosos das entidades se perdem em seus reinos obscuros, mas existem aqueles que visam compreender e dominar os mistérios paranormais para usá-los para combater o próprio Outro Lado.\n\n• Escolhido pelo Outro Lado (NEX 5%): Você começa com três rituais de 1º círculo. Sempre que avança de NEX, aprende um ritual de qualquer círculo que possa lançar (2º círculo em NEX 25%, 3º em NEX 55%, 4º em NEX 85%). DT para resistir: 10 + limite de PE + Presença.\n• Habilidade de Trilha (NEX 10%, 40%, 65%, 99%).\n• Poder de Ocultista (NEX 15%, 30%, 45%, 60%, 75%, 90%).",
+      "tags": [
+        "Classe",
+        "Ocultista",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__acrobacia",
+      "category": "skill",
+      "subCategory": "Perícia (AGI)",
+      "name": "Acrobacia",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 50,
+      "element": "Nenhum",
+      "baseAttribute": "AGI",
+      "trainedOnly": false,
+      "armorPenalty": true,
+      "requiresKit": false,
+      "summary": "Atributo: AGI | Penalidade de Carga — Você consegue fazer proezas acrobáticas, manter o equilíbrio, amortecer quedas e escapar de amarras.",
+      "description": "Você consegue fazer proezas acrobáticas, manter o equilíbrio, amortecer quedas e escapar de amarras.\n\n--- Texto da Página 50 ---\nTESTE DE PERÍCIA\nROLE 1D20 POR PONTO DE ATRIBUTO-BASE DA PERÍCIA,\n\nESCOLHA O MELHOR E SOME SEU BÔNUS DE PERÍCIA\n\nEXEMPLO\n\nOs agentes precisam passar por um \nportão que bloqueia o caminho para \numa mansão amaldiçoada. Mauro decide \nescalar, segurando as barras do portão \ne passando por cima dele.\n\nO mestre determina que isso é um teste \nde Atletismo. Como o portão é alto, o \nmestre decide que a DT é 15, mas não \nrevela o número aos jogadores.\n\nAtletismo tem como atributo-chave \nForça. Mauro possui Força 3, então rola \n3d20. Os resultados são 5, 11 e 12.\n\nMauro é treinado em Atletismo, \npossuindo um bônus de +5 nesta perícia. \nSomando seu bônus ao maior resultado \ndos d20 (12), chega em um resultado \ntotal de 17, que anuncia ao mestre.\n\nO resultado ultrapassa a DT 15, \nportanto é um sucesso. O mestre narra \ncomo Mauro consegue escalar o portão e \nchegar ao outro lado.\n\nPara outro exemplo de teste, veja a \nIntrodução.\n\nATRIBUTO-BASE\n\nO atributo normalmente usado com a perícia. Por \nexemplo, Ciências envolve raciocínio e estudo, por \nisso seu atributo-base é Intelecto. Já Diplomacia envolve lábia e capacidade de argumentação, por isso \nseu atributo-base é Presença. Quando faz um teste ",
+      "tags": [
+        "Perícia",
+        "AGI",
+        "Livro Base",
+        "Penalidade de Carga"
+      ]
+    },
+    {
+      "id": "skill__livro_base__adestramento",
+      "category": "skill",
+      "subCategory": "Perícia (PRE)",
+      "name": "Adestramento",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 52,
+      "element": "Nenhum",
+      "baseAttribute": "PRE",
+      "trainedOnly": true,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: PRE | Somente Treinada — Você sabe lidar com animais, acalmá-los, cavalgar e manejá-los para realizar tarefas.",
+      "description": "Você sabe lidar com animais, acalmá-los, cavalgar e manejá-los para realizar tarefas.\n\n--- Texto da Página 52 ---\nADESTRAMENTO (PRE)\t TREINADA\n\nVocê sabe lidar com animais.\n\nAcalmar Animal (DT 25). Você acalma um animal \nnervoso ou agressivo. Isso permite a você controlar \num touro furioso ou convencer um cão de guarda \na não atacá-lo. Este uso gasta uma ação completa.\n\nCavalgar. Você pode andar a cavalo. Montar exige \numa ação de movimento, mas você pode montar como \numa ação livre com um teste de Adestramento contra \nDT 20 (porém, se falhar por 5 ou mais, cai no chão).\n\nAndar em terreno plano não exige testes, mas passar \npor obstáculos ou andar em terreno acidentado, sim. \nA DT é 15 para obstáculos pequenos ou terreno ruim \n(estrada esburacada) e 20 para obstáculos grandes ou \nterreno muito ruim (floresta à noite). Se você falhar, \ncai da montaria e sofre 1d6 pontos de dano. Cavalgar \né parte de seu movimento e não exige uma ação.\n\nSe estiver a cavalo, você pode galopar. Gaste uma \nação completa e faça um teste de Adestramento. Você \navança um número de quadrados de 1,5m igual ao \nseu deslocamento (modificado pela montaria) mais \no resultado do teste. Você só pode galopar em linha \nreta e não pode galopar em terreno difícil.\n\nManejar Animal (DT 15). Você faz um animal realizar uma tarefa pa",
+      "tags": [
+        "Perícia",
+        "PRE",
+        "Livro Base",
+        "Somente Treinada"
+      ]
+    },
+    {
+      "id": "skill__livro_base__artes",
+      "category": "skill",
+      "subCategory": "Perícia (PRE)",
+      "name": "Artes",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 52,
+      "element": "Nenhum",
+      "baseAttribute": "PRE",
+      "trainedOnly": true,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: PRE | Somente Treinada — Você sabe se expressar com diversas formas de arte (música, dança, escrita, pintura, atuação) para impressionar.",
+      "description": "Você sabe se expressar com diversas formas de arte (música, dança, escrita, pintura, atuação) para impressionar.\n\n--- Texto da Página 52 ---\nADESTRAMENTO (PRE)\t TREINADA\n\nVocê sabe lidar com animais.\n\nAcalmar Animal (DT 25). Você acalma um animal \nnervoso ou agressivo. Isso permite a você controlar \num touro furioso ou convencer um cão de guarda \na não atacá-lo. Este uso gasta uma ação completa.\n\nCavalgar. Você pode andar a cavalo. Montar exige \numa ação de movimento, mas você pode montar como \numa ação livre com um teste de Adestramento contra \nDT 20 (porém, se falhar por 5 ou mais, cai no chão).\n\nAndar em terreno plano não exige testes, mas passar \npor obstáculos ou andar em terreno acidentado, sim. \nA DT é 15 para obstáculos pequenos ou terreno ruim \n(estrada esburacada) e 20 para obstáculos grandes ou \nterreno muito ruim (floresta à noite). Se você falhar, \ncai da montaria e sofre 1d6 pontos de dano. Cavalgar \né parte de seu movimento e não exige uma ação.\n\nSe estiver a cavalo, você pode galopar. Gaste uma \nação completa e faça um teste de Adestramento. Você \navança um número de quadrados de 1,5m igual ao \nseu deslocamento (modificado pela montaria) mais \no resultado do teste. Você só pode galopar em linha \nreta e não pode galopar em terreno difícil.\n\nManejar Animal (DT 15). Você faz um animal realizar uma tarefa pa",
+      "tags": [
+        "Perícia",
+        "PRE",
+        "Livro Base",
+        "Somente Treinada"
+      ]
+    },
+    {
+      "id": "skill__livro_base__atletismo",
+      "category": "skill",
+      "subCategory": "Perícia (FOR)",
+      "name": "Atletismo",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 52,
+      "element": "Nenhum",
+      "baseAttribute": "FOR",
+      "trainedOnly": false,
+      "armorPenalty": true,
+      "requiresKit": false,
+      "summary": "Atributo: FOR | Penalidade de Carga — Você pode realizar façanhas atléticas como corrida, escalar, natação e saltar.",
+      "description": "Você pode realizar façanhas atléticas como corrida, escalar, natação e saltar.\n\n--- Texto da Página 52 ---\nADESTRAMENTO (PRE)\t TREINADA\n\nVocê sabe lidar com animais.\n\nAcalmar Animal (DT 25). Você acalma um animal \nnervoso ou agressivo. Isso permite a você controlar \num touro furioso ou convencer um cão de guarda \na não atacá-lo. Este uso gasta uma ação completa.\n\nCavalgar. Você pode andar a cavalo. Montar exige \numa ação de movimento, mas você pode montar como \numa ação livre com um teste de Adestramento contra \nDT 20 (porém, se falhar por 5 ou mais, cai no chão).\n\nAndar em terreno plano não exige testes, mas passar \npor obstáculos ou andar em terreno acidentado, sim. \nA DT é 15 para obstáculos pequenos ou terreno ruim \n(estrada esburacada) e 20 para obstáculos grandes ou \nterreno muito ruim (floresta à noite). Se você falhar, \ncai da montaria e sofre 1d6 pontos de dano. Cavalgar \né parte de seu movimento e não exige uma ação.\n\nSe estiver a cavalo, você pode galopar. Gaste uma \nação completa e faça um teste de Adestramento. Você \navança um número de quadrados de 1,5m igual ao \nseu deslocamento (modificado pela montaria) mais \no resultado do teste. Você só pode galopar em linha \nreta e não pode galopar em terreno difícil.\n\nManejar Animal (DT 15). Você faz um animal realizar uma tarefa pa",
+      "tags": [
+        "Perícia",
+        "FOR",
+        "Livro Base",
+        "Penalidade de Carga"
+      ]
+    },
+    {
+      "id": "skill__livro_base__atualidades",
+      "category": "skill",
+      "subCategory": "Perícia (INT)",
+      "name": "Atualidades",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 53,
+      "element": "Nenhum",
+      "baseAttribute": "INT",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: INT — Você é um conhecedor de assuntos gerais, como política, esporte, entretenimento e fofocas.",
+      "description": "Você é um conhecedor de assuntos gerais, como política, esporte, entretenimento e fofocas.\n\n--- Texto da Página 53 ---\nATUALIDADES (INT)\n\nVocê é um conhecedor de assuntos gerais, como política, esporte e entretenimento, e pode responder dúvidas \nrelativas a esses assuntos. A DT é 15 para informações \ncomuns, como o nome do autor de um livro, 20 para \ninformações específicas, como a história do fundador de uma empresa, e 25 para informações quase \ndesconhecidas, como uma lenda urbana já esquecida.\nCIÊNCIAS (INT)\t\nTREINADA\n\nVocê estudou diversos campos científicos, como \nmatemática, física, química e biologia, e pode responder dúvidas relativas a esses assuntos. Questões simples, como a composição química de uma \nsubstância conhecida, não exigem teste. Questões \ncomplexas, como detalhes sobre o funcionamento \nde um procedimento científico específico, exigem \num teste contra DT 20. Por fim, questões envolvendo \ncampos experimentais, como avaliar a capacidade \nde proteção de uma liga metálica recém-criada, \nexigem um teste contra DT 30.\nCRIME (AGI)\t\nTREINADA|CARGA\n\nVocê sabe exercer atividades ilícitas.\n\nArrombar. Você abre uma fechadura trancada. \nA DT é 20 para fechaduras comuns (porta de\n\nINTERPRETANDO A \nPERÍCIA CIÊNCIAS\n\nPersonagens treinados em Ciências\n\nconhecem diversas áreas acadêmicas.\n\nEntre",
+      "tags": [
+        "Perícia",
+        "INT",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__ciencias",
+      "category": "skill",
+      "subCategory": "Perícia (INT)",
+      "name": "Ciências",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 53,
+      "element": "Nenhum",
+      "baseAttribute": "INT",
+      "trainedOnly": true,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: INT | Somente Treinada — Você estudou grandes campos científicos, como matemática, física, química e biologia.",
+      "description": "Você estudou grandes campos científicos, como matemática, física, química e biologia.\n\n--- Texto da Página 53 ---\nATUALIDADES (INT)\n\nVocê é um conhecedor de assuntos gerais, como política, esporte e entretenimento, e pode responder dúvidas \nrelativas a esses assuntos. A DT é 15 para informações \ncomuns, como o nome do autor de um livro, 20 para \ninformações específicas, como a história do fundador de uma empresa, e 25 para informações quase \ndesconhecidas, como uma lenda urbana já esquecida.\nCIÊNCIAS (INT)\t\nTREINADA\n\nVocê estudou diversos campos científicos, como \nmatemática, física, química e biologia, e pode responder dúvidas relativas a esses assuntos. Questões simples, como a composição química de uma \nsubstância conhecida, não exigem teste. Questões \ncomplexas, como detalhes sobre o funcionamento \nde um procedimento científico específico, exigem \num teste contra DT 20. Por fim, questões envolvendo \ncampos experimentais, como avaliar a capacidade \nde proteção de uma liga metálica recém-criada, \nexigem um teste contra DT 30.\nCRIME (AGI)\t\nTREINADA|CARGA\n\nVocê sabe exercer atividades ilícitas.\n\nArrombar. Você abre uma fechadura trancada. \nA DT é 20 para fechaduras comuns (porta de\n\nINTERPRETANDO A \nPERÍCIA CIÊNCIAS\n\nPersonagens treinados em Ciências\n\nconhecem diversas áreas acadêmicas.\n\nEntre",
+      "tags": [
+        "Perícia",
+        "INT",
+        "Livro Base",
+        "Somente Treinada"
+      ]
+    },
+    {
+      "id": "skill__livro_base__crime",
+      "category": "skill",
+      "subCategory": "Perícia (AGI)",
+      "name": "Crime",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 53,
+      "element": "Nenhum",
+      "baseAttribute": "AGI",
+      "trainedOnly": true,
+      "armorPenalty": true,
+      "requiresKit": true,
+      "summary": "Atributo: AGI | Somente Treinada, Penalidade de Carga, Exige Kit para certos usos — Você sabe exercer atividades ilícitas (arrombar, furtar, ocultar objetos e sabotar).",
+      "description": "Você sabe exercer atividades ilícitas (arrombar, furtar, ocultar objetos e sabotar).\n\n--- Texto da Página 53 ---\nATUALIDADES (INT)\n\nVocê é um conhecedor de assuntos gerais, como política, esporte e entretenimento, e pode responder dúvidas \nrelativas a esses assuntos. A DT é 15 para informações \ncomuns, como o nome do autor de um livro, 20 para \ninformações específicas, como a história do fundador de uma empresa, e 25 para informações quase \ndesconhecidas, como uma lenda urbana já esquecida.\nCIÊNCIAS (INT)\t\nTREINADA\n\nVocê estudou diversos campos científicos, como \nmatemática, física, química e biologia, e pode responder dúvidas relativas a esses assuntos. Questões simples, como a composição química de uma \nsubstância conhecida, não exigem teste. Questões \ncomplexas, como detalhes sobre o funcionamento \nde um procedimento científico específico, exigem \num teste contra DT 20. Por fim, questões envolvendo \ncampos experimentais, como avaliar a capacidade \nde proteção de uma liga metálica recém-criada, \nexigem um teste contra DT 30.\nCRIME (AGI)\t\nTREINADA|CARGA\n\nVocê sabe exercer atividades ilícitas.\n\nArrombar. Você abre uma fechadura trancada. \nA DT é 20 para fechaduras comuns (porta de\n\nINTERPRETANDO A \nPERÍCIA CIÊNCIAS\n\nPersonagens treinados em Ciências\n\nconhecem diversas áreas acadêmicas.\n\nEntre",
+      "tags": [
+        "Perícia",
+        "AGI",
+        "Livro Base",
+        "Somente Treinada",
+        "Penalidade de Carga",
+        "Exige Kit para certos usos"
+      ]
+    },
+    {
+      "id": "skill__livro_base__diplomacia",
+      "category": "skill",
+      "subCategory": "Perícia (PRE)",
+      "name": "Diplomacia",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 54,
+      "element": "Nenhum",
+      "baseAttribute": "PRE",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: PRE — Você convence pessoas com lábia e argumentação (acalmar um aliado perturbado, mudar atitude, persuasão).",
+      "description": "Você convence pessoas com lábia e argumentação (acalmar um aliado perturbado, mudar atitude, persuasão).\n\n--- Texto da Página 54 ---\nOcultar. Você esconde um objeto em você mesmo. \nGaste uma ação padrão e faça um teste de Crime \noposto pelo teste de Percepção de qualquer um que \npossa vê-lo. Se uma pessoa revistar você, recebe +10 \nno teste de Percepção.\n\nSabotar (Veterano). Você desabilita um dispositivo. Uma ação simples, como desativar um alarme, \ntem DT 20. Uma ação complexa, como sabotar uma \npistola para que exploda quando disparada, tem DT \n30. Se você falhar por 5 ou mais, algo sai errado (o \nalarme dispara, você acha que a arma está sabotada, \nmas na verdade ainda funciona…). Este uso gasta \n1d4+1 ações completas. Você pode sofrer uma penalidade de –1d20 em seu teste para fazê-lo como uma \nação completa.\n\nOs usos arrombar e sabotar exigem um kit. Sem ele, \nvocê sofre –5 no teste.\n\nDIPLOMACIA (PRE)\n\nVocê convence pessoas com lábia e argumentação.\n\nAcalmar (treinado, DT 20). Você estabiliza um \npersonagem adjacente que esteja enlouquecendo, \nfazendo com que ele fique com Sanidade 1. A DT \naumenta em +5 para cada vez que ele tiver sido \nacalmado na cena. Este uso gasta uma ação padrão.\n\nMudar Atitude. Você muda a categoria de atitude \nde um NPC em relação a você ou a outra pessoa (veja \na página ao lado pa",
+      "tags": [
+        "Perícia",
+        "PRE",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__enganacao",
+      "category": "skill",
+      "subCategory": "Perícia (PRE)",
+      "name": "Enganação",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 54,
+      "element": "Nenhum",
+      "baseAttribute": "PRE",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": true,
+      "summary": "Atributo: PRE | Exige Kit para certos usos — Você manipula pessoas com blefes e trapaças (disfarce, falsificação, finta em combate, insinuação, intriga e mentir).",
+      "description": "Você manipula pessoas com blefes e trapaças (disfarce, falsificação, finta em combate, insinuação, intriga e mentir).\n\n--- Texto da Página 54 ---\nOcultar. Você esconde um objeto em você mesmo. \nGaste uma ação padrão e faça um teste de Crime \noposto pelo teste de Percepção de qualquer um que \npossa vê-lo. Se uma pessoa revistar você, recebe +10 \nno teste de Percepção.\n\nSabotar (Veterano). Você desabilita um dispositivo. Uma ação simples, como desativar um alarme, \ntem DT 20. Uma ação complexa, como sabotar uma \npistola para que exploda quando disparada, tem DT \n30. Se você falhar por 5 ou mais, algo sai errado (o \nalarme dispara, você acha que a arma está sabotada, \nmas na verdade ainda funciona…). Este uso gasta \n1d4+1 ações completas. Você pode sofrer uma penalidade de –1d20 em seu teste para fazê-lo como uma \nação completa.\n\nOs usos arrombar e sabotar exigem um kit. Sem ele, \nvocê sofre –5 no teste.\n\nDIPLOMACIA (PRE)\n\nVocê convence pessoas com lábia e argumentação.\n\nAcalmar (treinado, DT 20). Você estabiliza um \npersonagem adjacente que esteja enlouquecendo, \nfazendo com que ele fique com Sanidade 1. A DT \naumenta em +5 para cada vez que ele tiver sido \nacalmado na cena. Este uso gasta uma ação padrão.\n\nMudar Atitude. Você muda a categoria de atitude \nde um NPC em relação a você ou a outra pessoa (veja \na página ao lado pa",
+      "tags": [
+        "Perícia",
+        "PRE",
+        "Livro Base",
+        "Exige Kit para certos usos"
+      ]
+    },
+    {
+      "id": "skill__livro_base__fortitude",
+      "category": "skill",
+      "subCategory": "Perícia (VIG)",
+      "name": "Fortitude",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 55,
+      "element": "Nenhum",
+      "baseAttribute": "VIG",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: VIG — Você usa esta perícia para testes de resistência contra efeitos que exigem vitalidade (doenças, venenos, manter fôlego, rituais).",
+      "description": "Você usa esta perícia para testes de resistência contra efeitos que exigem vitalidade (doenças, venenos, manter fôlego, rituais).\n\n--- Texto da Página 55 ---\nFORTITUDE (VIG)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem vitalidade, como doenças e venenos. A DT é determina pelo efeito. Você também \nusa Fortitude para manter seu fôlego quando está \ncorrendo ou sem respirar. A DT é 5 +5 por teste anterior (veja a perícia Atletismo para mais detalhes).\nFURTIVIDADE (AGI)\t\nCARGA\n\nVocê sabe ser discreto e sorrateiro.\n\nEsconder-se. Faça um teste de Furtividade oposto pelos testes de Percepção de qualquer um que \npossa notá-lo. Todos que falharem não conseguem \npercebê-lo (você tem camuflagem total contra eles). \nEsconder-se é uma ação livre que você só pode fazer \nno final do seu turno e apenas se terminar seu turno \nem um lugar onde seja possível se esconder (atrás de \numa porta, num quarto escuro, numa mata densa, no \nmeio de uma multidão…). Se tiver se movido durante \no turno, você sofre –1d20 no teste (você pode se mover \nà metade do deslocamento normal para não sofrer \nessa penalidade). Se tiver atacado ou feito outra ação \nmuito chamativa, sofre –OOO.\n\nSeguir. Faça um teste de Furtividade oposto ao teste \nde Percepção da pessoa sendo seguida. Você sofre \n–5 se estiver em um lugar sem esconderijos ou sem \nmov",
+      "tags": [
+        "Perícia",
+        "VIG",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__furtividade",
+      "category": "skill",
+      "subCategory": "Perícia (AGI)",
+      "name": "Furtividade",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 55,
+      "element": "Nenhum",
+      "baseAttribute": "AGI",
+      "trainedOnly": false,
+      "armorPenalty": true,
+      "requiresKit": false,
+      "summary": "Atributo: AGI | Penalidade de Carga — Você sabe ser discreto, esconder-se nas sombras e seguir pessoas sem ser notado.",
+      "description": "Você sabe ser discreto, esconder-se nas sombras e seguir pessoas sem ser notado.\n\n--- Texto da Página 55 ---\nFORTITUDE (VIG)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem vitalidade, como doenças e venenos. A DT é determina pelo efeito. Você também \nusa Fortitude para manter seu fôlego quando está \ncorrendo ou sem respirar. A DT é 5 +5 por teste anterior (veja a perícia Atletismo para mais detalhes).\nFURTIVIDADE (AGI)\t\nCARGA\n\nVocê sabe ser discreto e sorrateiro.\n\nEsconder-se. Faça um teste de Furtividade oposto pelos testes de Percepção de qualquer um que \npossa notá-lo. Todos que falharem não conseguem \npercebê-lo (você tem camuflagem total contra eles). \nEsconder-se é uma ação livre que você só pode fazer \nno final do seu turno e apenas se terminar seu turno \nem um lugar onde seja possível se esconder (atrás de \numa porta, num quarto escuro, numa mata densa, no \nmeio de uma multidão…). Se tiver se movido durante \no turno, você sofre –1d20 no teste (você pode se mover \nà metade do deslocamento normal para não sofrer \nessa penalidade). Se tiver atacado ou feito outra ação \nmuito chamativa, sofre –OOO.\n\nSeguir. Faça um teste de Furtividade oposto ao teste \nde Percepção da pessoa sendo seguida. Você sofre \n–5 se estiver em um lugar sem esconderijos ou sem \nmov",
+      "tags": [
+        "Perícia",
+        "AGI",
+        "Livro Base",
+        "Penalidade de Carga"
+      ]
+    },
+    {
+      "id": "skill__livro_base__iniciativa",
+      "category": "skill",
+      "subCategory": "Perícia (AGI)",
+      "name": "Iniciativa",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 55,
+      "element": "Nenhum",
+      "baseAttribute": "AGI",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: AGI — Esta perícia determina sua velocidade de reação em situações de perigo, definindo a ordem de ação em combate.",
+      "description": "Esta perícia determina sua velocidade de reação em situações de perigo, definindo a ordem de ação em combate.\n\n--- Texto da Página 55 ---\nFORTITUDE (VIG)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem vitalidade, como doenças e venenos. A DT é determina pelo efeito. Você também \nusa Fortitude para manter seu fôlego quando está \ncorrendo ou sem respirar. A DT é 5 +5 por teste anterior (veja a perícia Atletismo para mais detalhes).\nFURTIVIDADE (AGI)\t\nCARGA\n\nVocê sabe ser discreto e sorrateiro.\n\nEsconder-se. Faça um teste de Furtividade oposto pelos testes de Percepção de qualquer um que \npossa notá-lo. Todos que falharem não conseguem \npercebê-lo (você tem camuflagem total contra eles). \nEsconder-se é uma ação livre que você só pode fazer \nno final do seu turno e apenas se terminar seu turno \nem um lugar onde seja possível se esconder (atrás de \numa porta, num quarto escuro, numa mata densa, no \nmeio de uma multidão…). Se tiver se movido durante \no turno, você sofre –1d20 no teste (você pode se mover \nà metade do deslocamento normal para não sofrer \nessa penalidade). Se tiver atacado ou feito outra ação \nmuito chamativa, sofre –OOO.\n\nSeguir. Faça um teste de Furtividade oposto ao teste \nde Percepção da pessoa sendo seguida. Você sofre \n–5 se estiver em um lugar sem esconderijos ou sem \nmov",
+      "tags": [
+        "Perícia",
+        "AGI",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__intimidacao",
+      "category": "skill",
+      "subCategory": "Perícia (PRE)",
+      "name": "Intimidação",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 55,
+      "element": "Nenhum",
+      "baseAttribute": "PRE",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: PRE — Você pode assustar ou coagir outras pessoas (assustar em combate para deixar abalado, coagir).",
+      "description": "Você pode assustar ou coagir outras pessoas (assustar em combate para deixar abalado, coagir).\n\n--- Texto da Página 55 ---\nFORTITUDE (VIG)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem vitalidade, como doenças e venenos. A DT é determina pelo efeito. Você também \nusa Fortitude para manter seu fôlego quando está \ncorrendo ou sem respirar. A DT é 5 +5 por teste anterior (veja a perícia Atletismo para mais detalhes).\nFURTIVIDADE (AGI)\t\nCARGA\n\nVocê sabe ser discreto e sorrateiro.\n\nEsconder-se. Faça um teste de Furtividade oposto pelos testes de Percepção de qualquer um que \npossa notá-lo. Todos que falharem não conseguem \npercebê-lo (você tem camuflagem total contra eles). \nEsconder-se é uma ação livre que você só pode fazer \nno final do seu turno e apenas se terminar seu turno \nem um lugar onde seja possível se esconder (atrás de \numa porta, num quarto escuro, numa mata densa, no \nmeio de uma multidão…). Se tiver se movido durante \no turno, você sofre –1d20 no teste (você pode se mover \nà metade do deslocamento normal para não sofrer \nessa penalidade). Se tiver atacado ou feito outra ação \nmuito chamativa, sofre –OOO.\n\nSeguir. Faça um teste de Furtividade oposto ao teste \nde Percepção da pessoa sendo seguida. Você sofre \n–5 se estiver em um lugar sem esconderijos ou sem \nmov",
+      "tags": [
+        "Perícia",
+        "PRE",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__intuicao",
+      "category": "skill",
+      "subCategory": "Perícia (PRE)",
+      "name": "Intuição",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 55,
+      "element": "Nenhum",
+      "baseAttribute": "PRE",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: PRE — Esta perícia mede sua empatia e sexto sentido (perceber mentira, pressentimento).",
+      "description": "Esta perícia mede sua empatia e sexto sentido (perceber mentira, pressentimento).\n\n--- Texto da Página 55 ---\nFORTITUDE (VIG)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem vitalidade, como doenças e venenos. A DT é determina pelo efeito. Você também \nusa Fortitude para manter seu fôlego quando está \ncorrendo ou sem respirar. A DT é 5 +5 por teste anterior (veja a perícia Atletismo para mais detalhes).\nFURTIVIDADE (AGI)\t\nCARGA\n\nVocê sabe ser discreto e sorrateiro.\n\nEsconder-se. Faça um teste de Furtividade oposto pelos testes de Percepção de qualquer um que \npossa notá-lo. Todos que falharem não conseguem \npercebê-lo (você tem camuflagem total contra eles). \nEsconder-se é uma ação livre que você só pode fazer \nno final do seu turno e apenas se terminar seu turno \nem um lugar onde seja possível se esconder (atrás de \numa porta, num quarto escuro, numa mata densa, no \nmeio de uma multidão…). Se tiver se movido durante \no turno, você sofre –1d20 no teste (você pode se mover \nà metade do deslocamento normal para não sofrer \nessa penalidade). Se tiver atacado ou feito outra ação \nmuito chamativa, sofre –OOO.\n\nSeguir. Faça um teste de Furtividade oposto ao teste \nde Percepção da pessoa sendo seguida. Você sofre \n–5 se estiver em um lugar sem esconderijos ou sem \nmov",
+      "tags": [
+        "Perícia",
+        "PRE",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__investigacao",
+      "category": "skill",
+      "subCategory": "Perícia (INT)",
+      "name": "Investigação",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 56,
+      "element": "Nenhum",
+      "baseAttribute": "INT",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: INT — Você sabe como descobrir pistas e informações (interrogar, procurar pistas em cenas de investigação).",
+      "description": "Você sabe como descobrir pistas e informações (interrogar, procurar pistas em cenas de investigação).\n\n--- Texto da Página 56 ---\nINVESTIGAÇÃO (INT)\n\nVocê sabe como descobrir pistas e informações.\n\nInterrogar. Você descobre informações perguntando ou indo para um lugar movimentado e mantendo os ouvidos atentos. Informações gerais (“Quem \né o dono desse bar?”) não exigem teste. Informações \nrestritas, que poucas pessoas conhecem (“Quem é \no delegado encarregado desse caso?”), têm DT 20. \nInformações confidenciais, ou que podem colocar \nem risco quem falar sobre elas, têm DT 30. Este uso \ngasta desde uma hora até um dia, a critério do mestre.\n\nProcurar. Você examina um local. A DT varia: 15 \npara um item discreto ou no meio de uma bagunça, \nmas não necessariamente escondido; 20 para um item \nescondido (cofre atrás de um quadro, documento no \nfundo falso de uma gaveta); 30 para um item muito \nbem escondido (passagem secreta ativada por um \nbotão, documento escrito com tinta invisível). Este \nuso gasta desde uma ação completa (examinar uma \nescrivaninha) até um dia (pesquisar uma biblioteca).\nLUTA (FOR)\n\nVocê usa Luta para fazer ataques corpo a corpo. A \nDT é a Defesa do alvo. Se você acertar, causa dano \nde acordo com a arma utilizada. Veja o Capítulo 4 \npara as regras completas de ataque.\n\nMEDICINA (INT)\t\nVocê ",
+      "tags": [
+        "Perícia",
+        "INT",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__luta",
+      "category": "skill",
+      "subCategory": "Perícia (FOR)",
+      "name": "Luta",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 56,
+      "element": "Nenhum",
+      "baseAttribute": "FOR",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: FOR — Você usa Luta para fazer ataques corpo a corpo e manobras de combate.",
+      "description": "Você usa Luta para fazer ataques corpo a corpo e manobras de combate.\n\n--- Texto da Página 56 ---\nINVESTIGAÇÃO (INT)\n\nVocê sabe como descobrir pistas e informações.\n\nInterrogar. Você descobre informações perguntando ou indo para um lugar movimentado e mantendo os ouvidos atentos. Informações gerais (“Quem \né o dono desse bar?”) não exigem teste. Informações \nrestritas, que poucas pessoas conhecem (“Quem é \no delegado encarregado desse caso?”), têm DT 20. \nInformações confidenciais, ou que podem colocar \nem risco quem falar sobre elas, têm DT 30. Este uso \ngasta desde uma hora até um dia, a critério do mestre.\n\nProcurar. Você examina um local. A DT varia: 15 \npara um item discreto ou no meio de uma bagunça, \nmas não necessariamente escondido; 20 para um item \nescondido (cofre atrás de um quadro, documento no \nfundo falso de uma gaveta); 30 para um item muito \nbem escondido (passagem secreta ativada por um \nbotão, documento escrito com tinta invisível). Este \nuso gasta desde uma ação completa (examinar uma \nescrivaninha) até um dia (pesquisar uma biblioteca).\nLUTA (FOR)\n\nVocê usa Luta para fazer ataques corpo a corpo. A \nDT é a Defesa do alvo. Se você acertar, causa dano \nde acordo com a arma utilizada. Veja o Capítulo 4 \npara as regras completas de ataque.\n\nMEDICINA (INT)\t\nVocê ",
+      "tags": [
+        "Perícia",
+        "FOR",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__medicina",
+      "category": "skill",
+      "subCategory": "Perícia (INT)",
+      "name": "Medicina",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 56,
+      "element": "Nenhum",
+      "baseAttribute": "INT",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": true,
+      "summary": "Atributo: INT | Exige Kit para certos usos — Você sabe tratar ferimentos, doenças e venenos (primeiros socorros para estabilizar morrendo, cuidados prolongados, necropsia).",
+      "description": "Você sabe tratar ferimentos, doenças e venenos (primeiros socorros para estabilizar morrendo, cuidados prolongados, necropsia).\n\n--- Texto da Página 56 ---\nINVESTIGAÇÃO (INT)\n\nVocê sabe como descobrir pistas e informações.\n\nInterrogar. Você descobre informações perguntando ou indo para um lugar movimentado e mantendo os ouvidos atentos. Informações gerais (“Quem \né o dono desse bar?”) não exigem teste. Informações \nrestritas, que poucas pessoas conhecem (“Quem é \no delegado encarregado desse caso?”), têm DT 20. \nInformações confidenciais, ou que podem colocar \nem risco quem falar sobre elas, têm DT 30. Este uso \ngasta desde uma hora até um dia, a critério do mestre.\n\nProcurar. Você examina um local. A DT varia: 15 \npara um item discreto ou no meio de uma bagunça, \nmas não necessariamente escondido; 20 para um item \nescondido (cofre atrás de um quadro, documento no \nfundo falso de uma gaveta); 30 para um item muito \nbem escondido (passagem secreta ativada por um \nbotão, documento escrito com tinta invisível). Este \nuso gasta desde uma ação completa (examinar uma \nescrivaninha) até um dia (pesquisar uma biblioteca).\nLUTA (FOR)\n\nVocê usa Luta para fazer ataques corpo a corpo. A \nDT é a Defesa do alvo. Se você acertar, causa dano \nde acordo com a arma utilizada. Veja o Capítulo 4 \npara as regras completas de ataque.\n\nMEDICINA (INT)\t\nVocê ",
+      "tags": [
+        "Perícia",
+        "INT",
+        "Livro Base",
+        "Exige Kit para certos usos"
+      ]
+    },
+    {
+      "id": "skill__livro_base__ocultismo",
+      "category": "skill",
+      "subCategory": "Perícia (INT)",
+      "name": "Ocultismo",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 57,
+      "element": "Nenhum",
+      "baseAttribute": "INT",
+      "trainedOnly": true,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: INT | Somente Treinada — Você estudou o Paranormal (identificar criatura, identificar item amaldiçoado, identificar ritual, informação sobre o Outro Lado).",
+      "description": "Você estudou o Paranormal (identificar criatura, identificar item amaldiçoado, identificar ritual, informação sobre o Outro Lado).\n\n--- Texto da Página 57 ---\nOCULTISMO (INT)\t\nTREINADA\n\nVocê estudou o paranormal.\n\nIdentificar Criatura. Você analisa uma criatura \nparanormal que possa ver. A DT do teste é igual à \nDT para resistir à Presença Perturbadora da criatura. \nSe você passar, descobre uma característica da criatura, como um poder ou vulnerabilidade. Para cada \n5 pontos pelos quais o resultado do teste superar a \nDT, você descobre outra característica. Se falhar por \n5 ou mais, tira uma conclusão errada (por exemplo, \nacredita que uma criatura tem vulnerabilidade a \nMorte, quando na verdade tem vulnerabilidade a \nEnergia). Este uso gasta uma ação completa.\n\nIdentificar Item Amaldiçoado (DT 20). Você \npode gastar uma ação de interlúdio para estudar um \nitem amaldiçoado e identificar seus poderes ou qual \nritual o objeto contém. Você pode sofrer -2d20 no teste \npara fazê-lo como uma ação completa.\n\nIdentificar Ritual (DT 10 +5 por círculo do \nritual). Quando alguém lança um ritual, você pode \ndescobrir qual é observando seus gestos, palavras e \ncomponentes. Este uso é uma reação.\n\nInformação. Você responde dúvidas relativas ao \nOutro Lado, objetos amaldiçoados, fenômenos paranormais, runas, profecias etc. Questões simples não \nexigem ",
+      "tags": [
+        "Perícia",
+        "INT",
+        "Livro Base",
+        "Somente Treinada"
+      ]
+    },
+    {
+      "id": "skill__livro_base__percepcao",
+      "category": "skill",
+      "subCategory": "Perícia (PRE)",
+      "name": "Percepção",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 57,
+      "element": "Nenhum",
+      "baseAttribute": "PRE",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: PRE — Você nota coisas usando os sentidos (observar, ouvir, perceber emboscadas e coisas escondidas).",
+      "description": "Você nota coisas usando os sentidos (observar, ouvir, perceber emboscadas e coisas escondidas).\n\n--- Texto da Página 57 ---\nOCULTISMO (INT)\t\nTREINADA\n\nVocê estudou o paranormal.\n\nIdentificar Criatura. Você analisa uma criatura \nparanormal que possa ver. A DT do teste é igual à \nDT para resistir à Presença Perturbadora da criatura. \nSe você passar, descobre uma característica da criatura, como um poder ou vulnerabilidade. Para cada \n5 pontos pelos quais o resultado do teste superar a \nDT, você descobre outra característica. Se falhar por \n5 ou mais, tira uma conclusão errada (por exemplo, \nacredita que uma criatura tem vulnerabilidade a \nMorte, quando na verdade tem vulnerabilidade a \nEnergia). Este uso gasta uma ação completa.\n\nIdentificar Item Amaldiçoado (DT 20). Você \npode gastar uma ação de interlúdio para estudar um \nitem amaldiçoado e identificar seus poderes ou qual \nritual o objeto contém. Você pode sofrer -2d20 no teste \npara fazê-lo como uma ação completa.\n\nIdentificar Ritual (DT 10 +5 por círculo do \nritual). Quando alguém lança um ritual, você pode \ndescobrir qual é observando seus gestos, palavras e \ncomponentes. Este uso é uma reação.\n\nInformação. Você responde dúvidas relativas ao \nOutro Lado, objetos amaldiçoados, fenômenos paranormais, runas, profecias etc. Questões simples não \nexigem ",
+      "tags": [
+        "Perícia",
+        "PRE",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__pilotagem",
+      "category": "skill",
+      "subCategory": "Perícia (AGI)",
+      "name": "Pilotagem",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 57,
+      "element": "Nenhum",
+      "baseAttribute": "AGI",
+      "trainedOnly": true,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: AGI | Somente Treinada — Você sabe operar veículos terrestres, aquáticos e aéreos (carros, motos, barcos, helicópteros).",
+      "description": "Você sabe operar veículos terrestres, aquáticos e aéreos (carros, motos, barcos, helicópteros).\n\n--- Texto da Página 57 ---\nOCULTISMO (INT)\t\nTREINADA\n\nVocê estudou o paranormal.\n\nIdentificar Criatura. Você analisa uma criatura \nparanormal que possa ver. A DT do teste é igual à \nDT para resistir à Presença Perturbadora da criatura. \nSe você passar, descobre uma característica da criatura, como um poder ou vulnerabilidade. Para cada \n5 pontos pelos quais o resultado do teste superar a \nDT, você descobre outra característica. Se falhar por \n5 ou mais, tira uma conclusão errada (por exemplo, \nacredita que uma criatura tem vulnerabilidade a \nMorte, quando na verdade tem vulnerabilidade a \nEnergia). Este uso gasta uma ação completa.\n\nIdentificar Item Amaldiçoado (DT 20). Você \npode gastar uma ação de interlúdio para estudar um \nitem amaldiçoado e identificar seus poderes ou qual \nritual o objeto contém. Você pode sofrer -2d20 no teste \npara fazê-lo como uma ação completa.\n\nIdentificar Ritual (DT 10 +5 por círculo do \nritual). Quando alguém lança um ritual, você pode \ndescobrir qual é observando seus gestos, palavras e \ncomponentes. Este uso é uma reação.\n\nInformação. Você responde dúvidas relativas ao \nOutro Lado, objetos amaldiçoados, fenômenos paranormais, runas, profecias etc. Questões simples não \nexigem ",
+      "tags": [
+        "Perícia",
+        "AGI",
+        "Livro Base",
+        "Somente Treinada"
+      ]
+    },
+    {
+      "id": "skill__livro_base__pontaria",
+      "category": "skill",
+      "subCategory": "Perícia (AGI)",
+      "name": "Pontaria",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 57,
+      "element": "Nenhum",
+      "baseAttribute": "AGI",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: AGI — Você usa Pontaria para fazer ataques à distância (armas de disparo, arremesso e armas de fogo).",
+      "description": "Você usa Pontaria para fazer ataques à distância (armas de disparo, arremesso e armas de fogo).\n\n--- Texto da Página 57 ---\nOCULTISMO (INT)\t\nTREINADA\n\nVocê estudou o paranormal.\n\nIdentificar Criatura. Você analisa uma criatura \nparanormal que possa ver. A DT do teste é igual à \nDT para resistir à Presença Perturbadora da criatura. \nSe você passar, descobre uma característica da criatura, como um poder ou vulnerabilidade. Para cada \n5 pontos pelos quais o resultado do teste superar a \nDT, você descobre outra característica. Se falhar por \n5 ou mais, tira uma conclusão errada (por exemplo, \nacredita que uma criatura tem vulnerabilidade a \nMorte, quando na verdade tem vulnerabilidade a \nEnergia). Este uso gasta uma ação completa.\n\nIdentificar Item Amaldiçoado (DT 20). Você \npode gastar uma ação de interlúdio para estudar um \nitem amaldiçoado e identificar seus poderes ou qual \nritual o objeto contém. Você pode sofrer -2d20 no teste \npara fazê-lo como uma ação completa.\n\nIdentificar Ritual (DT 10 +5 por círculo do \nritual). Quando alguém lança um ritual, você pode \ndescobrir qual é observando seus gestos, palavras e \ncomponentes. Este uso é uma reação.\n\nInformação. Você responde dúvidas relativas ao \nOutro Lado, objetos amaldiçoados, fenômenos paranormais, runas, profecias etc. Questões simples não \nexigem ",
+      "tags": [
+        "Perícia",
+        "AGI",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__profissao",
+      "category": "skill",
+      "subCategory": "Perícia (INT)",
+      "name": "Profissão",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 57,
+      "element": "Nenhum",
+      "baseAttribute": "INT",
+      "trainedOnly": true,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: INT | Somente Treinada — Você sabe exercer uma profissão específica (advogado, administrador, engenheiro, jornalista, químico, etc.), fornecendo itens extras por missão.",
+      "description": "Você sabe exercer uma profissão específica (advogado, administrador, engenheiro, jornalista, químico, etc.), fornecendo itens extras por missão.\n\n--- Texto da Página 57 ---\nOCULTISMO (INT)\t\nTREINADA\n\nVocê estudou o paranormal.\n\nIdentificar Criatura. Você analisa uma criatura \nparanormal que possa ver. A DT do teste é igual à \nDT para resistir à Presença Perturbadora da criatura. \nSe você passar, descobre uma característica da criatura, como um poder ou vulnerabilidade. Para cada \n5 pontos pelos quais o resultado do teste superar a \nDT, você descobre outra característica. Se falhar por \n5 ou mais, tira uma conclusão errada (por exemplo, \nacredita que uma criatura tem vulnerabilidade a \nMorte, quando na verdade tem vulnerabilidade a \nEnergia). Este uso gasta uma ação completa.\n\nIdentificar Item Amaldiçoado (DT 20). Você \npode gastar uma ação de interlúdio para estudar um \nitem amaldiçoado e identificar seus poderes ou qual \nritual o objeto contém. Você pode sofrer -2d20 no teste \npara fazê-lo como uma ação completa.\n\nIdentificar Ritual (DT 10 +5 por círculo do \nritual). Quando alguém lança um ritual, você pode \ndescobrir qual é observando seus gestos, palavras e \ncomponentes. Este uso é uma reação.\n\nInformação. Você responde dúvidas relativas ao \nOutro Lado, objetos amaldiçoados, fenômenos paranormais, runas, profecias etc. Questões simples não \nexigem ",
+      "tags": [
+        "Perícia",
+        "INT",
+        "Livro Base",
+        "Somente Treinada"
+      ]
+    },
+    {
+      "id": "skill__livro_base__reflexos",
+      "category": "skill",
+      "subCategory": "Perícia (AGI)",
+      "name": "Reflexos",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 58,
+      "element": "Nenhum",
+      "baseAttribute": "AGI",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: AGI — Você usa esta perícia para testes de resistência contra efeitos que exigem reação rápida (armadilhas, explosões) e evitar fintas.",
+      "description": "Você usa esta perícia para testes de resistência contra efeitos que exigem reação rápida (armadilhas, explosões) e evitar fintas.\n\n--- Texto da Página 58 ---\nUm personagem treinado nesta perícia possui seus \npróprios rendimentos ou, caso não trabalhe mais, \numa reserva de capital. Isso permite que você comece \ncada missão com um item adicional, além daqueles \nfornecidos pela Ordem. O item é de categoria I se \nvocê for treinado, de categoria II se você for veterano \ne de categoria III se você for expert.\nREFLEXOS (AGI)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem reação rápida, como armadilhas e \nexplosões. A DT é determina pelo efeito. Você também usa Reflexos para evitar fintas (veja Enganação).\nRELIGIÃO (PRE)\t\nTREINADA\n\nVocê possui conhecimento sobre teologia e as diversas \nreligiões do mundo.\n\nAcalmar (DT 20). Você pode usar Religião como \nDiplomacia para acalmar um personagem que esteja \nenlouquecendo.\n\nInformação. Você pode responder dúvidas relativas \na mitos, profecias, relíquias sagradas etc. A DT é 10 \npara questões simples, 20 para questões complexas \ne 30 para mistérios e enigmas.\n\nRito (Veterano, DT 20). Você realiza uma cerimônia religiosa (batizado, casamento, funeral…).\nSOBREVIVÊNCIA (INT)\n\nVocê pode se guiar em regiões selvagens e evitar \nperigos da natureza.\n\nAcampamento (Treinado). Você ",
+      "tags": [
+        "Perícia",
+        "AGI",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__religiao",
+      "category": "skill",
+      "subCategory": "Perícia (PRE)",
+      "name": "Religião",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 58,
+      "element": "Nenhum",
+      "baseAttribute": "PRE",
+      "trainedOnly": true,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: PRE | Somente Treinada — Você possui conhecimento sobre teologia e diversas religiões do mundo (acalmar com fé, informação teológica, rito).",
+      "description": "Você possui conhecimento sobre teologia e diversas religiões do mundo (acalmar com fé, informação teológica, rito).\n\n--- Texto da Página 58 ---\nUm personagem treinado nesta perícia possui seus \npróprios rendimentos ou, caso não trabalhe mais, \numa reserva de capital. Isso permite que você comece \ncada missão com um item adicional, além daqueles \nfornecidos pela Ordem. O item é de categoria I se \nvocê for treinado, de categoria II se você for veterano \ne de categoria III se você for expert.\nREFLEXOS (AGI)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem reação rápida, como armadilhas e \nexplosões. A DT é determina pelo efeito. Você também usa Reflexos para evitar fintas (veja Enganação).\nRELIGIÃO (PRE)\t\nTREINADA\n\nVocê possui conhecimento sobre teologia e as diversas \nreligiões do mundo.\n\nAcalmar (DT 20). Você pode usar Religião como \nDiplomacia para acalmar um personagem que esteja \nenlouquecendo.\n\nInformação. Você pode responder dúvidas relativas \na mitos, profecias, relíquias sagradas etc. A DT é 10 \npara questões simples, 20 para questões complexas \ne 30 para mistérios e enigmas.\n\nRito (Veterano, DT 20). Você realiza uma cerimônia religiosa (batizado, casamento, funeral…).\nSOBREVIVÊNCIA (INT)\n\nVocê pode se guiar em regiões selvagens e evitar \nperigos da natureza.\n\nAcampamento (Treinado). Você ",
+      "tags": [
+        "Perícia",
+        "PRE",
+        "Livro Base",
+        "Somente Treinada"
+      ]
+    },
+    {
+      "id": "skill__livro_base__sobrevivencia",
+      "category": "skill",
+      "subCategory": "Perícia (INT)",
+      "name": "Sobrevivência",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 58,
+      "element": "Nenhum",
+      "baseAttribute": "INT",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: INT — Você pode se guiar em regiões selvagens, evitar perigos da natureza, fazer acampamento, identificar animais e rastrear.",
+      "description": "Você pode se guiar em regiões selvagens, evitar perigos da natureza, fazer acampamento, identificar animais e rastrear.\n\n--- Texto da Página 58 ---\nUm personagem treinado nesta perícia possui seus \npróprios rendimentos ou, caso não trabalhe mais, \numa reserva de capital. Isso permite que você comece \ncada missão com um item adicional, além daqueles \nfornecidos pela Ordem. O item é de categoria I se \nvocê for treinado, de categoria II se você for veterano \ne de categoria III se você for expert.\nREFLEXOS (AGI)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem reação rápida, como armadilhas e \nexplosões. A DT é determina pelo efeito. Você também usa Reflexos para evitar fintas (veja Enganação).\nRELIGIÃO (PRE)\t\nTREINADA\n\nVocê possui conhecimento sobre teologia e as diversas \nreligiões do mundo.\n\nAcalmar (DT 20). Você pode usar Religião como \nDiplomacia para acalmar um personagem que esteja \nenlouquecendo.\n\nInformação. Você pode responder dúvidas relativas \na mitos, profecias, relíquias sagradas etc. A DT é 10 \npara questões simples, 20 para questões complexas \ne 30 para mistérios e enigmas.\n\nRito (Veterano, DT 20). Você realiza uma cerimônia religiosa (batizado, casamento, funeral…).\nSOBREVIVÊNCIA (INT)\n\nVocê pode se guiar em regiões selvagens e evitar \nperigos da natureza.\n\nAcampamento (Treinado). Você ",
+      "tags": [
+        "Perícia",
+        "INT",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "skill__livro_base__tatica",
+      "category": "skill",
+      "subCategory": "Perícia (INT)",
+      "name": "Tática",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 58,
+      "element": "Nenhum",
+      "baseAttribute": "INT",
+      "trainedOnly": true,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: INT | Somente Treinada — Você recebeu educação militar (analisar terreno em combate, planejar ação).",
+      "description": "Você recebeu educação militar (analisar terreno em combate, planejar ação).\n\n--- Texto da Página 58 ---\nUm personagem treinado nesta perícia possui seus \npróprios rendimentos ou, caso não trabalhe mais, \numa reserva de capital. Isso permite que você comece \ncada missão com um item adicional, além daqueles \nfornecidos pela Ordem. O item é de categoria I se \nvocê for treinado, de categoria II se você for veterano \ne de categoria III se você for expert.\nREFLEXOS (AGI)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem reação rápida, como armadilhas e \nexplosões. A DT é determina pelo efeito. Você também usa Reflexos para evitar fintas (veja Enganação).\nRELIGIÃO (PRE)\t\nTREINADA\n\nVocê possui conhecimento sobre teologia e as diversas \nreligiões do mundo.\n\nAcalmar (DT 20). Você pode usar Religião como \nDiplomacia para acalmar um personagem que esteja \nenlouquecendo.\n\nInformação. Você pode responder dúvidas relativas \na mitos, profecias, relíquias sagradas etc. A DT é 10 \npara questões simples, 20 para questões complexas \ne 30 para mistérios e enigmas.\n\nRito (Veterano, DT 20). Você realiza uma cerimônia religiosa (batizado, casamento, funeral…).\nSOBREVIVÊNCIA (INT)\n\nVocê pode se guiar em regiões selvagens e evitar \nperigos da natureza.\n\nAcampamento (Treinado). Você ",
+      "tags": [
+        "Perícia",
+        "INT",
+        "Livro Base",
+        "Somente Treinada"
+      ]
+    },
+    {
+      "id": "skill__livro_base__tecnologia",
+      "category": "skill",
+      "subCategory": "Perícia (INT)",
+      "name": "Tecnologia",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 58,
+      "element": "Nenhum",
+      "baseAttribute": "INT",
+      "trainedOnly": true,
+      "armorPenalty": false,
+      "requiresKit": true,
+      "summary": "Atributo: INT | Somente Treinada, Exige Kit para certos usos — Você possui conhecimento avançado de eletrônica e informática (falsificar documento digital, hackear, localizar arquivo, operar dispositivo).",
+      "description": "Você possui conhecimento avançado de eletrônica e informática (falsificar documento digital, hackear, localizar arquivo, operar dispositivo).\n\n--- Texto da Página 58 ---\nUm personagem treinado nesta perícia possui seus \npróprios rendimentos ou, caso não trabalhe mais, \numa reserva de capital. Isso permite que você comece \ncada missão com um item adicional, além daqueles \nfornecidos pela Ordem. O item é de categoria I se \nvocê for treinado, de categoria II se você for veterano \ne de categoria III se você for expert.\nREFLEXOS (AGI)\n\nVocê usa esta perícia para testes de resistência contra \nefeitos que exigem reação rápida, como armadilhas e \nexplosões. A DT é determina pelo efeito. Você também usa Reflexos para evitar fintas (veja Enganação).\nRELIGIÃO (PRE)\t\nTREINADA\n\nVocê possui conhecimento sobre teologia e as diversas \nreligiões do mundo.\n\nAcalmar (DT 20). Você pode usar Religião como \nDiplomacia para acalmar um personagem que esteja \nenlouquecendo.\n\nInformação. Você pode responder dúvidas relativas \na mitos, profecias, relíquias sagradas etc. A DT é 10 \npara questões simples, 20 para questões complexas \ne 30 para mistérios e enigmas.\n\nRito (Veterano, DT 20). Você realiza uma cerimônia religiosa (batizado, casamento, funeral…).\nSOBREVIVÊNCIA (INT)\n\nVocê pode se guiar em regiões selvagens e evitar \nperigos da natureza.\n\nAcampamento (Treinado). Você ",
+      "tags": [
+        "Perícia",
+        "INT",
+        "Livro Base",
+        "Somente Treinada",
+        "Exige Kit para certos usos"
+      ]
+    },
+    {
+      "id": "skill__livro_base__vontade",
+      "category": "skill",
+      "subCategory": "Perícia (PRE)",
+      "name": "Vontade",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 59,
+      "element": "Nenhum",
+      "baseAttribute": "PRE",
+      "trainedOnly": false,
+      "armorPenalty": false,
+      "requiresKit": false,
+      "summary": "Atributo: PRE — Você usa esta perícia para testes de resistência contra efeitos que exigem determinação mental (intimidação, rituais mentais, conjuração sob estresse).",
+      "description": "Você usa esta perícia para testes de resistência contra efeitos que exigem determinação mental (intimidação, rituais mentais, conjuração sob estresse).\n\n--- Texto da Página 59 ---\ngasta 1d4+1 ações completas. Você pode sofrer uma \npenalidade de –1d20 em seu teste para fazê-lo como \numa ação completa. Se você falhar no teste, não \npode tentar novamente até ter alguma informação \nnova que o ajude na invasão, como um nome de \nusuário ou senha. Se falhar por 5 ou mais, pode \nser rastreado pelos administradores do sistema \nque tentou invadir.\n\nUma vez que invada o sistema, você pode fazer \no que veio fazer. Para procurar uma informação \nespecífica, veja o uso localizar arquivo, abaixo. \nOutras ações, como alterar ou deletar arquivos, \ncorromper ou desativar aplicativos ou bloquear \no acesso de outros usuários, podem exigir novos \ntestes de Tecnologia, a critério do mestre.\n\nLocalizar Arquivo. Você procura um arquivo \nespecífico em um computador ou rede que possa \nacessar (se você não tiver acesso ao sistema, precisará primeiro invadi-lo; veja o uso hackear, acima). \nO tempo exigido e a DT do teste variam de acordo com o tamanho do sistema no qual você está \npesquisando: uma ação completa e DT 15 para um \ncomputador pessoal, 1d4+1 ações completas e DT\n\n20 para uma rede pequena e 1d6+2 ações completas \ne DT 25 para uma rede corporativa ou governamental. Este uso se",
+      "tags": [
+        "Perícia",
+        "PRE",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__abalado",
+      "category": "condition",
+      "subCategory": "Condição (Medo)",
+      "name": "Abalado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Medo",
+      "conditionType": "Medo",
+      "summary": "O personagem sofre –1d20 em testes.",
+      "description": "O personagem sofre –1d20 em testes. Se  ficar abalado novamente, em vez disso fica apavorado.  Condição de medo.",
+      "tags": [
+        "Condição",
+        "Medo",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__agarrado",
+      "category": "condition",
+      "subCategory": "Condição (Paralisia)",
+      "name": "Agarrado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Paralisia",
+      "summary": "O personagem fica desprevenido e imóvel, sofre –1d20 em testes de ataque e só pode atacar  com armas leves.",
+      "description": "O personagem fica desprevenido e imóvel, sofre –1d20 em testes de ataque e só pode atacar  com armas leves. Um personagem fazendo um ataque  à distância contra um alvo envolvido na manobra  agarrar tem 50% de chance de acertar o alvo errado.  Condição de paralisia.",
+      "tags": [
+        "Condição",
+        "Paralisia",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__alquebrado",
+      "category": "condition",
+      "subCategory": "Condição (Mental)",
+      "name": "Alquebrado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Mental",
+      "summary": "O custo em pontos de esforço das  habilidades e dos rituais do personagem aumenta  em +1.",
+      "description": "O custo em pontos de esforço das  habilidades e dos rituais do personagem aumenta  em +1. Condição mental.",
+      "tags": [
+        "Condição",
+        "Mental",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__apavorado",
+      "category": "condition",
+      "subCategory": "Condição (Medo)",
+      "name": "Apavorado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Medo",
+      "conditionType": "Medo",
+      "summary": "O personagem sofre -2d20 em testes  de perícia e deve fugir da fonte do medo da maneira  mais eficiente possível (mas pode parar de fazê-lo  assim que a perder de vista ou se afastar mais do que  alcance médio).",
+      "description": "O personagem sofre -2d20 em testes  de perícia e deve fugir da fonte do medo da maneira  mais eficiente possível (mas pode parar de fazê-lo  assim que a perder de vista ou se afastar mais do que  alcance médio). Se não puder, poderá agir, mas não  poderá se aproximar voluntariamente da fonte do  medo. Condição de medo.",
+      "tags": [
+        "Condição",
+        "Medo",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__asfixiado",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Asfixiado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem não pode respirar.",
+      "description": "O personagem não pode respirar. Um  personagem asfixiado pode prender a respiração  por um número de rodadas igual ao seu Vigor. Depois disso, deve fazer um teste de Fortitude por  rodada (DT 5 + 5 por teste anterior). Se falhar, cai  inconsciente e perde 1d6 PV por rodada até respirar  novamente ou morrer.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__atordoado",
+      "category": "condition",
+      "subCategory": "Condição (Mental)",
+      "name": "Atordoado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Mental",
+      "summary": "O personagem fica desprevenido e  não pode fazer ações.",
+      "description": "O personagem fica desprevenido e  não pode fazer ações. Condição mental.",
+      "tags": [
+        "Condição",
+        "Mental",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__caido",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Caído",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "Deitado no chão.",
+      "description": "Deitado no chão. O personagem sofre -2d20  em ataques corpo a corpo e seu deslocamento é  reduzido a 1,5m. Além disso, sofre –5 na Defesa  contra ataques corpo a corpo, mas recebe +5 na  Defesa contra ataques à distância.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__cego",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Cego",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem fica desprevenido e lento, não  pode fazer testes de Percepção para observar e sofre.",
+      "description": "O personagem fica desprevenido e lento, não  pode fazer testes de Percepção para observar e sofre",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__confuso",
+      "category": "condition",
+      "subCategory": "Condição (Mental)",
+      "name": "Confuso",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Mental",
+      "summary": "O personagem comporta-se de modo  aleatório.",
+      "description": "O personagem comporta-se de modo  aleatório. Role 1d6 no início de seus turnos: 1) Movimenta-se em uma direção escolhida por uma rolagem  de 1d8; 2-3) Não pode fazer ações e fica balbuciando  de forma incoerente; 4-5) Usa a arma que estiver  empunhando para atacar o ser mais próximo, ou a  si mesmo se estiver sozinho (nesse caso, apenas role  o dano); 6) A condição termina e pode agir normalmente. Condição mental.",
+      "tags": [
+        "Condição",
+        "Mental",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__debilitado",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Debilitado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem sofre -2d20 em testes  de Agilidade, Força e Vigor.",
+      "description": "O personagem sofre -2d20 em testes  de Agilidade, Força e Vigor. Se o personagem ficar  debilitado novamente, em vez disso fica inconsciente.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__desprevenido",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Desprevenido",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "Despreparado para reagir.",
+      "description": "Despreparado para reagir. O personagem sofre –5 na Defesa e –O Reflexos. Você fica  desprevenido contra inimigos que não possa perceber.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__doente",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Doente",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "Sob efeito de uma doença.",
+      "description": "Sob efeito de uma doença.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__enjoado",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Enjoado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem só pode realizar uma ação  padrão ou de movimento (não ambas) por rodada.",
+      "description": "O personagem só pode realizar uma ação  padrão ou de movimento (não ambas) por rodada.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__enlouquecendo",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Enlouquecendo",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 320,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "Se iniciar três turnos enlouquecendo na mesma cena (não necessariamente consecutivos), você fica insano — seu personagem se torna  um NPC.",
+      "description": "Se iniciar três turnos enlouquecendo na mesma cena (não necessariamente consecutivos), você fica insano — seu personagem se torna  um NPC. A condição pode ser encerrada com um  teste de Diplomacia (DT 20 +5 por vez que já tiver  sido acalmado na cena) ou por qualquer efeito que  cure pelo menos 1 de Sanidade.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__enredado",
+      "category": "condition",
+      "subCategory": "Condição (Paralisia)",
+      "name": "Enredado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Paralisia",
+      "summary": "O personagem fica lento, vulnerável e  sofre –1d20 em testes de ataque.",
+      "description": "O personagem fica lento, vulnerável e  sofre –1d20 em testes de ataque. Condição de paralisia.",
+      "tags": [
+        "Condição",
+        "Paralisia",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__envenenado",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Envenenado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "Varia de acordo com o veneno.",
+      "description": "Varia de acordo com o veneno. Pode  ser outra condição (por exemplo, fraco ou enjoado)  ou dano recorrente (por exemplo, 1d12 pontos de  dano de veneno por rodada). A descrição do veneno  determina a duração dele (caso nada seja dito, a  condição dura pela cena). Dano recorrente de condições envenenado sempre se acumula (mesmo se  as condições ou fontes que as causam forem iguais).",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__esmorecido",
+      "category": "condition",
+      "subCategory": "Condição (Mental)",
+      "name": "Esmorecido",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Mental",
+      "summary": "O personagem sofre -2d20 em testes  de Intelecto e Presença.",
+      "description": "O personagem sofre -2d20 em testes  de Intelecto e Presença. Condição mental.",
+      "tags": [
+        "Condição",
+        "Mental",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__exausto",
+      "category": "condition",
+      "subCategory": "Condição (Fadiga)",
+      "name": "Exausto",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Fadiga",
+      "summary": "O personagem fica debilitado, lento e  vulnerável.",
+      "description": "O personagem fica debilitado, lento e  vulnerável. Se ficar exausto novamente, em vez disso  fica inconsciente. Condição de fadiga.",
+      "tags": [
+        "Condição",
+        "Fadiga",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__fascinado",
+      "category": "condition",
+      "subCategory": "Condição (Mental)",
+      "name": "Fascinado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Mental",
+      "summary": "Com a atenção presa em alguma coisa.",
+      "description": "Com a atenção presa em alguma coisa.  O personagem sofre -2d20 em Percepção e não pode  fazer ações, exceto observar aquilo que o fascinou.  Qualquer ação hostil contra o personagem anula esta  condição. Balançar um ser fascinado para tirá-lo desse  estado gasta uma ação padrão. Condição mental.",
+      "tags": [
+        "Condição",
+        "Mental",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__fatigado",
+      "category": "condition",
+      "subCategory": "Condição (Fadiga)",
+      "name": "Fatigado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Fadiga",
+      "summary": "O personagem fica fraco e vulnerável.",
+      "description": "O personagem fica fraco e vulnerável. Se  o personagem ficar fatigado novamente, em vez disso  fica exausto. Condição de fadiga.",
+      "tags": [
+        "Condição",
+        "Fadiga",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__fraco",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Fraco",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem sofre –1d20 em testes de Agilidade, Força e Vigor.",
+      "description": "O personagem sofre –1d20 em testes de Agilidade, Força e Vigor. Se ficar fraco novamente, em  vez disso fica debilitado.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__frustrado",
+      "category": "condition",
+      "subCategory": "Condição (Mental)",
+      "name": "Frustrado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Mental",
+      "summary": "O personagem sofre –1d20 em testes de  Intelecto e Presença.",
+      "description": "O personagem sofre –1d20 em testes de  Intelecto e Presença. Se ficar frustrado novamente,  em vez disso fica esmorecido. Condição mental.",
+      "tags": [
+        "Condição",
+        "Mental",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__imovel",
+      "category": "condition",
+      "subCategory": "Condição (Paralisia)",
+      "name": "Imóvel",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Paralisia",
+      "summary": "Todas as formas de deslocamento do personagem são reduzidas a 0m.",
+      "description": "Todas as formas de deslocamento do personagem são reduzidas a 0m. Condição de paralisia.",
+      "tags": [
+        "Condição",
+        "Paralisia",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__inconsciente",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Inconsciente",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem fica indefeso e não  pode fazer ações, incluindo reações.",
+      "description": "O personagem fica indefeso e não  pode fazer ações, incluindo reações. Balançar um ser  para acordá-lo gasta uma ação padrão.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__indefeso",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Indefeso",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem é considerado desprevenido, mas sofre –10 na Defesa, falha automaticamente em testes de Reflexos e pode sofrer golpes  de misericórdia.",
+      "description": "O personagem é considerado desprevenido, mas sofre –10 na Defesa, falha automaticamente em testes de Reflexos e pode sofrer golpes  de misericórdia.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__lento",
+      "category": "condition",
+      "subCategory": "Condição (Paralisia)",
+      "name": "Lento",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Paralisia",
+      "summary": "Todas as formas de deslocamento do personagem são reduzidas à metade (arredonde para baixo  para o primeiro incremento de 1,5m) e ele não pode  correr ou fazer investidas.",
+      "description": "Todas as formas de deslocamento do personagem são reduzidas à metade (arredonde para baixo  para o primeiro incremento de 1,5m) e ele não pode  correr ou fazer investidas. Condição de paralisia.",
+      "tags": [
+        "Condição",
+        "Paralisia",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__machucado",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Machucado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem tem metade ou menos  de seus pontos de vida totais.",
+      "description": "O personagem tem metade ou menos  de seus pontos de vida totais.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__morrendo",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Morrendo",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "Com 0 pontos de vida.",
+      "description": "Com 0 pontos de vida. Se iniciar três  turnos morrendo na mesma cena (não necessariamente consecutivos), você morre. A condição pode  ser encerrada com um teste de Medicina (DT 20 +5  por vez que já tiver sido estabilizado na cena) ou por  efeitos específicos.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__ofuscado",
+      "category": "condition",
+      "subCategory": "Condição (Sentidos)",
+      "name": "Ofuscado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Sentidos",
+      "summary": "O personagem sofre –1d20 em testes de  ataque e de Percepção.",
+      "description": "O personagem sofre –1d20 em testes de  ataque e de Percepção. Condição de sentidos.",
+      "tags": [
+        "Condição",
+        "Sentidos",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__paralisado",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Paralisado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem fica imóvel e indefeso e  só pode realizar ações puramente mentais.",
+      "description": "O personagem fica imóvel e indefeso e  só pode realizar ações puramente mentais. Condição  de paralisia.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__pasmo",
+      "category": "condition",
+      "subCategory": "Condição (Mental)",
+      "name": "Pasmo",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Mental",
+      "summary": "O personagem não pode fazer ações.",
+      "description": "O personagem não pode fazer ações. Condição mental.",
+      "tags": [
+        "Condição",
+        "Mental",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__perturbado",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Perturbado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "Na primeira vez que isso acontece  em uma cena, você recebe um efeito de insanidade  (veja a p.",
+      "description": "Na primeira vez que isso acontece  em uma cena, você recebe um efeito de insanidade  (veja a p. 111).",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__petrificado",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Petrificado",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem fica inconsciente e  recebe resistência a dano 10.",
+      "description": "O personagem fica inconsciente e  recebe resistência a dano 10.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__sangrando",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Sangrando",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "Com um ferimento aberto.",
+      "description": "Com um ferimento aberto. No início  de seus turnos, o personagem deve fazer um teste  de Vigor (DT 20). Se passar, estabiliza e remove  essa condição. Se falhar, perde 1d6 pontos de vida  e continua sangrando. Também é possível estabilizar alguém com uma ação completa e um teste de  Medicina (DT 20).",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__surdo",
+      "category": "condition",
+      "subCategory": "Condição (Sentidos)",
+      "name": "Surdo",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Sentidos",
+      "summary": "O personagem não pode fazer testes de Percepção para ouvir e sofre -2d20 em testes de Iniciativa.",
+      "description": "O personagem não pode fazer testes de Percepção para ouvir e sofre -2d20 em testes de Iniciativa.  Além disso, é considerado em condição ruim para  lançar rituais. Condição de sentidos.",
+      "tags": [
+        "Condição",
+        "Sentidos",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__surpreendido",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Surpreendido",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "Não ciente de seus inimigos.",
+      "description": "Não ciente de seus inimigos. O  personagem fica desprevenido e não pode fazer ações.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    },
+    {
+      "id": "condition__livro_base__vulneravel",
+      "category": "condition",
+      "subCategory": "Condição (Geral)",
+      "name": "Vulnerável",
+      "bookId": "livro_base",
+      "bookTitle": "Livro Base",
+      "pageNumber": 321,
+      "element": "Nenhum",
+      "conditionType": "Geral",
+      "summary": "O personagem sofre –2 na Defesa.",
+      "description": "O personagem sofre –2 na Defesa.",
+      "tags": [
+        "Condição",
+        "Geral",
+        "Livro Base"
+      ]
+    }
+  ]
+}

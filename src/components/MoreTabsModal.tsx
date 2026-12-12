@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { getTabMetadata } from '../types/compendium';
+import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
 
 interface MoreTabsModalProps {
   visible: boolean;
@@ -34,6 +35,8 @@ export const MoreTabsModal: React.FC<MoreTabsModalProps> = ({
 }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+
+  useWebEscapeClose(visible, onClose);
 
   // Intercepta botão físico de retorno no Android
   useEffect(() => {

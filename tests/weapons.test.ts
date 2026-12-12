@@ -625,7 +625,8 @@ describe('Sistema de Armas e Modificações (weapons.ts)', () => {
     });
 
     it('Soqueira do compêndio deve suportar modificações e maldições corpo a corpo na Armaria e bloquear fogo/munição', () => {
-      const seedRaw = require('../src/data/seed/compendium_seed.json');
+      const { loadMergedCompendiumForTests } = require('./packTestHelper');
+      const seedRaw = loadMergedCompendiumForTests();
       const soqueiraEnt = (seedRaw.entities as CompendiumEntity[]).find(
         (e) => e.id === 'item__livro_base__soqueira'
       );

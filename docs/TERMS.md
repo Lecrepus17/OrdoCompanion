@@ -1,6 +1,6 @@
 # Termos de Serviço — Ordo Companion
 
-**Última atualização:** 06 de dezembro de 2026  
+**Última atualização:** 08 de dezembro de 2026  
 **Aplicativo:** Ordo Companion (Android, Web e Desktop PWA)  
 **Contato do Desenvolvedor:** `pedro.eduardo1777@gmail.com`  
 **URL Pública:** `https://ordo-companion.expo.app/terms`
@@ -12,6 +12,7 @@ Ao baixar, instalar ou utilizar o **Ordo Companion**, você concorda com os segu
 ## 1. Natureza do Aplicativo (Projeto Não Oficial de Fã)
 
 * O **Ordo Companion** é uma ferramenta digital gratuita criada por fã para auxiliar jogadores e mestres em sessões de RPG de mesa do sistema *Ordem Paranormal*.
+* A licença **GPL-3.0** do projeto aplica-se **exclusivamente ao código-fonte autoral** do aplicativo, não se estendendo a textos integrais, ilustrações, marcas ou arquivos PDF de terceiros.
 * Este aplicativo **não possui vínculo oficial, patrocínio ou afiliação** com a Jambô Editora, Cellbit ou detentores dos direitos comerciais de *Ordem Paranormal RPG*.
 * Todas as marcas registradas, nomes de sistema, livros e propriedades intelectuais mencionadas pertencem aos seus respectivos titulares.
 
@@ -28,7 +29,7 @@ Ao baixar, instalar ou utilizar o **Ordo Companion**, você concorda com os segu
 ## 3. Conteúdo do Usuário, Backups e PDFs
 
 * **Fichas, Campanhas e Homebrews:** Você é o único responsável pelo conteúdo personalizado (fichas, textos, campanhas, ameaças e itens homebrew) que cria, armazena ou compartilha por meio do aplicativo ou de salas na Mesa Virtual.
-* **Arquivos PDF:** O aplicativo permite importar e visualizar arquivos PDF pessoais localmente ou na sua própria pasta privada do Google Drive (`appDataFolder`). Você declara possuir o direito legítimo de acesso aos arquivos PDF que carregar no aplicativo. O desenvolvedor não hospeda nem distribui conteúdo protegido de terceiros de forma pública.
+* **Arquivos PDF e Packs Curados Sob Demanda:** O repositório público e o pacote do aplicativo não distribuem arquivos PDF nem o texto integral protegido dos livros. O aplicativo permite importar e visualizar arquivos PDF pessoais localmente ou na sua própria pasta privada do Google Drive (`appDataFolder`). Ao validar um PDF oficial no dispositivo, o app calcula localmente apenas hashes criptográficos (`SHA-256`) de amostras de bytes e tamanho do arquivo (nunca enviando o arquivo PDF em si) para verificar a posse legítima via servidor (`curated-book-pack`) e baixar para cache offline o pack estruturado correspondente, contando também com fallback de extração local offline. Você declara possuir o direito legítimo de acesso aos arquivos PDF que carregar no aplicativo. O desenvolvedor não hospeda nem distribui conteúdo protegido de terceiros de forma pública.
 * **Backup e Exclusão de Dados:** Embora o Ordo Companion utilize arquitetura Offline-First e recursos opcionais de sincronização no Google Drive pessoal, recomenda-se exportar periodicamente uma cópia de backup em JSON pela aba *Perfil ➔ Nuvem*. Você pode apagar todos os dados locais ou seu backup remoto no Drive a qualquer momento conforme descrito na [Política de Privacidade](https://ordo-companion.expo.app/privacy).
 
 ---

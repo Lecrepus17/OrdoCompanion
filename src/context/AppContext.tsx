@@ -17,6 +17,8 @@ import {
   CustomWeapon,
   DEFAULT_USER_PROFILE,
   DiceRollResult,
+  HorrorSceneState,
+  InvestigationBoardState,
   SavedList,
   UserProfile,
   WeaponAttackContext,
@@ -52,10 +54,12 @@ import {
 } from '../services/sync/types';
 import {
   TableCombatState,
+  TableHandout,
   TableParticipant,
   TableRollActionType,
   TableRollEvent,
   TableSceneBroadcast,
+  TableTensionTimerState,
   VirtualTableRoomConfig,
   VirtualTableRoomState,
 } from '../types/virtualTable';
@@ -66,13 +70,16 @@ import { updateCheckerService } from '../services/updates/UpdateCheckerService';
 import { RecordPreviewRequest } from '../types/recordPreview';
 import { OFFICIAL_SKILLS_LIST, SkillDefinition } from '../utils/progression';
 import {
+  buildFallbackBookPackFromPdf,
+  buildPdfPossessionProof,
+  cacheUnlockedBooksOffline,
+  fetchCuratedBookPack,
   identifyUploadedPdf,
   localPdfStorage,
+  processUnregisteredPdfWithPythonPipeline,
   requestUnlockCodeForAdminEmail,
   verifyAdminUnlockCode,
   verifyMasterUnlockPassword,
-  cacheUnlockedBooksOffline,
-  processUnregisteredPdfWithPythonPipeline,
 } from '../services/pdf/PdfAccessService';
 import { clearPdfJsCache } from '../components/PdfViewerModal';
 import { removePdfFilesFromCacheAndStorage } from '../services/pdf/PdfCacheService';
@@ -185,7 +192,17 @@ interface AppContextValue {
     attackContext?: WeaponAttackContext,
     appliedPenalties?: string[]
   ) => DiceRollResult;
-  rollFormula: (formula: string, label?: string, attackContext?: WeaponAttackContext) => DiceRollResult;
+  rollFormula: (
+    formula: string,
+    label?: string,
+    attackContext?: WeaponAttackContext,
+    rollOptions?: {
+      isSecret?: boolean;
+      whisperToUserId?: string;
+      whisperToName?: string;
+      actionType?: TableRollActionType;
+    }
+  ) => DiceRollResult;
   rollWeaponDamage: (options: WeaponDamageRollOptions) => DiceRollResult;
   clearRollHistory: () => void;
 
@@ -230,22 +247,37 @@ interface AppContextValue {
   createVirtualTable: (options: {
     title: string;
     campaignId?: string;
+    pin?: string;
+    isLocked?: boolean;
     useLocalSim?: boolean;
   }) => Promise<{ success: boolean; roomId: string; error?: string }>;
   joinVirtualTable: (options: {
     roomId: string;
     characterId?: string;
+    pin?: string;
     useLocalSim?: boolean;
   }) => Promise<{ success: boolean; error?: string }>;
   leaveVirtualTable: () => Promise<void>;
   broadcastRollToTable: (
     roll: DiceRollResult,
-    options?: { actionType?: TableRollActionType; isSecret?: boolean; details?: string }
+    options?: {
+      actionType?: TableRollActionType;
+      isSecret?: boolean;
+      whisperToUserId?: string;
+      whisperToName?: string;
+      details?: string;
+    }
   ) => Promise<void>;
   rollTableInitiative: (initiativeVal: number, customName?: string) => Promise<void>;
   advanceTableTurn: () => Promise<void>;
   clearTableCombat: () => Promise<void>;
   broadcastTableScene: (scene: TableSceneBroadcast) => Promise<void>;
+  broadcastTableHandout: (handout: Omit<TableHandout, 'id' | 'senderId' | 'senderName' | 'sentAt'>) => Promise<void>;
+  broadcastTableHorrorScene: (horrorScene: HorrorSceneState | null) => Promise<void>;
+  broadcastTableInvestigationBoard: (board: InvestigationBoardState | null) => Promise<void>;
+  broadcastTableTensionTimer: (timer: TableTensionTimerState | null) => Promise<void>;
+  setTableRoomLocked: (locked: boolean) => Promise<void>;
+  kickTableParticipant: (targetUserId: string, reason?: string) => Promise<void>;
   updateAgentInTable: (sheet: CharacterSheet) => Promise<void>;
   addMonsterToTableInitiative: (monster: {
     id: string;
@@ -282,12 +314,22 @@ interface AppContextValue {
   pdfAccessModalVisible: boolean;
   openPdfAccessModal: () => void;
   closePdfAccessModal: () => void;
+
+  // Onboarding Inicial & Busca Rápida Global (SOL-MEL-010)
+  onboardingModalVisible: boolean;
+  openOnboarding: () => void;
+  closeOnboarding: () => void;
+  quickSearchVisible: boolean;
+  openQuickSearch: () => void;
+  closeQuickSearch: () => void;
   uploadAndUnlockPdf: (input: {
     fileName: string;
     bytes?: Uint8Array;
+    blob?: Blob;
     fileSize?: number;
     fileUri?: string;
   }) => Promise<{ ok: boolean; message: string; bookId?: string }>;
+  syncCuratedBookPack: (bookId: string) => Promise<{ ok: boolean; message: string }>;
   requestAdminEmailUnlockCode: () => Promise<{
     ok: boolean;
     message: string;
@@ -463,6 +505,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setVirtualTable(state);
         if (state) {
           setTableRecentRolls(state.recentRolls || []);
+        } else {
+          setTableRecentRolls([]);
         }
       });
       const unsubTableStatus = virtualTableManager.subscribeToStatus((status, err) => {
@@ -1161,7 +1205,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const broadcastRollToTable = useCallback(
     async (
       roll: DiceRollResult,
-      options?: { actionType?: TableRollActionType; isSecret?: boolean; details?: string }
+      options?: {
+        actionType?: TableRollActionType;
+        isSecret?: boolean;
+        whisperToUserId?: string;
+        whisperToName?: string;
+        details?: string;
+      }
     ) => {
       if (virtualTableManager.getStatus() !== 'connected') return;
 
@@ -1181,6 +1231,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isCritical: roll.isCritical,
         isFumble: roll.isFumble,
         isSecret: options?.isSecret,
+        whisperToUserId: options?.whisperToUserId,
+        whisperToName: options?.whisperToName,
         details:
           options?.details ||
           (roll.appliedPenalties && roll.appliedPenalties.length > 0
@@ -1236,13 +1288,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const rollFormula = useCallback(
-    (formula: string, label?: string, attackContext?: WeaponAttackContext) => {
+    (
+      formula: string,
+      label?: string,
+      attackContext?: WeaponAttackContext,
+      rollOptions?: {
+        isSecret?: boolean;
+        whisperToUserId?: string;
+        whisperToName?: string;
+        actionType?: TableRollActionType;
+      }
+    ) => {
       const res = rollDiceFormula(formula, label, attackContext);
       setLatestRoll(res);
       setRollHistory((prev) => [res, ...prev.slice(0, 49)]);
       if (virtualTableManager.getStatus() === 'connected') {
         const isDamage = (label || '').toLowerCase().includes('dano');
-        broadcastRollToTable(res, { actionType: isDamage ? 'damage' : 'formula' }).catch(() => {});
+        broadcastRollToTable(res, {
+          actionType: rollOptions?.actionType || (isDamage ? 'damage' : 'formula'),
+          isSecret: rollOptions?.isSecret,
+          whisperToUserId: rollOptions?.whisperToUserId,
+          whisperToName: rollOptions?.whisperToName,
+        }).catch(() => {});
       }
       return res;
     },
@@ -1251,7 +1318,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Ações da Mesa Virtual
   const createVirtualTable = useCallback(
-    async (options: { title: string; campaignId?: string; useLocalSim?: boolean }) => {
+    async (options: {
+      title: string;
+      campaignId?: string;
+      pin?: string;
+      isLocked?: boolean;
+      useLocalSim?: boolean;
+    }) => {
       const masterName = userProfile.playerName || userProfile.masterName || 'Mestre';
       const masterId = userProfile.id || 'master_local';
       return await virtualTableManager.createTable({
@@ -1259,6 +1332,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         masterId,
         masterName,
         campaignId: options.campaignId,
+        pin: options.pin,
+        isLocked: options.isLocked,
         useLocalSim: options.useLocalSim,
       });
     },
@@ -1266,7 +1341,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const joinVirtualTable = useCallback(
-    async (options: { roomId: string; characterId?: string; useLocalSim?: boolean }) => {
+    async (options: { roomId: string; characterId?: string; pin?: string; useLocalSim?: boolean }) => {
       const userName = userProfile.playerName || 'Agente';
       const userId = userProfile.id || `user_${Date.now()}`;
       const charSheet = options.characterId
@@ -1279,6 +1354,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userName,
         role: 'player',
         characterSheet: charSheet,
+        pin: options.pin,
         useLocalSim: options.useLocalSim,
       });
     },
@@ -1303,6 +1379,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const broadcastTableScene = useCallback(async (scene: TableSceneBroadcast) => {
     await virtualTableManager.broadcastScene(scene);
+  }, []);
+
+  const broadcastTableHandout = useCallback(
+    async (handout: Omit<TableHandout, 'id' | 'senderId' | 'senderName' | 'sentAt'>) => {
+      const current = virtualTableManager.getCurrentParticipant();
+      const senderId = current?.userId || userProfile.id || 'master_local';
+      const senderName = current?.userName || userProfile.playerName || userProfile.masterName || 'Mestre';
+      await virtualTableManager.broadcastHandout({
+        ...handout,
+        id: `handout_${Date.now()}`,
+        senderId,
+        senderName,
+        sentAt: new Date().toISOString(),
+      });
+    },
+    [userProfile]
+  );
+
+  const broadcastTableHorrorScene = useCallback(async (horrorScene: HorrorSceneState | null) => {
+    await virtualTableManager.broadcastHorrorScene(horrorScene);
+  }, []);
+
+  const broadcastTableInvestigationBoard = useCallback(
+    async (board: InvestigationBoardState | null) => {
+      await virtualTableManager.broadcastInvestigationBoard(board);
+    },
+    []
+  );
+
+  const broadcastTableTensionTimer = useCallback(
+    async (timer: TableTensionTimerState | null) => {
+      await virtualTableManager.broadcastTensionTimer(timer);
+    },
+    []
+  );
+
+  const setTableRoomLocked = useCallback(async (locked: boolean) => {
+    await virtualTableManager.setRoomLocked(locked);
+  }, []);
+
+  const kickTableParticipant = useCallback(async (targetUserId: string, reason?: string) => {
+    await virtualTableManager.kickParticipant(targetUserId, reason);
   }, []);
 
   const updateAgentInTable = useCallback(async (sheet: CharacterSheet) => {
@@ -1563,28 +1681,180 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPdfAccessModalVisible(false);
   }, []);
 
+  // Onboarding Inicial & Busca Rápida Global (SOL-MEL-010)
+  const [onboardingModalVisible, setOnboardingModalVisible] = useState(false);
+  const openOnboarding = useCallback(() => {
+    setOnboardingModalVisible(true);
+  }, []);
+  const closeOnboarding = useCallback(() => {
+    setOnboardingModalVisible(false);
+  }, []);
+
+  const [quickSearchVisible, setQuickSearchVisible] = useState(false);
+  const openQuickSearch = useCallback(() => {
+    setQuickSearchVisible(true);
+  }, []);
+  const closeQuickSearch = useCallback(() => {
+    setQuickSearchVisible(false);
+  }, []);
+
   const uploadAndUnlockPdf = useCallback(
-    async (input: { fileName: string; bytes?: Uint8Array; fileSize?: number; fileUri?: string }) => {
+    async (input: {
+      fileName: string;
+      bytes?: Uint8Array;
+      blob?: Blob;
+      fileSize?: number;
+      fileUri?: string;
+    }) => {
       try {
         const check = await identifyUploadedPdf(input);
         if (check.matchedSignature) {
           const sig = check.matchedSignature;
-          if (input.fileUri) {
-            await localPdfStorage.savePdfOfflineFromUri(
-              sig.id,
-              sig.fileName,
-              input.fileUri,
-              input.fileSize || sig.fileSize,
-              check.sha256
-            );
-          } else if (input.bytes) {
-            await localPdfStorage.savePdfOffline(
-              sig.id,
-              sig.fileName,
-              input.bytes,
-              check.sha256
-            );
+          const hasRealFileData = Boolean(input.fileUri || input.bytes || input.blob);
+
+          if (hasRealFileData) {
+            const proofRes = await buildPdfPossessionProof({
+              bookId: sig.id,
+              fileName: input.fileName,
+              bytes: input.bytes,
+              blob: input.blob,
+              fileUri: input.fileUri || localPdfStorage.getLocalPdfFileUriSync(sig.id) || undefined,
+              fileSize: input.fileSize,
+              pageCount: check.detectedPageCount,
+            });
+
+            if (!proofRes.ok) {
+              return {
+                ok: false,
+                message: proofRes.reason,
+              };
+            }
+
+            const effectiveSha256 = proofRes.proof.fullSha256 || check.sha256;
+            if (input.fileUri) {
+              await localPdfStorage.savePdfOfflineFromUri(
+                sig.id,
+                sig.fileName,
+                input.fileUri,
+                input.fileSize || sig.fileSize,
+                effectiveSha256
+              );
+            } else if (input.bytes) {
+              await localPdfStorage.savePdfOffline(
+                sig.id,
+                sig.fileName,
+                input.bytes,
+                effectiveSha256
+              );
+            }
+
+            const fetchRes = await fetchCuratedBookPack({
+              proof: proofRes.proof,
+              ifNoneMatchPackVersion: defaultRepository.getInstalledPackVersion(sig.id),
+            });
+
+            if (fetchRes.status === 'downloaded' && fetchRes.pack) {
+              await defaultRepository.installCuratedBookPack(fetchRes.pack, {
+                method: 'pdf_upload',
+                fileName: sig.fileName,
+                sha256: proofRes.proof.fullSha256 || check.sha256,
+                localPdfStored: Boolean(
+                  input.fileUri || input.bytes || localPdfStorage.hasPdfOffline(sig.id)
+                ),
+                packSource: 'curated_pack',
+                pendingCuratedSync: false,
+                proof: proofRes.proof,
+              });
+              setVersionTick((v) => v + 1);
+              cloudSyncManager.scheduleAutoSync();
+              return {
+                ok: true,
+                message: `Livro "${sig.title}" validado e pack curado salvo offline com sucesso!`,
+                bookId: sig.id,
+              };
+            }
+
+            if (fetchRes.status === 'up_to_date') {
+              await defaultRepository.unlockBook(sig.id, {
+                method: 'pdf_upload',
+                fileName: sig.fileName,
+                sha256: proofRes.proof.fullSha256 || check.sha256,
+                localPdfStored: Boolean(
+                  input.fileUri || input.bytes || localPdfStorage.hasPdfOffline(sig.id)
+                ),
+                pendingCuratedSync: false,
+                proof: proofRes.proof,
+              });
+              setVersionTick((v) => v + 1);
+              cloudSyncManager.scheduleAutoSync();
+              return {
+                ok: true,
+                message: `Livro "${sig.title}" liberado com pack curado já atualizado offline!`,
+                bookId: sig.id,
+              };
+            }
+
+            if (defaultRepository.hasCuratedBookPack(sig.id)) {
+              await defaultRepository.unlockBook(sig.id, {
+                method: 'pdf_upload',
+                fileName: sig.fileName,
+                sha256: proofRes.proof.fullSha256 || check.sha256,
+                localPdfStored: Boolean(
+                  input.fileUri || input.bytes || localPdfStorage.hasPdfOffline(sig.id)
+                ),
+                pendingCuratedSync: fetchRes.status === 'offline_or_unavailable',
+                proof: proofRes.proof,
+              });
+              setVersionTick((v) => v + 1);
+              cloudSyncManager.scheduleAutoSync();
+              return {
+                ok: true,
+                message: `Livro "${sig.title}" liberado com pack salvo offline!`,
+                bookId: sig.id,
+              };
+            }
+
+            const catalogMeta = defaultRepository
+              .getAllCatalogBooks()
+              .find((b) => b.id === sig.id);
+            const fallbackPack = await buildFallbackBookPackFromPdf({
+              bookInfo: catalogMeta || {
+                id: sig.id,
+                title: sig.title,
+                fileName: sig.fileName,
+                pageCount: sig.pageCount,
+                toc: [],
+              },
+              fileName: input.fileName || sig.fileName,
+              bytes: input.bytes,
+              sampleBytes: proofRes.sampleBytes,
+              pageCount: proofRes.proof.pageCount || sig.pageCount,
+            });
+
+            const pendingSync = fetchRes.status === 'offline_or_unavailable';
+            await defaultRepository.installCuratedBookPack(fallbackPack, {
+              method: 'pdf_upload',
+              fileName: sig.fileName,
+              sha256: proofRes.proof.fullSha256 || check.sha256,
+              localPdfStored: Boolean(
+                input.fileUri || input.bytes || localPdfStorage.hasPdfOffline(sig.id)
+              ),
+              packSource: 'local_extractor',
+              pendingCuratedSync: pendingSync,
+              proof: proofRes.proof,
+            });
+            setVersionTick((v) => v + 1);
+            cloudSyncManager.scheduleAutoSync();
+            return {
+              ok: true,
+              message:
+                fetchRes.status === 'proof_rejected'
+                  ? `Livro "${sig.title}" liberado via extração local offline (assinatura diferente das edições registradas no servidor).`
+                  : `Livro "${sig.title}" liberado offline via extração local! Conecte-se e toque em "Sincronizar Pack" para baixar a base curada completa.`,
+              bookId: sig.id,
+            };
           }
+
           await defaultRepository.unlockBook(sig.id, {
             method: 'pdf_upload',
             fileName: sig.fileName,
@@ -1640,6 +1910,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     []
   );
+
+  const syncCuratedBookPack = useCallback(async (bookId: string) => {
+    try {
+      const unlockedRec = defaultRepository.getUnlockedBooksRecordMap()[bookId];
+      let proof = unlockedRec?.proof;
+
+      if (!proof) {
+        const localUri = localPdfStorage.getLocalPdfFileUriSync(bookId);
+        const localBytes = localUri ? null : await localPdfStorage.getPdfBytes(bookId);
+        if (localUri || (localBytes && localBytes.length > 0)) {
+          const proofRes = await buildPdfPossessionProof({
+            bookId,
+            fileUri: localUri || undefined,
+            bytes: localBytes || undefined,
+          });
+          if (proofRes.ok) {
+            proof = proofRes.proof;
+          }
+        }
+      }
+
+      if (!proof) {
+        return {
+          ok: false,
+          message:
+            'Envie o arquivo PDF local primeiro para gerar a prova criptográfica de posse e baixar o pack curado.',
+        };
+      }
+
+      const fetchRes = await fetchCuratedBookPack({
+        proof,
+        ifNoneMatchPackVersion: defaultRepository.getInstalledPackVersion(bookId),
+      });
+
+      if (fetchRes.status === 'downloaded' && fetchRes.pack) {
+        await defaultRepository.installCuratedBookPack(fetchRes.pack, {
+          packSource: 'curated_pack',
+          pendingCuratedSync: false,
+          proof,
+        });
+        setVersionTick((v) => v + 1);
+        cloudSyncManager.scheduleAutoSync();
+        return { ok: true, message: fetchRes.message };
+      }
+
+      if (fetchRes.status === 'up_to_date') {
+        await defaultRepository.unlockBook(bookId, {
+          pendingCuratedSync: false,
+          proof,
+        });
+        setVersionTick((v) => v + 1);
+        return { ok: true, message: fetchRes.message };
+      }
+
+      return { ok: false, message: fetchRes.message };
+    } catch (err: any) {
+      return {
+        ok: false,
+        message: err?.message || 'Erro ao sincronizar pack curado.',
+      };
+    }
+  }, []);
 
   const unlockWithMasterPassword = useCallback(async (password: string) => {
     const res = await verifyMasterUnlockPassword(password);
@@ -1743,7 +2075,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pdfAccessModalVisible,
       openPdfAccessModal,
       closePdfAccessModal,
+      onboardingModalVisible,
+      openOnboarding,
+      closeOnboarding,
+      quickSearchVisible,
+      openQuickSearch,
+      closeQuickSearch,
       uploadAndUnlockPdf,
+      syncCuratedBookPack,
       requestAdminEmailUnlockCode,
       verifyAdminEmailUnlockCode,
       unlockWithMasterPassword,
@@ -1838,6 +2177,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       advanceTableTurn,
       clearTableCombat,
       broadcastTableScene,
+      broadcastTableHandout,
+      broadcastTableHorrorScene,
+      broadcastTableInvestigationBoard,
+      broadcastTableTensionTimer,
+      setTableRoomLocked,
+      kickTableParticipant,
       updateAgentInTable,
       addMonsterToTableInitiative,
       saveTableConfig,
@@ -1945,6 +2290,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       advanceTableTurn,
       clearTableCombat,
       broadcastTableScene,
+      broadcastTableHandout,
+      broadcastTableHorrorScene,
+      broadcastTableInvestigationBoard,
+      broadcastTableTensionTimer,
+      setTableRoomLocked,
+      kickTableParticipant,
       updateAgentInTable,
       addMonsterToTableInitiative,
       saveTableConfig,
@@ -1963,7 +2314,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pdfAccessModalVisible,
       openPdfAccessModal,
       closePdfAccessModal,
+      onboardingModalVisible,
+      openOnboarding,
+      closeOnboarding,
+      quickSearchVisible,
+      openQuickSearch,
+      closeQuickSearch,
       uploadAndUnlockPdf,
+      syncCuratedBookPack,
       requestAdminEmailUnlockCode,
       verifyAdminEmailUnlockCode,
       unlockWithMasterPassword,

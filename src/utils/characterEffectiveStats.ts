@@ -1,4 +1,4 @@
-import compendiumSeedRaw from '../data/seed/compendium_seed.json';
+import { getRuntimeCompendiumEntityById } from '../data/compendiumRuntimeStore';
 import {
   CharacterAttack,
   CharacterAttributes,
@@ -37,9 +37,7 @@ import {
   summarizeActiveConditions,
 } from './conditionsEffects';
 
-const SEED_ENTITY_MAP = new Map<string, CompendiumEntity>(
-  ((compendiumSeedRaw as { entities?: CompendiumEntity[] }).entities || []).map((e) => [e.id, e])
-);
+// O catálogo em tempo de execução combina núcleo essencial + packs curados instalados.
 
 function normalizeStr(s?: string | null): string {
   return (s || '')
@@ -269,9 +267,9 @@ export function resolveCharacterEffectiveStats(
       return options.trackEntity;
     }
     if (options?.getEntityById) {
-      return options.getEntityById(id) || SEED_ENTITY_MAP.get(id);
+      return options.getEntityById(id) || getRuntimeCompendiumEntityById(id);
     }
-    return SEED_ENTITY_MAP.get(id);
+    return getRuntimeCompendiumEntityById(id);
   };
 
   const passiveBonusesInitial = extractPassiveAbilitySkillAndDefenseBonuses(

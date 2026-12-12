@@ -19,7 +19,12 @@ __pycache__/
 *.pyc
 .venv/
 data/raw_books.json
-data/cache/rendered_pages/
+data/packs/
+data/cache/
+data/compendium_seed.json
+data/books_pages_seed.json
+src/data/seed/compendium_seed.json
+src/data/seed/books_pages_seed.json
 public/pdfs/
 public/pdfjs/
 pdfs/

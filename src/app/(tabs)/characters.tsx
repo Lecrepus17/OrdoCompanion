@@ -90,6 +90,9 @@ import LevelUpModal from '../../components/LevelUpModal';
 import ProtectionModal, { ProtectionApplyPayload } from '../../components/ProtectionModal';
 import InterludeModal from '../../components/InterludeModal';
 import ConditionsModal from '../../components/ConditionsModal';
+import { AgentAvatar } from '../../components/AgentAvatar';
+import { SessionJournalPanel } from '../../components/SessionJournalPanel';
+import { formatAvatarSizeKb, pickAgentAvatar } from '../../utils/agentAvatar';
 import {
   evaluateMassiveDamage,
   getCalmDownDt,
@@ -2279,6 +2282,12 @@ export default function CharactersScreen() {
                   testID={`char-card-${char.id}`}
                 >
                   <View style={styles.charCardTop}>
+                    <AgentAvatar
+                      uri={char.avatarUri}
+                      name={char.name}
+                      size={44}
+                      testID={`char-list-avatar-${char.id}`}
+                    />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.charName}>{char.name}</Text>
                       <Text style={styles.charMeta}>
@@ -2685,6 +2694,84 @@ export default function CharactersScreen() {
 
             {/* Cabeçalho do Personagem */}
             <View style={styles.sectionCard}>
+              {/* Retrato do Agente (<= 40KB) */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  marginBottom: 10,
+                  paddingBottom: 10,
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.border,
+                }}
+              >
+                <AgentAvatar
+                  uri={activeChar.avatarUri}
+                  name={activeChar.name}
+                  size={56}
+                  testID="sheet-agent-avatar"
+                />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.fieldLabel}>
+                    Retrato do Agente{' '}
+                    {activeChar.avatarUri ? `(${formatAvatarSizeKb(activeChar.avatarUri)})` : '(Opcional)'}
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 7,
+                        backgroundColor: colors.primarySoft,
+                        borderWidth: 1,
+                        borderColor: colors.primary,
+                      }}
+                      onPress={async () => {
+                        const res = await pickAgentAvatar();
+                        if (res.cancelled) return;
+                        if (!res.ok || !res.dataUri) {
+                          showAlert('Retrato do Agente', res.reason || 'Não foi possível carregar o retrato.');
+                          return;
+                        }
+                        await updateActiveChar({ avatarUri: res.dataUri });
+                      }}
+                      testID="btn-pick-agent-avatar"
+                    >
+                      <Ionicons name="image-outline" size={14} color={colors.primary} />
+                      <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800' }}>
+                        {activeChar.avatarUri ? 'Trocar Retrato' : 'Escolher Retrato'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {activeChar.avatarUri ? (
+                      <TouchableOpacity
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 9,
+                          paddingVertical: 6,
+                          borderRadius: 7,
+                          borderWidth: 1,
+                          borderColor: '#EF4444',
+                        }}
+                        onPress={() => updateActiveChar({ avatarUri: undefined })}
+                        testID="btn-remove-agent-avatar"
+                      >
+                        <Ionicons name="trash-outline" size={13} color="#EF4444" />
+                        <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '700' }}>
+                          Remover
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </View>
+              </View>
+
               <View style={styles.row}>
                 <View style={{ flex: 2 }}>
                   <Text style={styles.fieldLabel}>Nome do Personagem</Text>
@@ -7283,6 +7370,22 @@ export default function CharactersScreen() {
                 placeholderTextColor={colors.textMuted}
                 value={activeChar.notes || ''}
                 onChangeText={(v) => updateActiveChar({ notes: v })}
+              />
+            </View>
+
+            <View
+              style={{
+                marginTop: 16,
+                paddingTop: 14,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+              }}
+            >
+              <SessionJournalPanel
+                logs={activeChar.sessionLogs}
+                onChangeLogs={(nextLogs) => updateActiveChar({ sessionLogs: nextLogs })}
+                contextTitle="Diário de Sessões do Agente"
+                emptyHint="Anote sessões por data, acontecimentos marcantes, pistas e NPCs ligados a este agente."
               />
             </View>
           </View>

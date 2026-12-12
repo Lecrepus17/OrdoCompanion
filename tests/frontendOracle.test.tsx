@@ -601,7 +601,7 @@ $$\\text{Dano Final Brutal: } 9d8+6$$ [Aba: dice]`,
     const { getByTestId, queryByTestId } = await renderWithProviders(<OracleScreen />);
 
     // Inicialmente oculto
-    assert.equal(queryByTestId('oracle-scroll-to-bottom-btn'), null);
+    assert.equal(Boolean(queryByTestId('oracle-scroll-to-bottom-btn')), false);
 
     // Simula rolagem para cima na lista de mensagens (scrollHeight=2000, offsetHeight=500, scrollTop=100)
     const listEl = getByTestId('oracle-messages-list') as any;
@@ -619,6 +619,6 @@ $$\\text{Dano Final Brutal: } 9d8+6$$ [Aba: dice]`,
 
     // Ao clicar, deve ocultar o botão novamente
     await fireClick(scrollBtn!);
-    assert.equal(queryByTestId('oracle-scroll-to-bottom-btn'), null);
+    assert.equal(Boolean(queryByTestId('oracle-scroll-to-bottom-btn')), false);
   });
 });

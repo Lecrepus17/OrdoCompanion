@@ -71,19 +71,10 @@ async def main() -> None:
     compendium = run_entity_pipeline()
 
     seed_dir = ROOT_DIR / "src" / "data" / "seed"
-    seed_dir.mkdir(parents=True, exist_ok=True)
-
-    comp_src = ROOT_DIR / "data" / "compendium_seed.json"
-    pages_src = ROOT_DIR / "data" / "books_pages_seed.json"
-
-    shutil.copy2(comp_src, seed_dir / "compendium_seed.json")
-    shutil.copy2(pages_src, seed_dir / "books_pages_seed.json")
-
     sync_public_pdfs()
 
-    print(f"\n[SYNC OK] Base sincronizada em {seed_dir}:")
-    print(f"  - compendium_seed.json ({compendium['stats']['totalEntities']} entidades)")
-    print(f"  - books_pages_seed.json ({compendium['stats']['totalPages']} páginas de {compendium['stats']['totalBooks']} livros)")
+    print(f"\n[SYNC OK] Núcleo livre atualizado em {seed_dir / 'core_compendium_seed.json'} e packs particionados em {ROOT_DIR / 'data' / 'packs'}:")
+    print(f"  - Total catalogado nos packs: {compendium['stats']['totalEntities']} entidades / {compendium['stats']['totalPages']} páginas de {compendium['stats']['totalBooks']} livros")
 
 
 if __name__ == "__main__":

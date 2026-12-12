@@ -390,8 +390,8 @@ NEX 99% - Máquina de Matar. Redução em IV, +2 margem de ameaça e passo de da
     });
 
     it('deve conceder exatamente 2 perícias no total para todas as 62 origens do compêndio', async () => {
-      const fs = await import('fs');
-      const seed = JSON.parse(fs.readFileSync('./src/data/seed/compendium_seed.json', 'utf8'));
+      const { loadMergedCompendiumForTests } = await import('./packTestHelper');
+      const seed = loadMergedCompendiumForTests();
       const origins = seed.entities.filter((e: any) => e.category === 'origin');
       assert.strictEqual(origins.length, 62);
 

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Stack, useRouter, type ErrorBoundaryProps } from 'expo-router';
+import React, { useEffect, useRef } from 'react';
+import { Stack, usePathname, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,14 +12,20 @@ import { AppManualModal } from '../components/AppManualModal';
 import { UpdateNotificationModal } from '../components/UpdateNotificationModal';
 import { RecordPreviewModal } from '../components/RecordPreviewModal';
 import { PdfUploadAccessModal } from '../components/PdfUploadAccessModal';
+import { OnboardingModal } from '../components/OnboardingModal';
+import { QuickSearchModal } from '../components/QuickSearchModal';
+import { hasCompletedOnboarding, shouldAutoShowOnboarding } from '../utils/onboarding';
+import { attachGlobalWebKeyboardListeners } from '../utils/webKeyboardShortcuts';
 
 // Trata fechamento e captura de sessão OAuth em popups e navegadores no web/mobile
 WebBrowser.maybeCompleteAuthSession();
 
 function RootLayoutContent() {
   const router = useRouter();
+  const pathname = usePathname();
   const { colors, theme } = useTheme();
   const {
+    ready,
     manualModalVisible,
     closeManual,
     manualInitialSection,
@@ -29,8 +35,34 @@ function RootLayoutContent() {
     recordPreview,
     closeRecordPreview,
     pdfAccessModalVisible,
+    openPdfAccessModal,
     closePdfAccessModal,
+    onboardingModalVisible,
+    openOnboarding,
+    closeOnboarding,
+    quickSearchVisible,
+    openQuickSearch,
+    closeQuickSearch,
   } = useApp();
+
+  const onboardingCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!ready || onboardingCheckedRef.current) return;
+    onboardingCheckedRef.current = true;
+    hasCompletedOnboarding()
+      .then((completed) => {
+        if (shouldAutoShowOnboarding(pathname, completed)) {
+          openOnboarding();
+        }
+      })
+      .catch(() => {});
+  }, [ready, pathname, openOnboarding]);
+
+  useEffect(() => {
+    return attachGlobalWebKeyboardListeners({
+      onQuickSearch: openQuickSearch,
+    });
+  }, [openQuickSearch]);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -168,6 +200,15 @@ function RootLayoutContent() {
       <PdfUploadAccessModal
         visible={pdfAccessModalVisible}
         onClose={closePdfAccessModal}
+      />
+      <OnboardingModal
+        visible={onboardingModalVisible}
+        onClose={closeOnboarding}
+        onOpenPdfAccess={openPdfAccessModal}
+      />
+      <QuickSearchModal
+        visible={quickSearchVisible}
+        onClose={closeQuickSearch}
       />
     </View>
   );

@@ -1,6 +1,7 @@
 import { CATEGORY_LABELS } from '../../theme';
 import { CompendiumEntity } from '../../types/compendium';
 import { RecordPreviewTarget } from '../../types/recordPreview';
+import { validateAvatarDataUri } from '../../utils/agentAvatar';
 import { RecordCardData, RecordCardExtraSection, RecordCardStat } from './types';
 
 /**
@@ -168,6 +169,35 @@ export function extractRecordCardData(
         stats: [{ label: 'Status', value: sc.isCompleted ? 'Concluída' : 'Em Andamento', highlight: true }],
         summary: sc.summary,
         description: sc.details || sc.summary || 'Cena planejada para a sessão de RPG.',
+      };
+    }
+
+    case 'character': {
+      const ch = target.character;
+      const attrs = ch.attributes || { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 };
+      const stats: RecordCardStat[] = [
+        { label: 'NEX', value: `${ch.nex}%`, highlight: true },
+        { label: 'PV', value: `${ch.pvCurrent}/${ch.pvMax}`, highlight: true },
+        ...(ch.useDeterminationPoints
+          ? [{ label: 'PD', value: `${ch.pdCurrent ?? 0}/${ch.pdMax ?? 1}` }]
+          : [
+              { label: 'PE', value: `${ch.peCurrent}/${ch.peMax}` },
+              { label: 'SAN', value: `${ch.sanCurrent}/${ch.sanMax}` },
+            ]),
+        { label: 'Patente', value: ch.rank || 'Recruta' },
+      ];
+      const avatarOk = ch.avatarUri && validateAvatarDataUri(ch.avatarUri).valid;
+      return {
+        id: ch.id,
+        name: ch.name,
+        category: 'dossie_agente',
+        categoryLabel: 'Dossiê de Agente',
+        subCategory: `${ch.rank} • Jogador: ${ch.player || 'Anônimo'}`,
+        element: ch.affinity && ch.affinity !== 'Nenhum' ? ch.affinity : undefined,
+        stats,
+        summary: `AGI ${attrs.AGI} • FOR ${attrs.FOR} • INT ${attrs.INT} • PRE ${attrs.PRE} • VIG ${attrs.VIG}`,
+        description: ch.objective || ch.appearance || ch.notes || 'Agente da Ordo Realitas em operação.',
+        avatarUri: avatarOk ? ch.avatarUri : undefined,
       };
     }
 

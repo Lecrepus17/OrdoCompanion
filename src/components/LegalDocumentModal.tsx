@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeColors, useTheme, useThemedStyles } from '../theme';
 import { LegalDocType } from '../data/legalDocs';
 import { LegalDocumentView } from './LegalDocumentView';
+import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
 
 interface LegalDocumentModalProps {
   visible: boolean;
@@ -22,6 +23,8 @@ export const LegalDocumentModal: React.FC<LegalDocumentModalProps> = ({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
+
+  useWebEscapeClose(visible, onClose);
 
   useEffect(() => {
     if (Platform.OS === 'web' || typeof document !== 'undefined' || !visible) return;

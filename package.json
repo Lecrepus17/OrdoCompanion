@@ -13,6 +13,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "extract": "python scripts/extract_all.py",
+    "packs:build": "python scripts/build_curated_packs.py",
+    "packs:upload": "node scripts/upload_curated_packs.js",
     "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
     "test:unit": "tsx --test tests/*.test.ts tests/*.test.tsx",
     "test:front": "tsx --test tests/*.test.tsx",

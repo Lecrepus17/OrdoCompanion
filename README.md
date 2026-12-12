@@ -18,7 +18,7 @@
 
   <p align="center">
     Um aplicativo multiplataforma de código aberto (Open Source) feito para mestres e investigadores de <b>Ordem Paranormal RPG</b>.<br />
-    Reúne compêndio completo dos 10 suplementos oficiais (Livro Base v1.3 + Sobrevivendo ao Horror + Arquivos Secretos), construtor de agentes com suporte a <b>Pontos de Determinação (PD)</b>, rolador oficial de dados, arsenal tático, central do mestre, criador de ameaças, mesa virtual multiplayer (VTT) e assistente de IA paranormal.
+    Reúne compêndio completo dos 11 livros oficiais (Livro Base v1.3 + Sobrevivendo ao Horror + Arquivos Secretos), construtor de agentes com suporte a <b>Pontos de Determinação (PD)</b>, rolador oficial de dados, arsenal tático, central do mestre, criador de ameaças, mesa virtual multiplayer (VTT) e assistente de IA paranormal.
   </p>
 
   <p align="center">
@@ -141,10 +141,10 @@ Toda a documentação técnica, manuais e guias do projeto estão padronizados e
 ## ✨ Principais Funcionalidades
 
 ### 📖 Compêndio Unificado & Leitor de Livros Offline
-- **10 Livros Oficiais Integrados**: Dados estruturados do *Livro Base v1.3* (com erratas oficiais), *Sobrevivendo ao Horror* e suplementos dos *Arquivos Secretos (01 a 07 e 09)*.
-- **1.708 Entidades Estruturadas**: Rituais com cálculos de dano e aprimoramentos, 59 origens, 35 trilhas, poderes de classe/gerais/paranormais, 28 Itens Amaldiçoados Especiais, Mascarados, armas, proteções, equipamentos, condições e ameaças com enigmas de medo.
-- **Núcleo Essencial Liberado por Padrão**: 3 Classes, 28 Perícias e 37 Condições do Livro Base vêm ativos imediatamente para jogar com qualquer suplemento, mantendo os arquivos PDF e demais conteúdos protegidos até o envio do PDF local.
-- **Busca Fonética & Leitor "Ver no Livro"**: Pesquisa sem acentos com ranqueamento por relevância, leitor de PDF nativo offline no Android (`react-native-pdf`) e `PDF.js` + `IndexedDB` no PC/Web cobrindo **1.271 páginas indexadas**, além de **anotações desenhadas na página** (caneta, marca-texto e borracha para tablets/stylus).
+- **11 Livros Oficiais Suportados**: Compatível com *Livro Base v1.3* (com erratas oficiais), *Sobrevivendo ao Horror* e suplementos dos *Arquivos Secretos (01 a 07, 09 e 11)*.
+- **1.768 Entidades Catalogadas em Packs Sob Demanda**: Rituais com cálculos de dano e aprimoramentos, 62 origens, 35 trilhas, poderes de classe/gerais/paranormais, Itens Amaldiçoados Especiais, Mascarados, armas, proteções, equipamentos, condições e ameaças com enigmas de medo entregues em packs curados por livro (`data/packs/<bookId>.pack.json`) fora do repositório/bundle público.
+- **Núcleo Essencial no Bundle + Prova Real de Posse do PDF**: Apenas o núcleo estrutural essencial do Livro Base (3 Classes, 28 Perícias e 37 Condições em `src/data/seed/core_compendium_seed.json`) acompanha o app por padrão. Textos integrais protegidos e arquivos PDF não são distribuídos no Git nem no bundle: ao enviar seu PDF local, o app gera uma prova criptográfica em chunks de bytes (`SHA-256`, sem enviar o PDF nem estourar RAM) para liberar e salvar em cache offline o pack curado correspondente — com fallback automático para extrator local offline.
+- **Busca Fonética & Leitor "Ver no Livro"**: Pesquisa sem acentos com ranqueamento por relevância, leitor de PDF nativo offline no Android (`react-native-pdf`) e `PDF.js` + `IndexedDB` no PC/Web cobrindo **1.389 páginas indexadas** quando desbloqueadas pelo usuário, além de **anotações desenhadas na página** (caneta, marca-texto e borracha para tablets/stylus).
 
 ### 📋 Fichas Interativas de Agentes, Pontos de Determinação (PD) & Criação Assistida
 - **Criação Assistida em 5 Etapas**: Guia passo a passo com escolha de Identidade, Origem, Classe, Atributos equilibrados e Perícias/Rituais de acordo com as regras canônicas.
@@ -172,7 +172,7 @@ Toda a documentação técnica, manuais e guias do projeto estão padronizados e
 - **Feed de Rolagens & Exportação de Sessão**: Rolagens de dados de todos os jogadores em tempo real e exportação completa do resumo da sessão.
 
 ### 🔮 G.L.I.T.C.H. — Inteligência Artificial Paranormal
-- **RAG com Consulta Profunda**: Responde dúvidas de regras e mecânicas consultando diretamente os 10 livros e as **1.708 entidades** cadastradas, com vínculo direto à ficha do agente ativo (incluindo Modo PD).
+- **RAG com Consulta Profunda**: Responde dúvidas de regras e mecânicas consultando diretamente os 11 livros e as **1.768 entidades** cadastradas, com vínculo direto à ficha do agente ativo (incluindo Modo PD).
 - **Modo Roleplay Livre vs. Compromisso com a Realidade**: Alternador rápido para escolher entre seguir o livro de regras à risca ou liberar diálogos situacionais imersivos com as **4 Relíquias** (*Magistrada*, *Deus da Morte*, *Anfitrião*, *Diabo*) e **Personagens Canônicos** (*Senhor Veríssimo*, *Arthur Cervero*, *Kian*).
 - **Voz Nativa (STT/TTS) & Múltiplos Provedores**: Suporte a ditado por microfone, leitura em voz alta e provedores **Google Gemini**, **Groq**, **OpenRouter**, **Ollama** (execução local) e **Modo Offline** heurístico/roleplay.
 
@@ -201,21 +201,21 @@ Toda a documentação técnica, manuais e guias do projeto estão padronizados e
 
 ## 📊 Estatísticas da Base de Dados
 
-Toda a base de dados do aplicativo é indexada a partir dos 10 suplementos oficiais de Ordem Paranormal RPG (incluindo o *Livro Base v1.3*):
+O catálogo completo contempla **11 livros** (*Livro Base v1.3*, *Sobrevivendo ao Horror* e *Arquivos Secretos #01 a #07, #09 e #11*). No repositório/bundle público permanecem apenas o **núcleo essencial livre** (68 registros base) e o catálogo de assinaturas; os **packs curados por livro** (`data/packs/<bookId>.pack.json`, com **1.768 entidades** e **1.389 páginas**) ficam em Storage privado e são baixados para cache offline somente após prova real de posse do PDF:
 
 | Categoria | Quantidade | Detalhes Mecânicos |
 | :--- | :---: | :--- |
 | **Rituais** | **107** | 1º ao 4º Círculo, fórmulas, elementos, execuções e aprimoramentos |
-| **Origens** | **59** | Todas as origens oficiais com perícias e poderes concedidos |
+| **Origens** | **62** | Todas as origens oficiais com perícias e poderes concedidos |
 | **Classes & Trilhas** | **4 / 35** | Combatente, Especialista, Ocultista e Sobrevivente + 35 Trilhas oficiais |
-| **Poderes** | **239** | Poderes de classe, gerais, paranormais com afinidade e Mascarados |
-| **Armas & Modificações** | **59** | Dano, crítico, alcance, categoria, espaços e modificações táticas |
-| **Equipamentos & Itens** | **346** | Itens paranormais, 28 Itens Amaldiçoados Especiais, máscaras, proteções, venenos e aliados |
+| **Poderes** | **242** | Poderes de classe, gerais, paranormais com afinidade e Mascarados |
+| **Armas & Modificações** | **60** | Dano, crítico, alcance, categoria, espaços e modificações táticas |
+| **Equipamentos & Itens** | **361** | Itens paranormais, 28 Itens Amaldiçoados Especiais, máscaras, proteções, venenos, regalias e aliados |
 | **Perícias & Condições** | **28 / 39** | Graus de treinamento e efeitos mecânicos oficiais (incl. *Enlouquecendo* e *Perturbado*) |
-| **Ameaças & Criaturas** | **186** | Fichas com VD, PV, Defesa, Presença Perturbadora e Enigmas de Medo |
-| **Capítulos & Regras** | **606** | Dossiês, sumários, erratas v1.3 e regras dos suplementos oficiais |
-| **Páginas Indexadas** | **1.271** | Páginas integrais dos 10 livros para consulta imediata no app |
-| **Total de Entidades** | **1.708** | Registros únicos validados por suíte de integridade referencial |
+| **Ameaças & Criaturas** | **191** | Fichas com VD, PV, Defesa, Presença Perturbadora e Enigmas de Medo |
+| **Capítulos & Regras** | **639** | Dossiês, sumários, erratas v1.3 e regras dos suplementos oficiais |
+| **Páginas Indexadas** | **1.389** | Páginas dos 11 livros servidas via pack curado após prova de posse do PDF |
+| **Total de Entidades (Packs)** | **1.768** | Registros únicos validados por suíte de integridade referencial (68 no núcleo base do bundle) |
 
 ---
 
@@ -276,7 +276,7 @@ npm run build:apk
 ```
 OrdoCompanion/
 ├── assets/                  # Ícones, splash screens e logotipos do app
-├── data/                    # Base de dados estruturada e indexada
+├── data/                    # Base local & packs curados (packs/ e seeds completos fora do Git)
 ├── docs/                    # Central de documentação oficial e governança
 │   ├── README.md            # Índice geral de documentos
 │   ├── MANUAL_DO_USUARIO.md # Manual completo de telas e regras
@@ -325,27 +325,35 @@ npm run test:all
 - **Web / Desktop PWA & Atualizações** (`tests/desktopPwaSupport.test.ts`, `tests/updateChecker.test.ts`, `tests/frontendUpdateNotification.test.tsx`): Manifesto PWA, Service Worker offline, higienização de `dist/pdfs/` e supressão do modal na Web.
 - **Compatibilidade Android APK & Leitor PDF** (`tests/backHandlerNavigation.test.tsx`, `tests/clipboard.test.ts`, `tests/nativePdfReader.test.tsx`, `tests/pdfAccessAndUnlock.test.tsx`): Runtime Hermes, `BackHandler`, núcleo essencial do Livro Base e anotações em PDF.
 - **IA G.L.I.T.C.H. & Suporte** (`tests/ai.test.ts`, `tests/frontendOracle.test.tsx`, `tests/supportService.test.ts`, `tests/discordRequests.test.ts`): RAG, Modo Roleplay Livre, motor offline, voz e envio seguro de relatos ao Discord.
-- **Impressão PDF & Integridade da Base** (`tests/sheetPrinter.test.ts`, `tests/databaseIntegrity.test.ts`): Fichas *Livro Base* e *Sobrevivendo ao Horror* (com PD), sanitização HTML e integridade das 1.708 entidades / 10 livros.
+- **Impressão PDF & Integridade da Base** (`tests/sheetPrinter.test.ts`, `tests/databaseIntegrity.test.ts`): Fichas *Livro Base* e *Sobrevivendo ao Horror* (com PD), sanitização HTML e integridade das 1.768 entidades / 11 livros.
 </details>
 
 ---
 
-## 📄 Pipeline de Extração de PDFs (`scripts/`)
+## 📄 Pipeline de Extração de PDFs & Packs Curados (`scripts/`)
 
-Caso você queira adicionar novos suplementos ou reprocessar os livros existentes:
+Caso você seja o mantenedor ou queira gerar packs curados localmente a partir dos seus próprios PDFs:
 
 1. Instale os pacotes Python necessários:
    ```bash
    pip install pymupdf pillow pytesseract
    ```
-2. Adicione os arquivos `.pdf` na pasta `pdfs/`.
-3. Execute o extrator automatizado com OCR:
+2. Adicione os seus arquivos `.pdf` na pasta `pdfs/` (ignorada pelo Git).
+3. Execute o extrator automatizado com OCR (que também particiona os packs em `data/packs/` e gera `src/data/seed/core_compendium_seed.json`):
    ```bash
    npm run extract
    ```
-4. Verifique a integridade da base gerada:
+4. Ou gere/re-particione os packs diretamente a partir da base extraída local:
+   ```bash
+   npm run packs:build
+   ```
+5. Verifique a integridade da base e dos packs gerados:
    ```bash
    npm run test:db
+   ```
+6. *(Mantenedor / Supabase)* Publique os packs curados para o bucket privado `curated-book-packs`:
+   ```bash
+   npm run packs:upload
    ```
 
 ---
@@ -373,15 +381,15 @@ Contribuições da comunidade são muito bem-vindas! Você pode ajudar das segui
 |---|---|---|
 | **Compilação & Tipagem** | ✅ Aprovado | `tsc --noEmit` executado com **0 erros** no TypeScript estrito. |
 | **Suíte de Testes** | ✅ Aprovado | **1.000+ testes automatizados em 78 arquivos** cobrindo regras, Modo PD, compêndio, combate, UI, PWA, Android APK, IA e VTT. |
-| **Integridade da Base** | ✅ Aprovado | 10 suplementos indexados (*Livro Base v1.3* + 9 suplementos), **1.708 entidades** catalogadas e **1.271 páginas** validadas. |
-| **Segurança & Credenciais** | ✅ Blindado | Proxy seguro em Supabase Edge Function (`support-webhook`) com assinatura HMAC e rate limit, segredos ofuscados (`obf:v1:`) e `pdfs/` excluídos do Git e do bundle Web. |
+| **Integridade da Base & Packs** | ✅ Aprovado | Núcleo essencial enxuto no bundle (`core_compendium_seed.json` com 68 entidades, 0 páginas protegidas) + 11 packs curados (`data/packs/`, 1.768 entidades, 1.389 páginas) entregues sob demanda via prova criptográfica de posse do PDF. |
+| **Segurança & Direitos Autorais** | ✅ Blindado | Proxy seguro em Supabase Edge Function (`support-webhook`) + entrega sob demanda (`curated-book-pack`) via Storage privado e prova de chunks SHA-256, segredos ofuscados (`obf:v1:`), textos protegidos e `pdfs/` excluídos do Git e do bundle Web/APK. |
 | **Pipeline de Build & Releases** | ✅ Automatizado | Scripts `npm run release`, `npm run build:pc`, `npm run deploy:web` (EAS Hosting) e `npm run build:apk` (EAS Build + GitHub Releases). |
 
 ---
 
 ## 📜 Licença
 
-Este projeto é um software livre distribuído sob os termos da licença **GNU General Public License v3.0 (GPL-3.0)**. Consulte o arquivo [LICENSE](LICENSE) para obter o texto completo da licença.
+O **código-fonte autoral** deste projeto é software livre distribuído sob os termos da licença **GNU General Public License v3.0 (GPL-3.0)** — aplicando-se **exclusivamente ao código-fonte**, scripts, testes e documentação autoral do Ordo Companion, e **não** a textos integrais, regras, marcas registradas, ilustrações ou arquivos PDF de terceiros. Consulte o arquivo [LICENSE](LICENSE) para obter o texto completo e a declaração de escopo da licença.
 
 ---
 
@@ -389,4 +397,4 @@ Este projeto é um software livre distribuído sob os termos da licença **GNU G
 
 > **Ordem Paranormal RPG** é uma marca registrada e propriedade intelectual de **Cellbit** e da **Jambô Editora**.
 >
-> Este aplicativo é um projeto de fãs, livre, de código aberto e sem fins lucrativos, criado exclusivamente como ferramenta utilitária e de apoio tático para jogadores e mestres durante as sessões de jogo. Todo o crédito pelo universo, ilustrações originais e regras do sistema pertence aos seus respectivos criadores e autores. Apoie a obra oficial adquirindo os livros na [Jambô Editora](https://jamboeditora.com.br/).
+> Este aplicativo é um projeto de fãs, livre, de código aberto (no código-fonte) e sem fins lucrativos, criado exclusivamente como ferramenta utilitária e de apoio tático para jogadores e mestres durante as sessões de jogo. O repositório público e o bundle do aplicativo **não** distribuem textos integrais protegidos nem arquivos PDF comerciais; a base curada por livro é entregue sob demanda apenas após verificação criptográfica local de posse legítima do PDF do usuário (ou extraída localmente offline do seu próprio arquivo). Todo o crédito pelo universo, ilustrações originais e regras do sistema pertence aos seus respectivos criadores e autores. Apoie a obra oficial adquirindo os livros na [Jambô Editora](https://jamboeditora.com.br/).

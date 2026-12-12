@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { CardThemeDefinition, RecordCardData } from '../../services/cardImage/types';
+import { validateAvatarDataUri } from '../../utils/agentAvatar';
 
 export interface RecordImageCardProps {
   data: RecordCardData;
@@ -57,16 +58,27 @@ export const RecordImageCard: React.FC<RecordImageCardProps> = ({
           </View>
         </View>
 
-        {/* 2. Título do Registro */}
-        <Text style={[styles.title, { color: colors.textColor }]} numberOfLines={2}>
-          {data.name || 'Registro'}
-        </Text>
+        {/* 2. Título do Registro (+ Retrato opcional do Agente) */}
+        <View style={styles.titleBlockRow}>
+          {data.avatarUri && validateAvatarDataUri(data.avatarUri).valid ? (
+            <Image
+              source={{ uri: data.avatarUri }}
+              style={[styles.cardAvatarImage, { borderColor: colors.accent }]}
+              testID="record-image-card-avatar"
+            />
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.title, { color: colors.textColor }]} numberOfLines={2}>
+              {data.name || 'Registro'}
+            </Text>
 
-        {data.subCategory && data.subCategory !== data.name && (
-          <Text style={[styles.subCategory, { color: colors.accent }]}>
-            {data.subCategory.toUpperCase()}
-          </Text>
-        )}
+            {data.subCategory && data.subCategory !== data.name && (
+              <Text style={[styles.subCategory, { color: colors.accent }]}>
+                {data.subCategory.toUpperCase()}
+              </Text>
+            )}
+          </View>
+        </View>
 
         {/* Divisória com Cor do Tema */}
         <View style={[styles.divider, { backgroundColor: colors.accent }]} />
@@ -245,6 +257,18 @@ const styles = StyleSheet.create({
   sourceText: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  titleBlockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 4,
+  },
+  cardAvatarImage: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 2,
   },
   title: {
     fontSize: 22,

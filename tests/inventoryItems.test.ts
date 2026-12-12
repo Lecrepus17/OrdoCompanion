@@ -1,7 +1,7 @@
 import './setup';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import compendiumSeedRaw from '../src/data/seed/compendium_seed.json';
+import { loadMergedCompendiumForTests } from './packTestHelper';
 import {
   buildCatalogItemFromCuratedItem,
   buildInventoryItemFromCatalogItem,
@@ -18,7 +18,7 @@ import {
 import { calculateActiveItemSkillBonuses } from '../src/utils/inventorySkills';
 import { CharacterInventoryItem, CharacterSheet, CompendiumEntity } from '../src/types/compendium';
 
-const seedEntities = ((compendiumSeedRaw as any)?.entities || []) as CompendiumEntity[];
+const seedEntities = loadMergedCompendiumForTests().entities as CompendiumEntity[];
 
 function makeDummyAgent(overrides?: Partial<CharacterSheet>): CharacterSheet {
   return {

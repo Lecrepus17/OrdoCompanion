@@ -90,6 +90,7 @@ export interface RecordCardData {
   extraSections?: RecordCardExtraSection[];
   tags?: string[];
   motto?: string;
+  avatarUri?: string;
 }
 
 export interface ExportCardOptions {

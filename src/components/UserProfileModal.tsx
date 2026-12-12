@@ -49,6 +49,7 @@ import {
 import { SupportCenterView } from './SupportCenterView';
 import { LegalDocumentModal } from './LegalDocumentModal';
 import { LegalDocType } from '../data/legalDocs';
+import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
 
 interface UserProfileModalProps {
   visible: boolean;
@@ -84,6 +85,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     setAutoSyncEnabled,
     lastSyncStats,
     openManual,
+    openOnboarding,
     checkForUpdates,
     updateInfo,
     setUpdateModalVisible,
@@ -126,6 +128,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const [dataDeletionTarget, setDataDeletionTarget] = useState<'local' | 'cloud' | null>(null);
   const [deletionStep, setDeletionStep] = useState<1 | 2>(1);
   const [isDeletingData, setIsDeletingData] = useState(false);
+
+  useWebEscapeClose(visible && !legalDocVisible && !importModalVisible && dataDeletionTarget === null, onClose);
 
   const openLegalDoc = (doc: LegalDocType) => {
     setLegalDocType(doc);
@@ -1850,6 +1854,21 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
                           <Text style={styles.legalLinkBtnText}>Termos de Serviço</Text>
                         </TouchableOpacity>
                       </View>
+
+                      <TouchableOpacity
+                        testID="profile-reopen-onboarding-btn"
+                        style={styles.legalLinkBtn}
+                        onPress={() => {
+                          onClose();
+                          openOnboarding();
+                        }}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Rever Boas-Vindas"
+                      >
+                        <Ionicons name="sparkles-outline" size={16} color={colors.primary} />
+                        <Text style={styles.legalLinkBtnText}>Rever Boas-Vindas</Text>
+                      </TouchableOpacity>
 
                       {syncAuthState.isAuthenticated && (
                         <TouchableOpacity

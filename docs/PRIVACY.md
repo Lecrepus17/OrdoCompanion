@@ -1,6 +1,6 @@
 # Política de Privacidade — Ordo Companion
 
-**Última atualização:** 06 de dezembro de 2026  
+**Última atualização:** 08 de dezembro de 2026  
 **Aplicativo:** Ordo Companion (Android, Web e Desktop PWA)  
 **Controlador e Encarregado (DPO — Art. 41 da LGPD):** Desenvolvedor independente do Ordo Companion — `pedro.eduardo1777@gmail.com`  
 **URL Pública:** `https://ordo-companion.expo.app/privacy`
@@ -35,6 +35,7 @@ Cada recurso opcional que envolve transmissão de dados pessoais ou técnicos op
 | **IA G.L.I.T.C.H. (Provedores Externos)** | Pergunta digitada/transcrita, histórico recente e resumo opcional da ficha vinculada | **Consentimento** (Art. 7º, I) | Responder dúvidas de regras ou roleplay usando provedor escolhido pelo usuário |
 | **Microfone / Voz (`RECORD_AUDIO`)** | Áudio captado pontualmente ao acionar o ditado por voz | **Consentimento** (Art. 7º, I) | Transcrição local/OS de fala para texto no G.L.I.T.C.H. |
 | **Central de Suporte & Proxy** | Título, descrição, passos, nome/contato opcional, diagnóstico técnico opcional e IP transitório em memória | **Consentimento** (Art. 7º, I) e **Legítimo Interesse** (Art. 7º, IX — proteção anti-spam) | Receber relatos de bugs/melhorias no Discord de suporte e evitar abuso/spam |
+| **Verificação de Posse de PDF (`curated-book-pack`)** | Identificador do livro, tamanho em bytes e hashes `SHA-256` de 3 amostras locais de bytes (nunca o arquivo PDF), além de IP transitório de rate limit | **Execução de funcionalidade solicitada** (Art. 7º, V) e **Legítimo Interesse** (Art. 7º, IX — proteção anti-abuso e direitos autorais) | Validar posse legítima do PDF no dispositivo do usuário para entregar o pack estruturado correspondente em cache offline |
 | **Mesa Virtual (VTT)** | Apelido na sala, código de sala e snapshot de sessão (PV/PE/SAN/PD, rolagens, iniciativa, cenas) | **Execução de funcionalidade solicitada** / **Consentimento** (Art. 7º, I e V) | Sincronização em tempo real entre participantes da mesma sala (`ORD-XXXX`) |
 
 ---

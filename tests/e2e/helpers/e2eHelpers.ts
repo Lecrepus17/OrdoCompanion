@@ -39,8 +39,7 @@ import {
   encodeAgentShareCode,
   parseAgentShareCode,
 } from '../../../src/utils/agentSharing';
-import compendiumSeedRaw from '../../../src/data/seed/compendium_seed.json';
-import dataCompendiumSeedRaw from '../../../data/compendium_seed.json';
+import { loadMergedCompendiumForTests } from '../../packTestHelper';
 
 export {
   renderWithProviders,
@@ -64,11 +63,17 @@ export interface CompendiumSeedPayload {
   entities: CompendiumEntity[];
 }
 
-export const SEED_DATA: CompendiumSeedPayload =
-  compendiumSeedRaw as unknown as CompendiumSeedPayload;
+const mergedForE2e = loadMergedCompendiumForTests();
 
-export const DATA_SEED_DATA: CompendiumSeedPayload =
-  dataCompendiumSeedRaw as unknown as CompendiumSeedPayload;
+export const SEED_DATA: CompendiumSeedPayload = {
+  books: mergedForE2e.books,
+  entities: mergedForE2e.entities,
+};
+
+export const DATA_SEED_DATA: CompendiumSeedPayload = {
+  books: mergedForE2e.books,
+  entities: mergedForE2e.entities,
+};
 
 let cachedSeedEntityMap: Map<string, CompendiumEntity> | null = null;
 

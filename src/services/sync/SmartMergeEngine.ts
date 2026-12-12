@@ -10,6 +10,7 @@ import {
   UserProfile,
 } from '../../types/compendium';
 import { DriveStoredPdfRef, MergeResult, UserDataBackupPayload } from './types';
+import { mergeSessionLogs } from '../../utils/sessionJournal';
 
 declare module './types' {
   interface UserDataBackupPayload {
@@ -75,17 +76,31 @@ export class SmartMergeEngine {
       if (loc && rem) {
         const locTime = parseDate(loc.updatedAt);
         const remTime = parseDate(rem.updatedAt);
+        const logsMerge = mergeSessionLogs(loc.sessionLogs, rem.sessionLogs);
 
         if (remTime > locTime) {
-          charMap.set(id, rem);
+          charMap.set(
+            id,
+            logsMerge.merged ? { ...rem, sessionLogs: logsMerge.merged } : rem
+          );
           hasLocalChangesToApply = true;
+          if (logsMerge.changedFromRemote) hasRemoteChangesToUpload = true;
           conflictsResolved++;
         } else if (locTime > remTime) {
-          charMap.set(id, loc);
+          charMap.set(
+            id,
+            logsMerge.merged ? { ...loc, sessionLogs: logsMerge.merged } : loc
+          );
           hasRemoteChangesToUpload = true;
+          if (logsMerge.changedFromLocal) hasLocalChangesToApply = true;
           conflictsResolved++;
         } else {
-          charMap.set(id, loc);
+          charMap.set(
+            id,
+            logsMerge.merged ? { ...loc, sessionLogs: logsMerge.merged } : loc
+          );
+          if (logsMerge.changedFromLocal) hasLocalChangesToApply = true;
+          if (logsMerge.changedFromRemote) hasRemoteChangesToUpload = true;
         }
       } else if (loc && !rem) {
         charMap.set(id, loc);
@@ -131,17 +146,31 @@ export class SmartMergeEngine {
       if (loc && rem) {
         const locTime = parseDate(loc.updatedAt);
         const remTime = parseDate(rem.updatedAt);
+        const logsMerge = mergeSessionLogs(loc.sessionLogs, rem.sessionLogs);
 
         if (remTime > locTime) {
-          campaignMap.set(id, rem);
+          campaignMap.set(
+            id,
+            logsMerge.merged ? { ...rem, sessionLogs: logsMerge.merged } : rem
+          );
           hasLocalChangesToApply = true;
+          if (logsMerge.changedFromRemote) hasRemoteChangesToUpload = true;
           conflictsResolved++;
         } else if (locTime > remTime) {
-          campaignMap.set(id, loc);
+          campaignMap.set(
+            id,
+            logsMerge.merged ? { ...loc, sessionLogs: logsMerge.merged } : loc
+          );
           hasRemoteChangesToUpload = true;
+          if (logsMerge.changedFromLocal) hasLocalChangesToApply = true;
           conflictsResolved++;
         } else {
-          campaignMap.set(id, loc);
+          campaignMap.set(
+            id,
+            logsMerge.merged ? { ...loc, sessionLogs: logsMerge.merged } : loc
+          );
+          if (logsMerge.changedFromLocal) hasLocalChangesToApply = true;
+          if (logsMerge.changedFromRemote) hasRemoteChangesToUpload = true;
         }
       } else if (loc && !rem) {
         campaignMap.set(id, loc);
@@ -474,11 +503,22 @@ export class SmartMergeEngine {
           ...base,
           driveFileId: loc.driveFileId || rem.driveFileId,
           localPdfStored: Boolean(loc.localPdfStored || rem.localPdfStored),
+          proof: base.proof || loc.proof || rem.proof,
+          packVersion: base.packVersion || loc.packVersion || rem.packVersion,
+          packSource: base.packSource || loc.packSource || rem.packSource,
+          packInstalledAt: base.packInstalledAt || loc.packInstalledAt || rem.packInstalledAt,
+          pendingCuratedSync: base.pendingCuratedSync ?? loc.pendingCuratedSync ?? rem.pendingCuratedSync,
         };
         if (!loc.driveFileId && rem.driveFileId) {
           hasLocalChangesToApply = true;
         }
         if (loc.driveFileId && !rem.driveFileId) {
+          hasRemoteChangesToUpload = true;
+        }
+        if (!loc.proof && rem.proof) {
+          hasLocalChangesToApply = true;
+        }
+        if (loc.proof && !rem.proof) {
           hasRemoteChangesToUpload = true;
         }
       } else if (loc && !rem) {

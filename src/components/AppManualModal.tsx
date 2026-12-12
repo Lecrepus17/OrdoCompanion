@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeColors, useTheme, useThemedStyles } from '../theme';
 import { MANUAL_SECTIONS, ManualFeatureItem, ManualSection, searchManual } from '../data/manualData';
+import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
 
 interface AppManualModalProps {
   visible: boolean;
@@ -37,6 +38,8 @@ export const AppManualModal: React.FC<AppManualModalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSectionId, setSelectedSectionId] = useState<string>('all');
   const [expandedFeatureIds, setExpandedFeatureIds] = useState<Record<string, boolean>>({});
+
+  useWebEscapeClose(visible, onClose);
 
   // Atualiza a seção inicial quando a modal abre
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { CardThemeDefinition, ExportCardOptions, RecordCardData } from './types';
+import { validateAvatarDataUri } from '../../utils/agentAvatar';
 
 function escapeXml(unsafe?: string | number | null): string {
   if (unsafe === null || unsafe === undefined) return '';
@@ -271,16 +272,22 @@ export function generateCardSvg(
   const sourceText = sourceAvail > 40 ? truncateText(sourceRaw, charsFor(sourceAvail, 13, 0.55)) : '';
   y += badgeH + 24;
 
-  // ---------- Título ----------
+  // ---------- Título (+ Avatar opcional do Agente) ----------
+  const hasValidAvatar = Boolean(data.avatarUri && validateAvatarDataUri(data.avatarUri).valid);
+  const avatarDiameter = 86;
+  const avatarRadius = avatarDiameter / 2;
+  const avatarCenterX = W - contentX - avatarRadius;
+  const titleAvailableW = hasValidAvatar ? innerW - avatarDiameter - 20 : innerW;
+
   let titleFontSize = 44;
-  let titleLines = wrapTextToLines(data.name || 'Registro', charsFor(innerW, titleFontSize, 0.6));
+  let titleLines = wrapTextToLines(data.name || 'Registro', charsFor(titleAvailableW, titleFontSize, 0.6));
   if (titleLines.length > 2) {
     titleFontSize = 36;
-    titleLines = wrapTextToLines(data.name || 'Registro', charsFor(innerW, titleFontSize, 0.6));
+    titleLines = wrapTextToLines(data.name || 'Registro', charsFor(titleAvailableW, titleFontSize, 0.6));
   }
   if (titleLines.length > 2) {
     titleFontSize = 30;
-    const maxC = charsFor(innerW, titleFontSize, 0.6);
+    const maxC = charsFor(titleAvailableW, titleFontSize, 0.6);
     titleLines = wrapTextToLines(data.name || 'Registro', maxC);
     if (titleLines.length > 3) {
       titleLines = [...titleLines.slice(0, 2), truncateText(titleLines.slice(2).join(' '), maxC)];
@@ -288,17 +295,21 @@ export function generateCardSvg(
   }
   const titleLineH = titleFontSize * 1.15;
   const titleStartY = y + titleFontSize * 0.85;
+  const avatarCenterY = y + avatarRadius;
   y += titleLines.length * titleLineH + 4;
 
   // ---------- Subcategoria ----------
   const hasSubCategory = Boolean(data.subCategory && data.subCategory !== data.name);
   let subCategoryY = 0;
   const subCategoryText = hasSubCategory
-    ? truncateText(data.subCategory!.toUpperCase(), charsFor(innerW, 15, 0.68))
+    ? truncateText(data.subCategory!.toUpperCase(), charsFor(titleAvailableW, 15, 0.68))
     : '';
   if (hasSubCategory) {
     subCategoryY = y + 18;
     y += 30;
+  }
+  if (hasValidAvatar) {
+    y = Math.max(y, avatarCenterY + avatarRadius + 8);
   }
 
   // ---------- Divisória ----------
@@ -406,6 +417,13 @@ export function generateCardSvg(
     <clipPath id="card-clip">
       <rect width="${W}" height="${H}" />
     </clipPath>
+    ${
+      hasValidAvatar
+        ? `<clipPath id="avatar-clip">
+      <circle cx="${avatarCenterX.toFixed(1)}" cy="${avatarCenterY.toFixed(1)}" r="${avatarRadius}" />
+    </clipPath>`
+        : ''
+    }
   </defs>
 
   <g transform="scale(${scale})" clip-path="url(#card-clip)">
@@ -450,6 +468,12 @@ export function generateCardSvg(
     ${
       hasSubCategory
         ? `<text x="${contentX + 2}" y="${subCategoryY.toFixed(1)}" fill="${colors.accent}" ${textAttrs} font-size="15" font-weight="700" letter-spacing="1" opacity="0.9">${escapeXml(subCategoryText)}</text>`
+        : ''
+    }
+    ${
+      hasValidAvatar && data.avatarUri
+        ? `<circle cx="${avatarCenterX.toFixed(1)}" cy="${avatarCenterY.toFixed(1)}" r="${avatarRadius + 3}" fill="none" stroke="${colors.accent}" stroke-width="2.5" />
+    <image href="${escapeXml(data.avatarUri)}" x="${(avatarCenterX - avatarRadius).toFixed(1)}" y="${(avatarCenterY - avatarRadius).toFixed(1)}" width="${avatarDiameter}" height="${avatarDiameter}" preserveAspectRatio="xMidYMid slice" clip-path="url(#avatar-clip)" />`
         : ''
     }
   </g>
