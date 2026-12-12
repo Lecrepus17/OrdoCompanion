@@ -380,4 +380,71 @@ describe('Desktop PC & PWA Support (SOL-MEL-001)', () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'public', 'index.html'), 'utf8');
     assert.match(indexHtml, /<meta\s+name="theme-color"/i);
   });
+
+  it('deve validar todos os assets de identidade visual do Lote 8 (SOL-MEL-011) para Expo, Web/PWA, Android e vídeo', () => {
+    const readPngDims = (relPath: string) => {
+      const fullPath = path.join(rootDir, relPath);
+      assert.ok(fs.existsSync(fullPath), `${relPath} deve existir`);
+      const buf = fs.readFileSync(fullPath);
+      return `${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}`;
+    };
+
+    // Assets Expo / App e Vídeo
+    assert.equal(readPngDims('assets/icon.png'), '1024x1024');
+    assert.equal(readPngDims('assets/adaptive-icon.png'), '1024x1024');
+    assert.equal(readPngDims('assets/splash-icon.png'), '512x512');
+    assert.equal(readPngDims('assets/favicon.png'), '192x192');
+    assert.equal(readPngDims('assets/banner.png'), '1024x576');
+    assert.equal(readPngDims('video/public/icon.png'), '1024x1024');
+    assert.equal(readPngDims('video/public/banner.png'), '1024x576');
+
+    // Splash logos nativos Android (mdpi -> xxxhdpi)
+    const androidSplashDims: Array<[string, string]> = [
+      ['mdpi', '288x288'],
+      ['hdpi', '432x432'],
+      ['xhdpi', '576x576'],
+      ['xxhdpi', '864x864'],
+      ['xxxhdpi', '1152x1152'],
+    ];
+    for (const [density, expectedDim] of androidSplashDims) {
+      assert.equal(
+        readPngDims(`android/app/src/main/res/drawable-${density}/splashscreen_logo.png`),
+        expectedDim
+      );
+    }
+
+    // Mipmaps WebP nativos Android (15 arquivos)
+    for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+      for (const variant of ['ic_launcher.webp', 'ic_launcher_round.webp', 'ic_launcher_foreground.webp']) {
+        const relPath = `android/app/src/main/res/mipmap-${density}/${variant}`;
+        const fullPath = path.join(rootDir, relPath);
+        assert.ok(fs.existsSync(fullPath), `${relPath} deve existir`);
+        const header = fs.readFileSync(fullPath).subarray(0, 12);
+        assert.equal(header.subarray(0, 4).toString('ascii'), 'RIFF', `${relPath} deve ter header RIFF`);
+        assert.equal(header.subarray(8, 12).toString('ascii'), 'WEBP', `${relPath} deve ter assinatura WEBP`);
+      }
+    }
+
+    // Cores unificadas #0A0A0C no Android colors.xml e app.json
+    const colorsXml = fs.readFileSync(
+      path.join(rootDir, 'android', 'app', 'src', 'main', 'res', 'values', 'colors.xml'),
+      'utf8'
+    );
+    assert.ok(colorsXml.includes('<color name="splashscreen_background">#0A0A0C</color>'));
+    assert.ok(colorsXml.includes('<color name="iconBackground">#0A0A0C</color>'));
+
+    const appJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'app.json'), 'utf8'));
+    assert.equal(appJson.expo.splash.backgroundColor, '#0A0A0C');
+    assert.equal(appJson.expo.android.adaptiveIcon.backgroundColor, '#0A0A0C');
+
+    // README, Service Worker v3 e UserProfileModal atualizados
+    const readme = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf8');
+    assert.ok(readme.includes('assets/banner.png'));
+
+    const sw = fs.readFileSync(path.join(rootDir, 'public', 'sw.js'), 'utf8');
+    assert.ok(sw.includes("CACHE_NAME = 'ordo-companion-pwa-v3'"));
+
+    const userProfile = fs.readFileSync(path.join(rootDir, 'src', 'components', 'UserProfileModal.tsx'), 'utf8');
+    assert.ok(userProfile.includes("require('../../assets/icon.png')"));
+  });
 });

@@ -1058,7 +1058,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
                       <View style={styles.updateCardContent}>
                         <View style={styles.updateInfoRow}>
                           <View style={styles.updateIconCircle}>
-                            <Ionicons name="hardware-chip-outline" size={20} color={colors.primary} />
+                            <Image
+                              source={require('../../assets/icon.png')}
+                              style={styles.updateAppLogo}
+                              resizeMode="cover"
+                              accessibilityLabel="Logo do Ordo Companion"
+                            />
                           </View>
                           <View style={{ flex: 1 }}>
                             <Text style={styles.updateAppName}>Ordo Companion</Text>
@@ -3014,12 +3019,17 @@ function createStyles(colors: ThemeColors) {
     updateIconCircle: {
       width: 40,
       height: 40,
-      borderRadius: 20,
-      backgroundColor: colors.primarySoft,
+      borderRadius: 10,
+      overflow: 'hidden',
+      backgroundColor: '#0A0A0C',
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: colors.primary,
+      borderColor: colors.border,
+    },
+    updateAppLogo: {
+      width: 38,
+      height: 38,
     },
     updateAppName: {
       fontSize: 14,

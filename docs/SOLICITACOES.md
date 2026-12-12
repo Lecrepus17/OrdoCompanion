@@ -68,15 +68,13 @@ npm run requests:questions
 
 ## 💡 Fila 2: Melhorias Aprovadas Aguardando Implementação (`SOL-MEL-XXX`)
 
-| ID | Origem / Protocolo | Resumo | Nível | Veredito IA | Agentes Envolvidos |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `SOL-MEL-011` | Chat Direto (`Solicitação Dev — Identidade Visual`) | Redesign 100% original do logo e ícones do Ordo Companion (substituindo o emblema atual de terceiros por arte proprietária autêntica — ex.: Brasão Tático D20 + Olho/Sigilo da Ordem, sem texto miúdo no ícone e respeitando safe zone do Android Adaptive Icon), gerando todos os assets (`assets/`, `public/` e `android/app/src/main/res/mipmap-*`) | 🟡 Médio | ✅ Recomendado | `mobile-ui-expert`, `android-apk-guardian`, `web-desktop-guardian` |
+*Nenhuma melhoria pendente na fila no momento.* *(Todas as melhorias aprovadas até `SOL-MEL-011` foram concluídas e arquivadas no Histórico.)*
 
 ---
 
 ## 🗓️ Roteiro de Execução por Sessão (Lotes de Produção)
 
-Para economizar contexto/tokens e manter validação rigorosa (`npm run typecheck` + Smart Testing Gates) em cada etapa, execute **1 lote por conversa dedicada** *(os Lotes 1, 2, 3, 4, 5 e 6 já foram concluídos e arquivados no Histórico como `SOL-ERR-HIST-17` a `20` e `SOL-MEL-HIST-15` a `20`)*:
+Para economizar contexto/tokens e manter validação rigorosa (`npm run typecheck` + Smart Testing Gates) em cada etapa, execute **1 lote por conversa dedicada** *(todos os Lotes 1 a 8 já foram concluídos e arquivados no Histórico como `SOL-ERR-HIST-17` a `20` e `SOL-MEL-HIST-15` a `25`)*:
 
 ### ✅ Lote 5 — Central do Mestre & Mesa Virtual VTT (`SOL-MEL-005` + `SOL-MEL-006`) *(Concluído em `2026-12-08` / `v1.8.0-beta.3`)*
 * **Escopo Entregue:**
@@ -97,14 +95,11 @@ Para economizar contexto/tokens e manter validação rigorosa (`npm run typechec
   * `SOL-MEL-009`: `src/utils/investigationBoard.ts` + `src/components/InvestigationBoardModal.tsx` (lista conectada em `360px` e quadro visual interativo em Tablet/PC `≥ 768px`, importação de pistas de cenas e filtragem automática de nós secretos `filterBoardForPlayers` ao espelhar no VTT) + `src/utils/tensionAudio.ts` + `src/components/TensionAndSoundModal.tsx` (Timer de Tensão com contagem regressiva ao vivo espelhada no VTT via `resolveLiveTensionRemainingSeconds`, 6 presets procedurais via Web Audio API com zero `.mp3` no APK e importação de áudio local no PC/Web).
   * `SOL-MEL-010`: `src/utils/onboarding.ts` + `src/components/OnboardingModal.tsx` (3 passos puláveis ligados a LGPD/Termos e atalho para upload de PDF em `_layout.tsx` e reabertura via `UserProfileModal.tsx`) + `src/utils/webKeyboardShortcuts.ts` + `src/utils/quickSearch.ts` + `src/components/QuickSearchModal.tsx` (`Ctrl+K`/`Cmd+K` abrindo busca global com acesso direto ao dossiê do agente e pilha LIFO `Esc` nos modais exclusivamente em `Platform.OS === 'web'`).
 
-### Lote 8 — Novo Logo Original & Identidade Visual (`SOL-MEL-011`)
-* **Escopo & Arquivos Principais:**
-  * Apresentar ao usuário 2–3 conceitos gerados (via `image-generator` / SVG vetorial) de um **logo 100% original** para o Ordo Companion, sem reutilizar artes de terceiros.
-  * Após escolha do usuário, exportar SVG master + gerar PNGs otimizados para todas as plataformas: `assets/icon.png` (1024×1024), `assets/adaptive-icon.png` (com safe zone central de 66%), `assets/splash-icon.png`, `assets/favicon.png`, `public/icon.png`, `public/icon-512.png`, `public/favicon.png` e os `mipmap-*` em `android/app/src/main/res/`.
-  * Atualizar também banner/logo completo (com tipografia **ORDO COMPANION**) para `README.md`, `UserProfileModal` / Splash e materiais promocionais (`video/`), mantendo o ícone do app limpo (apenas símbolo, sem texto ilegível em tamanho reduzido).
-* **Cuidados Obrigatórios:** Evitar texto pequeno no ícone de app (`48dp` no Android fica ilegível); validar contraste do favicon em abas claras e escuras; rodar `desktopPwaSupport.test.ts` (`manifest.json` dimensões exatas) e `npm run test:front`.
-* **Prompt para nova conversa:**
-  > `Avalie comigo e implemente o Lote 8 (SOL-MEL-011 — Novo Logo Original do Ordo Companion) conforme docs/SOLICITACOES.md, gerando prévias para escolha antes de substituir os ícones.`
+### ✅ Lote 8 — Nova Identidade Visual & Assets Multiplataforma (`SOL-MEL-011`) *(Concluído em `2026-12-12` / `v1.8.0-beta.3`)*
+* **Escopo Entregue:**
+  * Aplicação completa dos 3 conceitos aprovados pelo desenvolvedor (ícone limpo sem texto `1024×1024`, lockup vertical `ORDO COMPANION` para Splash e banner tático 16:9 `1024×576`) gerando os 30 arquivos otimizados em `assets/`, `public/`, `video/public/` e `android/app/src/main/res/` (`drawable-{mdpi..xxxhdpi}/splashscreen_logo.png` e `mipmap-{mdpi..xxxhdpi}/ic_launcher{,_round,_foreground}.webp` na *safe zone* de 66%).
+  * Unificação do fundo `#0A0A0C` em `app.json` (`splash` e `android.adaptiveIcon`) e `android/app/src/main/res/values/colors.xml` (`splashscreen_background` e `iconBackground`, eliminando o antigo `#FFFFFF`), bump de cache PWA em `public/sw.js` (`ordo-companion-pwa-v3`), banner em `README.md`, logo oficial em `UserProfileModal.tsx` (*Sistema & Atualizações*) e testes de integridade em `tests/desktopPwaSupport.test.ts`.
+  * *Nota de governança*: identidade visual baseada em adaptação de fã não-comercial do emblema da Ordo Realitas (*Ordem Paranormal* — Cellbit / Jambô Editora), já coberta pelo Aviso Legal em `README.md` e excluída do escopo GPL-3.0 em `LICENSE`.
 
 ---
 
@@ -156,6 +151,7 @@ Para economizar contexto/tokens e manter validação rigorosa (`npm run typechec
 | `SOL-MEL-HIST-22` | 💡 Melhoria | Chat Direto (`SOL-MEL-008` — Lote 7) | Retrato personalizado do agente (`agentAvatar.ts` + `AgentAvatar.tsx`, limite estrito `≤ 40KB` via Photo Picker nativo / Canvas Web, excluído de `ORDO-AG-v1:` e `snapshotFromSheet`, exibido na Ficha, VTT `SYNC_AVATAR`, `RecordPreviewModal` e Cards PNG/SVG) + Diário de Sessões datado (`sessionJournal.ts` + `SessionJournalPanel.tsx`) com mesclagem offline sem perda no `SmartMergeEngine.ts` | `2026-12-12` / `v1.8.0-beta.3` |
 | `SOL-MEL-HIST-23` | 💡 Melhoria | Chat Direto (`SOL-MEL-009` — Lote 7) | Mural visual de investigação adaptativo (`investigationBoard.ts` + `InvestigationBoardModal.tsx`: lista conectada em `360px`, quadro visual em Tablet/PC, filtro de nós secretos ao espelhar no VTT) + Timer de Tensão com contagem regressiva ao vivo no VTT (`resolveLiveTensionRemainingSeconds`) e Mesa de Som procedural enxuta sem `.mp3` no APK (`tensionAudio.ts` + `TensionAndSoundModal.tsx`) | `2026-12-12` / `v1.8.0-beta.3` |
 | `SOL-MEL-HIST-24` | 💡 Melhoria | Chat Direto (`SOL-MEL-010` — Lote 7) | Qualidade de Vida (QoL): Onboarding inicial pulável de 3 passos (`onboarding.ts` + `OnboardingModal.tsx` ligado a Privacidade/Termos e PDF em `_layout.tsx` + `UserProfileModal.tsx`) e atalhos PC/PWA (`webKeyboardShortcuts.ts` + `quickSearch.ts` + `QuickSearchModal.tsx` com `Ctrl+K`/`Cmd+K` abrindo busca global + dossiê de agentes e pilha LIFO `Esc` nos modais) | `2026-12-12` / `v1.8.0-beta.3` |
+| `SOL-MEL-HIST-25` | 💡 Melhoria | Chat Direto (`SOL-MEL-011` — Lote 8) | Nova Identidade Visual Multiplataforma: ícone limpo sem texto miúdo, lockup vertical para Splash (`66%` safe zone no Android), banner 16:9 (`assets/banner.png`), regeneração completa de `assets/`, `public/`, `video/public/` e 20 recursos nativos Android (`drawable-*` + `mipmap-*`), unificação `#0A0A0C` em `colors.xml`/`app.json`, cache-busting `sw.js` (`v3`), `README.md` e `UserProfileModal.tsx` *(adaptação de fã do emblema da Ordo Realitas — Cellbit / Jambô Editora, coberta pelo Aviso Legal)* | `2026-12-12` / `v1.8.0-beta.3` |
 
 ---
 

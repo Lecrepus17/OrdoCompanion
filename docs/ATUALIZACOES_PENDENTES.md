@@ -1,8 +1,8 @@
 # 📋 Atualizações Pendentes para o Próximo Release
 
 > **Versão Atual Publicada**: `1.8.0-beta.2` (Android `versionCode: 17`)  
-> **Versão Sugerida**: `1.8.0-beta.3` (Motivo: **Minor/Beta Increment** — Painel do Mestre com Balanceador/Escudo/Cenas de Horror/Mural de Pistas/Timer & Som, VTT com segurança reforçada e espelhamento, Retrato + Diário de Sessões, Packs Curados via Prova de PDF e QoL Onboarding + Atalhos PC)  
-> **Última Atualização**: 2026-12-12 00:25
+> **Versão Sugerida**: `1.8.0-beta.3` (Motivo: **Minor/Beta Increment** — Painel do Mestre com Balanceador/Escudo/Cenas de Horror/Mural de Pistas/Timer & Som, VTT com segurança reforçada e espelhamento, Retrato + Diário de Sessões, Packs Curados via Prova de PDF, QoL Onboarding/Atalhos PC e Nova Identidade Visual Multiplataforma)  
+> **Última Atualização**: 2026-12-12 00:40
 
 > [!IMPORTANT]
 > **Isolamento Estrito de Ciclo**: Este arquivo acumula **exclusivamente** o que for desenvolvido a partir de agora para a futura versão (`1.8.0-beta.3`). Tudo o que pertenceu à `v1.8.0-beta.2` e versões anteriores já foi exportado para `docs/RELEASE_NOTES.md` e arquivado em `docs/HISTORICO_RELEASES.md`.
@@ -18,6 +18,7 @@
 - **Retrato do Agente & Diário de Sessões (`SOL-MEL-008`)**: Foto/Avatar personalizado de até 40KB (compressão automática Web/PC e seletor nativo sem permissões invasivas no Android) exibido na Ficha, listagem, VTT e Cards PNG/SVG, além de Diário de Sessões datado por agente e campanha com mesclagem offline sem perda de anotações.
 - **Mural de Investigação, Timer de Tensão & Mesa de Som Enxuta (`SOL-MEL-009`)**: Mural de pistas, suspeitos e locais adaptativo (lista conectada no celular e quadro visual no Tablet/PC, com ocultação de segredos ao espelhar no VTT), Timer de Tensão sincronizável com contagem ao vivo na Mesa Virtual e 6 presets sonoros procedurais no PC/Web (zero `.mp3` embutidos no APK).
 - **Qualidade de Vida — Onboarding & Atalhos PC (`SOL-MEL-010`)**: Boas-vindas inicial pulável de 3 passos (operação offline, LGPD/Termos e desbloqueio via PDF) e atalhos `Ctrl+K`/`Cmd+K` (Busca Rápida global com abertura direta de dossiês) e `Esc` (pilha de fechamento de modais) no Desktop/PWA.
+- **Nova Identidade Visual Multiplataforma (`SOL-MEL-011`)**: Ícone renovado de alto contraste (sem texto ilegível em tamanho pequeno), Splash Screen com lockup vertical sobre fundo `#0A0A0C` unificado (eliminando o flash branco no Android), novo banner 16:9 no repositório/vídeo e atualização dos ícones do PWA Desktop (`sw.js` `v3`), APK Android e bloco *Sistema & Atualizações* do Perfil.
 
 ---
 
@@ -40,6 +41,10 @@
   - `src/utils/agentAvatar.ts`, `src/components/AgentAvatar.tsx`, `src/utils/sessionJournal.ts`, `src/components/SessionJournalPanel.tsx`, `src/utils/agentSharing.ts`, `src/services/sync/SmartMergeEngine.ts`, `src/app/(tabs)/characters.tsx`, `src/components/RecordPreviewModal.tsx` e `src/components/cardImage/RecordImageCard.tsx` (+ `cardDataExtractor.ts` / `svgCardRenderer.ts` / `types.ts`): Retrato `≤ 40KB` (Canvas Web / DocumentPicker Android), envio dedicado `SYNC_AVATAR` no VTT, exclusão do código `ORDO-AG-v1:`, exibição nos cards PNG/SVG e Diário de Sessões datado com merge bidirecional.
   - `src/utils/investigationBoard.ts`, `src/components/InvestigationBoardModal.tsx`, `src/utils/tensionAudio.ts`, `src/components/TensionAndSoundModal.tsx` e conectores VTT (`IVirtualTableConnector.ts`, `LocalSimTableConnector.ts`, `SupabaseTableConnector.ts`, `VirtualTableManager.ts`, `src/types/virtualTable.ts`): Mural adaptativo lista/quadro com `filterBoardForPlayers`, Timer de Tensão ao vivo (`resolveLiveTensionRemainingSeconds` via `endsAtIso`) e Mesa de Som procedural Web Audio + importação local sem `.mp3` no APK.
   - `src/utils/onboarding.ts`, `src/components/OnboardingModal.tsx`, `src/utils/quickSearch.ts`, `src/components/QuickSearchModal.tsx`, `src/utils/webKeyboardShortcuts.ts`, `src/app/_layout.tsx`, `src/components/UserProfileModal.tsx` e modais (`AppManualModal`, `LegalDocumentModal`, `MasterScreenModal`, `MoreTabsModal`, `ThemeSelectorModal`): Onboarding de 3 passos, busca rápida `Ctrl+K`/`Cmd+K` com abertura direta do dossiê de agentes e fechamento `Esc` LIFO isolado em `Platform.OS === 'web'`.
+- **Lote 8 — Nova Identidade Visual & Assets Multiplataforma (`SOL-MEL-011`)**:
+  - `assets/` (`icon.png`, `adaptive-icon.png`, `splash-icon.png`, `favicon.png`, `banner.png`), `public/` (`icon.png`, `icon-512.png`, `favicon.png`) e `video/public/` (`icon.png`, `banner.png`): Ícone limpo sem texto em `1024×1024`, Adaptive Icon dentro da *safe zone* central de `66%`, lockup vertical para Splash e banner tático 16:9.
+  - `android/app/src/main/res/` (`drawable-{mdpi..xxxhdpi}/splashscreen_logo.png`, `mipmap-{mdpi..xxxhdpi}/ic_launcher{,_round,_foreground}.webp` e `values/colors.xml`) + `app.json`: Regeneração dos 20 arquivos nativos e unificação do fundo para `#0A0A0C` (substituindo `#FFFFFF` em `splashscreen_background` e `#000000`).
+  - `public/sw.js`, `README.md` e `src/components/UserProfileModal.tsx`: Bump de `CACHE_NAME` para `ordo-companion-pwa-v3`, exibição de `assets/banner.png` no README e uso do novo ícone no bloco *Sistema & Atualizações*.
 
 ### 🐛 Correções de Bugs (Fixes)
 - Proteção contra escalação indevida de `role: 'master'` em conectores VTT e sanitização de `pinHash` antes de sincronizações `SYNC_FULL`.
@@ -51,6 +56,7 @@
 - `tests/lote5MasterAndVtt.test.tsx`: Testes de integração de UI para `MasterScreen` e `TableScreen` validados integralmente junto ao `npm run typecheck` e `npm run test:front`.
 - `tests/curatedBookPacks.test.ts`, `tests/packTestHelper.ts`, `tests/setup.ts` e `scripts/test_database_integrity.py`: Cobertura ponta a ponta da governança autoral, isolamento do bundle (`core_compendium_seed.json`), geração de prova 3×64KB (Web Blob, Android `fileUri` e Hermes sem `TextEncoder`), segurança da Edge Function `curated-book-pack`, integridade dos 11 packs (1.768 entidades / 1.389 páginas), preservação no `SmartMergeEngine` e limpeza LGPD.
 - `tests/horrorScenes.test.ts`, `tests/agentAvatarAndJournal.test.ts`, `tests/investigationBoardAndTension.test.ts` e `tests/lote7Frontend.test.tsx`: Cobertura completa do Lote 7 (Perseguição/Furtividade e espelhamento VTT, Avatar `≤ 40KB` + exclusão de `ORDO-AG-v1:` + Cards + Diário + SmartMerge, Mural de Pistas + Timer ao vivo `resolveLiveTensionRemainingSeconds` + zero áudio pesado em `assets/` + Onboarding + atalhos `Ctrl+K`/`Esc` e renderização/interação dos modais e telas).
+- `tests/desktopPwaSupport.test.ts`: Novo teste validando dimensões exatas, assinaturas PNG/RIFF-WEBP, *safe zone* e configurações `#0A0A0C` / `sw.js` `v3` de todos os assets do Lote 8 (`SOL-MEL-011`).
 
 ---
 

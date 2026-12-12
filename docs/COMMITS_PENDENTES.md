@@ -12,6 +12,10 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ Lote 8 — Nova Identidade Visual & Assets Multiplataforma (`SOL-MEL-011` / `v1.8.0-beta.3`):
+- **Título**: `feat(brand,assets): aplica nova identidade visual, banner e icones multiplataforma (SOL-MEL-011)`
+- **Resumo**: Regenera todos os ícones limpos (`1024`/`512`/`192`), Adaptive Icon (`66%` *safe zone*), lockup vertical de Splash e banner 16:9 (`assets/`, `public/` e `video/public/`), atualiza os 20 recursos nativos Android (`drawable-*/splashscreen_logo.png` e `mipmap-*/ic_launcher*.webp`), unifica `#0A0A0C` em `colors.xml` e `app.json`, incrementa `CACHE_NAME` em `public/sw.js` (`v3`), aplica banner no `README.md` e logo em `UserProfileModal.tsx`, adiciona validação em `tests/desktopPwaSupport.test.ts` e atualiza a governança.
+
 ### ✅ Lotes 5, 6 e 7 — Central do Mestre, VTT, Packs Curados GPL-3.0, Cenas SH, Avatar/Diário, Mural & QoL (`v1.8.0-beta.3`):
 - **Título**: `feat(master,vtt,packs,qol): conclui lotes 5, 6 e 7 para v1.8.0-beta.3`
 - **Resumo**: Consolida **Lote 5** (`SOL-MEL-005`/`006`: balanceador de encontros NEX × VD, Escudo do Mestre offline e segurança/PIN/sussurros/handouts no VTT), **Lote 6** (`SOL-ERR-004`: escopo GPL-3.0, remoção dos seeds protegidos do repositório/bundle, packs curados sob demanda com prova SHA-256 3×64KB e Edge Function `curated-book-pack`) e **Lote 7** (`SOL-MEL-007` a `010`: rastreador *Sobrevivendo ao Horror*, retrato `≤ 40KB` + Diário de Sessões, Mural de Investigação adaptativo + Timer ao vivo/Som procedural, Onboarding de 3 passos e atalhos `Ctrl+K`/`Esc`), além da estabilização de rolagem em `oracle.tsx` / `frontendOracle.test.tsx`.

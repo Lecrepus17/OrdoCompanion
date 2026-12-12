@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="assets/icon.png" alt="Ordo Companion Logo" width="128" height="128" style="border-radius: 28px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);" />
+  <img src="assets/banner.png" alt="Ordo Companion — Compêndio, Fichas Assistidas e G.L.I.T.C.H (IA)" width="760" style="max-width: 100%; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.55);" />
 
   # Ordo Companion
   ### O Grimório Tático Definitivo, Compêndio e Ficha Interativa para Ordem Paranormal RPG
