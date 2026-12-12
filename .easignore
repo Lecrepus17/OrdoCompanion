@@ -47,6 +47,11 @@ public/pdfjs/
 *.pdf
 data/raw_books.json
 data/cache/
+data/packs/
+data/compendium_seed.json
+data/books_pages_seed.json
+src/data/seed/compendium_seed.json
+src/data/seed/books_pages_seed.json
 
 # Development and documentation folders not needed for EAS Build
 docs/
@@ -55,6 +60,9 @@ scripts/
 .github/
 .agents/
 .vscode/
+video/
+supabase/.temp/
+.venv/
 __pycache__/
 *.pyc
 
