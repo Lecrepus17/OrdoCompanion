@@ -12,6 +12,17 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ 1. Preparação da Release v1.8.0-beta.3 (versionCode 18):
+```bash
+git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(release): prepara versao v1.8.0-beta.3 (versionCode 18)" \
+  -m "- Atualiza versao em package.json, app.json e version.json para 1.8.0-beta.3" \
+  -m "- Incrementa android.versionCode para 18 em app.json" \
+  -m "- Gera docs/RELEASE_NOTES.md e arquiva notas da v1.8.0-beta.3 em docs/HISTORICO_RELEASES.md" \
+  -m "- Reseta docs/ATUALIZACOES_PENDENTES.md para o proximo ciclo e atualiza docs/COMMITS_PENDENTES.md"
+git tag v1.8.0-beta.3
+```
+
 ### ✅ Lote 8 — Nova Identidade Visual & Assets Multiplataforma (`SOL-MEL-011` / `v1.8.0-beta.3`):
 - **Título**: `feat(brand,assets): aplica nova identidade visual, banner e icones multiplataforma (SOL-MEL-011)`
 - **Resumo**: Regenera todos os ícones limpos (`1024`/`512`/`192`), Adaptive Icon (`66%` *safe zone*), lockup vertical de Splash e banner 16:9 (`assets/`, `public/` e `video/public/`), atualiza os 20 recursos nativos Android (`drawable-*/splashscreen_logo.png` e `mipmap-*/ic_launcher*.webp`), unifica `#0A0A0C` em `colors.xml` e `app.json`, incrementa `CACHE_NAME` em `public/sw.js` (`v3`), aplica banner no `README.md` e logo em `UserProfileModal.tsx`, adiciona validação em `tests/desktopPwaSupport.test.ts` e atualiza a governança.
