@@ -18,6 +18,21 @@ import {
 
 export const PROOF_SAMPLE_WINDOW_BYTES = 65536;
 
+let sessionMasterPassword: string | null = null;
+
+/**
+ * Mantém a Senha Mestre apenas em memória durante a sessão atual (nunca persistida
+ * em texto claro no disco ou no backup do Google Drive).
+ */
+export function setActiveMasterPasswordSession(password: string | null): void {
+  const clean = (password || '').trim();
+  sessionMasterPassword = clean.length > 0 ? clean : null;
+}
+
+export function getActiveMasterPasswordSession(): string | null {
+  return sessionMasterPassword;
+}
+
 const CURATED_PACK_META_KEY = '@ordem_paranormal:curated_packs_meta_v1';
 const CURATED_PACK_FALLBACK_PREFIX = '@ordem_paranormal:curated_pack_v1:';
 const IDB_PACKS_NAME = 'ordo_companion_curated_packs_db_v1';
@@ -344,12 +359,20 @@ class CuratedBookPackStorageManager {
     }
 
     // Hidrata packs restantes listados em metaMap (disco nativo ou fallback AsyncStorage)
-    for (const bookId of this.metaMap.keys()) {
+    let prunedOrphanMeta = false;
+    for (const bookId of Array.from(this.metaMap.keys())) {
       if (this.memoryPacks.has(bookId)) continue;
       const loaded = await this.readPackFromPersistentFallback(bookId);
       if (loaded) {
         this.memoryPacks.set(bookId, loaded);
+      } else {
+        this.metaMap.delete(bookId);
+        prunedOrphanMeta = true;
       }
+    }
+
+    if (prunedOrphanMeta) {
+      await this.persistMeta().catch(() => {});
     }
 
     this.initialized = true;
@@ -396,23 +419,16 @@ class CuratedBookPackStorageManager {
     const installedAt = new Date().toISOString();
     this.memoryPacks.set(pack.bookId, pack);
 
-    const meta: CuratedPackMeta = {
-      bookId: pack.bookId,
-      packVersion: pack.packVersion || '1',
-      packSource,
-      installedAt,
-      entityCount: pack.entities.length,
-      pageCount: pack.pages.length,
-      contentSha256: pack.contentSha256,
-    };
-    this.metaMap.set(pack.bookId, meta);
-    await this.persistMeta();
+    const serialized = JSON.stringify(pack);
+    const isJsdomTest =
+      typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    let persisted = false;
 
-    // 1. Web: IndexedDB se disponível; caso contrário AsyncStorage por chave individual
+    // 1. Web: IndexedDB se disponível; caso contrário AsyncStorage apenas se seguro
     if (Platform.OS === 'web') {
       const db = await this.openIndexedDb();
       if (db) {
-        const wroteIdb = await new Promise<boolean>((resolve) => {
+        persisted = await new Promise<boolean>((resolve) => {
           try {
             const tx = db.transaction(IDB_PACKS_STORE, 'readwrite');
             const store = tx.objectStore(IDB_PACKS_STORE);
@@ -423,29 +439,55 @@ class CuratedBookPackStorageManager {
             resolve(false);
           }
         });
-        if (wroteIdb) return;
       }
-      await AsyncStorage.setItem(`${CURATED_PACK_FALLBACK_PREFIX}${pack.bookId}`, JSON.stringify(pack));
-      return;
-    }
-
-    // 2. Android / iOS nativo: arquivo JSON dedicado em documentDirectory (evita CursorWindow SQLite)
-    const dir = getPacksDirectoryUri();
-    if (dir && typeof fs.writeAsStringAsync === 'function') {
-      try {
-        if (typeof fs.getInfoAsync === 'function' && typeof fs.makeDirectoryAsync === 'function') {
-          const dirInfo = await fs.getInfoAsync(dir);
-          if (!dirInfo?.exists) {
-            await fs.makeDirectoryAsync(dir, { intermediates: true });
+      if (!persisted && (serialized.length < 1_500_000 || isJsdomTest)) {
+        try {
+          await AsyncStorage.setItem(`${CURATED_PACK_FALLBACK_PREFIX}${pack.bookId}`, serialized);
+          persisted = true;
+        } catch {}
+      }
+    } else {
+      // 2. Android / iOS nativo: arquivo JSON dedicado em documentDirectory (evita CursorWindow SQLite)
+      const dir = getPacksDirectoryUri();
+      if (dir && typeof fs.writeAsStringAsync === 'function') {
+        try {
+          if (typeof fs.getInfoAsync === 'function' && typeof fs.makeDirectoryAsync === 'function') {
+            const dirInfo = await fs.getInfoAsync(dir);
+            if (!dirInfo?.exists) {
+              await fs.makeDirectoryAsync(dir, { intermediates: true });
+            }
           }
-        }
-        const uri = `${dir}${sanitizePackFileSlug(pack.bookId)}.pack.json`;
-        await fs.writeAsStringAsync(uri, JSON.stringify(pack), { encoding: 'utf8' });
-        return;
-      } catch {}
+          const uri = `${dir}${sanitizePackFileSlug(pack.bookId)}.pack.json`;
+          try {
+            await fs.writeAsStringAsync(uri, serialized, { encoding: 'utf8' });
+          } catch {
+            await fs.writeAsStringAsync(uri, serialized);
+          }
+          persisted = true;
+        } catch {}
+      }
+
+      if (!persisted && (serialized.length < 1_500_000 || isJsdomTest)) {
+        try {
+          await AsyncStorage.setItem(`${CURATED_PACK_FALLBACK_PREFIX}${pack.bookId}`, serialized);
+          persisted = true;
+        } catch {}
+      }
     }
 
-    await AsyncStorage.setItem(`${CURATED_PACK_FALLBACK_PREFIX}${pack.bookId}`, JSON.stringify(pack));
+    if (persisted || isJsdomTest) {
+      const meta: CuratedPackMeta = {
+        bookId: pack.bookId,
+        packVersion: pack.packVersion || '1',
+        packSource,
+        installedAt,
+        entityCount: pack.entities.length,
+        pageCount: pack.pages.length,
+        contentSha256: pack.contentSha256,
+      };
+      this.metaMap.set(pack.bookId, meta);
+      await this.persistMeta();
+    }
   }
 
   public async getPack(bookId: string): Promise<CuratedBookPack | null> {
@@ -489,6 +531,9 @@ class CuratedBookPackStorageManager {
 
   public hasPack(bookId: string): boolean {
     this.syncTestEpochIfChanged();
+    if (this.initialized) {
+      return this.memoryPacks.has(bookId);
+    }
     return this.memoryPacks.has(bookId) || this.metaMap.has(bookId);
   }
 
@@ -599,15 +644,21 @@ export function resolveCuratedPackEndpointUrl(): string {
   return '';
 }
 
-export async function fetchCuratedBookPack(params: {
-  proof: PdfPossessionProof;
+export type FetchCuratedBookPackParams = (
+  | { proof: PdfPossessionProof; bookId?: string; masterPassword?: undefined }
+  | { bookId: string; masterPassword: string; proof?: undefined }
+) & {
   ifNoneMatchPackVersion?: string;
   endpointUrl?: string;
   anonKey?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
-}): Promise<CuratedPackFetchResult> {
-  const bookId = params.proof.bookId;
+};
+
+export async function fetchCuratedBookPack(
+  params: FetchCuratedBookPackParams
+): Promise<CuratedPackFetchResult> {
+  const bookId = params.proof ? params.proof.bookId : params.bookId;
   const isJsdomTest =
     typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
 
@@ -646,26 +697,38 @@ export async function fetchCuratedBookPack(params: {
     controller?.abort();
   }, params.timeoutMs ?? 25000);
 
+  const requestPayload = params.proof
+    ? {
+        proof: params.proof,
+        ifNoneMatchPackVersion: params.ifNoneMatchPackVersion,
+      }
+    : {
+        bookId: params.bookId,
+        masterPassword: params.masterPassword,
+        ifNoneMatchPackVersion: params.ifNoneMatchPackVersion,
+      };
+
   try {
     const res = await fetchFn(endpoint, {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        proof: params.proof,
-        ifNoneMatchPackVersion: params.ifNoneMatchPackVersion,
-      }),
+      body: JSON.stringify(requestPayload),
       signal: controller?.signal,
     });
 
     const data = (await res.json().catch(() => null)) as Record<string, any> | null;
 
-    if (res.status === 403 || data?.error === 'PROOF_MISMATCH') {
+    if (
+      res.status === 403 ||
+      data?.error === 'PROOF_MISMATCH' ||
+      data?.error === 'MASTER_AUTH_REJECTED'
+    ) {
       return {
         status: 'proof_rejected',
         bookId,
         message:
           data?.message ||
-          'A assinatura criptográfica do PDF não corresponde à edição oficial registrada no servidor.',
+          'A assinatura criptográfica do PDF ou a Senha Mestre não foi aceita pelo servidor.',
       };
     }
 

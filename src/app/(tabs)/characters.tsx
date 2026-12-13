@@ -104,6 +104,10 @@ import {
 import { InterludeCalculationResult } from '../../utils/interlude';
 import { encodeAgentShareCode, formatAgentSummary } from '../../utils/agentSharing';
 import {
+  findUnresolvedCharacterEntityRefs,
+  parseFallbackEntityRef,
+} from '../../utils/pendingPackEntities';
+import {
   OFFICIAL_SKILLS_LIST,
   SkillDefinition,
   applyCanonicalSkillGrant,
@@ -185,6 +189,8 @@ export default function CharactersScreen() {
     equipCatalogItemToCharacter,
     entities,
     getEntityById,
+    catalogBooks,
+    openPdfAccessModal,
     rollSkillTest,
     rollFormula,
     rollWeaponDamage,
@@ -2253,6 +2259,10 @@ export default function CharactersScreen() {
               const cls = getEntityById(char.classId);
               const orig = getEntityById(char.originId);
               const trk = getEntityById(char.trackId);
+              const origFallback =
+                !orig && char.originId ? parseFallbackEntityRef(char.originId, catalogBooks) : null;
+              const trkFallback =
+                !trk && char.trackId ? parseFallbackEntityRef(char.trackId, catalogBooks) : null;
               const cardStats = resolveCharacterEffectiveStats(char, { getEntityById });
               const def = cardStats.totalDef;
 
@@ -2293,8 +2303,8 @@ export default function CharactersScreen() {
                       <Text style={styles.charMeta}>
                         {char.nex === 0 && (char.survivorStage || isSurvivorClass(cls?.name || char.classId))
                           ? `NEX 0% • ${getSurvivorStage(char)}º Estágio`
-                          : `NEX {char.nex}%`} • {char.rank} • {cls?.name || 'Sem Classe'}{' '}
-                        {trk ? `(${trk.name})` : ''} • {orig?.name || 'Sem Origem'}
+                          : `NEX ${char.nex}%`} • {char.rank} • {cls?.name || 'Sem Classe'}{' '}
+                        {trk ? `(${trk.name})` : trkFallback ? `(${trkFallback.displayName})` : ''} • {orig?.name || origFallback?.displayName || 'Sem Origem'}
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -2484,6 +2494,14 @@ export default function CharactersScreen() {
   const originObj = getEntityById(activeChar.originId);
   const classObj = getEntityById(activeChar.classId);
   const trackObj = getEntityById(activeChar.trackId);
+  const originFallback =
+    !originObj && activeChar.originId
+      ? parseFallbackEntityRef(activeChar.originId, catalogBooks)
+      : null;
+  const trackFallback =
+    !trackObj && activeChar.trackId
+      ? parseFallbackEntityRef(activeChar.trackId, catalogBooks)
+      : null;
 
   return (
     <View style={styles.container}>
@@ -2952,7 +2970,9 @@ export default function CharactersScreen() {
                   delayLongPress={DEFAULT_LONG_PRESS_DELAY}
                 >
                   <Text style={styles.fieldLabel}>Origem</Text>
-                  <Text style={styles.selectorValue}>{originObj?.name || 'Escolher Origem'}</Text>
+                  <Text style={styles.selectorValue}>
+                    {originObj?.name || originFallback?.displayName || 'Escolher Origem'}
+                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -3004,7 +3024,9 @@ export default function CharactersScreen() {
                   delayLongPress={DEFAULT_LONG_PRESS_DELAY}
                 >
                   <Text style={styles.fieldLabel}>Trilha</Text>
-                  <Text style={styles.selectorValue}>{trackObj?.name || 'Escolher Trilha'}</Text>
+                  <Text style={styles.selectorValue}>
+                    {trackObj?.name || trackFallback?.displayName || 'Escolher Trilha'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -6058,8 +6080,13 @@ export default function CharactersScreen() {
             {(() => {
               const allAbs = activeChar.abilities || [];
               const allEids = activeChar.entityIds || [];
+              const unresolvedRefs = findUnresolvedCharacterEntityRefs(
+                activeChar,
+                getEntityById,
+                catalogBooks
+              );
 
-              if (allAbs.length === 0 && allEids.length === 0) {
+              if (allAbs.length === 0 && allEids.length === 0 && unresolvedRefs.totalMissingCount === 0) {
                 return (
                   <Text style={styles.emptyHint}>
                     Nenhuma habilidade ou ritual adicionado ainda. Toque em "Vincular do Compêndio" ou "Criar Manual".
@@ -6075,6 +6102,8 @@ export default function CharactersScreen() {
                 cost?: string;
                 description: string;
                 isEntity: boolean;
+                isFromEntityIds: boolean;
+                isPendingPack?: boolean;
                 categoryGroup: 'class_power' | 'paranormal_power' | 'ritual' | 'general';
                 element?: string;
                 ritualEntity?: Partial<CompendiumEntity> & {
@@ -6095,8 +6124,25 @@ export default function CharactersScreen() {
                   .trim();
 
               allEids.forEach((eid) => {
+                if (!eid || seenIds.has(eid)) return;
                 const ent = getEntityById(eid);
-                if (!ent || seenIds.has(eid)) return;
+                if (!ent) {
+                  const fallbackRef = parseFallbackEntityRef(eid, catalogBooks);
+                  seenIds.add(eid);
+                  const fallbackNameKey = normUnifiedKey(fallbackRef.displayName);
+                  if (fallbackNameKey) seenNames.add(fallbackNameKey);
+                  unifiedList.push({
+                    id: eid,
+                    name: fallbackRef.displayName,
+                    originText: `Pack pendente • ${fallbackRef.bookTitle}`,
+                    description: `Esta habilidade está salva na ficha, mas o pack curado de ${fallbackRef.bookTitle} ainda não foi sincronizado neste aparelho. Sincronize o pack para restaurar a descrição completa e os bônus automáticos.`,
+                    isEntity: false,
+                    isFromEntityIds: true,
+                    isPendingPack: true,
+                    categoryGroup: fallbackRef.categoryGroup,
+                  });
+                  return;
+                }
                 seenIds.add(eid);
                 const nameKey = normUnifiedKey(ent.name);
                 if (nameKey) seenNames.add(nameKey);
@@ -6119,6 +6165,7 @@ export default function CharactersScreen() {
                   originText: `${ent.subCategory} • ${ent.bookTitle}`,
                   description: ent.summary || ent.description,
                   isEntity: true,
+                  isFromEntityIds: true,
                   categoryGroup: group,
                   element: ent.element,
                   ritualEntity: ent.category === 'ritual' ? ent : undefined,
@@ -6166,6 +6213,7 @@ export default function CharactersScreen() {
                   cost: ab.cost,
                   description: ab.description,
                   isEntity: Boolean(matchedEnt),
+                  isFromEntityIds: false,
                   categoryGroup: group,
                   element: matchedEnt?.element || extractedElem,
                   ritualEntity:
@@ -6188,6 +6236,10 @@ export default function CharactersScreen() {
 
               const renderCard = (item: UnifiedAbility) => {
                 const openAbilityPreview = () => {
+                  if (item.isPendingPack) {
+                    openPdfAccessModal();
+                    return;
+                  }
                   if (item.isEntity) {
                     openEntityPreview(item.id);
                   } else {
@@ -6269,7 +6321,7 @@ export default function CharactersScreen() {
                       <TouchableOpacity
                         onPress={(e) => {
                           e.stopPropagation?.();
-                          if (item.isEntity) {
+                          if (item.isFromEntityIds) {
                             updateActiveChar({
                               entityIds: activeChar.entityIds.filter((x) => x !== item.id),
                             });
@@ -6399,6 +6451,47 @@ export default function CharactersScreen() {
 
               return (
                 <View style={{ gap: 14 }}>
+                  {unresolvedRefs.totalMissingCount > 0 && (
+                    <View
+                      testID="sheet-pending-packs-banner"
+                      style={{
+                        backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                        borderWidth: 1,
+                        borderColor: '#F59E0B',
+                        borderRadius: 10,
+                        padding: 12,
+                        gap: 8,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                        <Ionicons name="cloud-download-outline" size={18} color="#F59E0B" />
+                        <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: colors.text }}>
+                          {unresolvedRefs.totalMissingCount} habilidade(s)/vínculo(s) deste agente dependem de packs ainda não sincronizados neste aparelho (
+                          {unresolvedRefs.affectedBookTitles.join(', ')}). Nenhum dado foi perdido — sincronize para restaurar textos completos e bônus.
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        testID="btn-sheet-sync-pending-packs"
+                        style={{
+                          alignSelf: 'flex-start',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                          backgroundColor: '#F59E0B',
+                          paddingHorizontal: 12,
+                          paddingVertical: 7,
+                          borderRadius: 8,
+                        }}
+                        onPress={openPdfAccessModal}
+                      >
+                        <Ionicons name="sync-outline" size={14} color="#111827" />
+                        <Text style={{ color: '#111827', fontSize: 12, fontWeight: '800' }}>
+                          Sincronizar Packs
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
                   {/* SEÇÃO 1: PODERES DE CLASSE */}
                   {classPowers.length > 0 && (
                     <View>

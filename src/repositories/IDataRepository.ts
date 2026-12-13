@@ -53,6 +53,7 @@ export interface IDataRepository {
   removeCuratedBookPack(bookId: string): Promise<void>;
   hasCuratedBookPack(bookId: string): boolean;
   getInstalledPackVersion(bookId: string): string | undefined;
+  getBooksNeedingCuratedPackSync(): UnlockedBookRecord[];
   registerDynamicPdfBook(
     book: BookWithPages,
     entities: CompendiumEntity[],

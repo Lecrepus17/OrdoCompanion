@@ -62,19 +62,111 @@ npm run requests:questions
 
 ## 🐛 Fila 1: Erros Validados Aguardando Correção (`SOL-ERR-XXX`)
 
-*Nenhum erro pendente na fila no momento.* *(Todos os erros triados até `SOL-ERR-004` foram resolvidos e arquivados no Histórico.)*
+1. **`SOL-ERR-001` — Armadura dos Couraças ausente no Compêndio e na Armaria/Assistente de Proteções**
+   * **Origem**: Discord `#erros` • `@Sperotto` • `#ORD-70563K` • ID `1581352736635621560` *(unificado com `SOL-MEL-002`)*
+   * **Nível / Prioridade / Lote**: 🟡 Médio • ⭐ Recomendado de Alto Valor • **Lote 11**
+   * **Causa Raiz**: O texto oficial existe em `data/books_pages_seed.json` (*Arquivos Secretos #03*, p. 115, embutido em `rule__arquivos_secretos_03__mais_itens_112`), mas `scripts/parse_entities.py` (`1665-1671`) exige cabeçalho em caixa alta + `CATEGORIA ...` e não extraiu a entidade; além disso, `src/utils/protections.ts` (`OFFICIAL_PROTECTIONS`) e `src/components/ProtectionModal.tsx` (`946-1072`) usam lista hardcoded sem suporte a `spaces: 0`, dispensa de proficiência, elemento nativo `Sangue`, RD elemental (`Sangue 10`), vulnerabilidade (`Morte`) ou bônus semanal `+10..+20`.
+   * **Plano**: Extrair `item__arquivos_secretos_03__armaduras_dos_couracas` em `scripts/parse_entities.py` e reconstruir/publicar `data/packs/arquivos_secretos_03.pack.json` (respeitando governança autoral do Lote 6 — sem expor no `core_compendium_seed.json`); expandir `src/utils/protections.ts`, `src/utils/inventoryItems.ts` e `src/components/ProtectionModal.tsx` para suportar essas mecânicas retrocompatíveis quando `arquivos_secretos_03` estiver desbloqueado.
+
+2. **`SOL-ERR-002` — Leitor PDF no Web e App PC (PWA) piscando em loop infinito**
+   * **Origem**: Discord `#erros` • `@Sperotto` • `#ORD-701477` • ID `1581353237636718703`
+   * **Nível / Prioridade / Lote**: 🟡 Médio • 🚨 Crítico / Obrigatório • **Lote 9 (restante)**
+   * **Causa Raiz**: Em `src/components/PdfViewerModal.tsx` (`277-545`) + `src/utils/pdfUrl.ts` (`203-217`, `240-245`), na Web `getRenderedPdfPageUrl()` retorna URL `/api/pdf-page?...` que falha em host estático/PWA → `onError` seta `error = true` → monta `<canvas>` e renderiza PDF.js → ao concluir (`378-382`), chama `setError(false)`, desmontando `<canvas>` e remontando `<Image>` em loop infinito. Secundariamente, `React.memo` de `PdfScrollPageItem` quebra por closures inline, `pageAspect`/`itemTotalHeight` oscila, `pdf_page` limpa canvas/`setCanvasReady(false)` e `pdf_native` remonta `<iframe>` via `key`.
+   * **Plano**: Separar estado `useClientPdfJs` de `error` e priorizar PDF.js local quando o PDF estiver no IndexedDB/blob na Web; remover `setError(false)` pós-render; estabilizar memoização de `PdfScrollPageItem` e tolerância de `pageAspect`; evitar limpar canvas visível em `pdf_page` e evitar remontagem de `<iframe>` em `pdf_native`, preservando `src/components/pdf/NativePdfReader.native.tsx` intocado no APK.
+
+3. **`SOL-ERR-004` — Mesa Virtual (VTT): Mestre vê sempre "1 online" e não enxerga jogadores**
+   * **Origem**: Discord `#erros` • `@Sperotto` • `#ORD-1524VU` • ID `1581358253986816083`
+   * **Nível / Prioridade / Lote**: 🟡 Médio • 🚨 Crítico / Obrigatório • **Lote 10**
+   * **Causa Raiz**: `DEFAULT_USER_PROFILE.id` (`src/types/compendium.ts:861-862`) é hardcoded como `'user_local_1'` em todos os dispositivos. Em `src/context/AppContext.tsx` (`1329`, `1346`), Mestre e jogadores entram no canal com o mesmo `userId = 'user_local_1'`, colidindo na chave de Presence em `src/services/virtualTable/SupabaseTableConnector.ts` (`125`, `138-160`, `199`) e quebrando também Expulsar, Sussurro, Trava de Sala e `isAuthorizedMasterEvent`; adicionalmente, `VirtualTableManager.ts` (`530-537`) faz fallback silencioso para `LocalSimTableConnector` sem indicar na UI.
+   * **Plano**: Gerar/migrar UUID único persistente por dispositivo (`expo-crypto`) em `OfflineDataRepository.ts` substituindo `'user_local_1'` (com proteção em `SmartMergeEngine.ts` para não regredir via backup antigo); corrigir `presence` `sync`/`leave` em `SupabaseTableConnector.ts` iterando todas as entradas por chave e marcando ausentes como `isOnline: false`; exibir badge `Online (Realtime)` vs `Simulação Local` em `src/app/(tabs)/table.tsx` e adicionar teste de regressão em `tests/virtualTable.test.ts`.
+
+4. **`SOL-ERR-005` — Combatente NEX 30%→35% (Grau de Treinamento): UX explicativa e gap de INT**
+   * **Origem**: Discord `#erros` • `@Sperotto` • `#ORD-1810DM` • ID `1581407336189137031`
+   * **Nível / Prioridade / Lote**: 🟢 Baixo • ⚠️ Com Ressalvas / ⭐ Recomendado de Alto Valor • **Lote 12**
+   * **Ressalva Canônica (*Livro Base* p. 36 e p. 49)**: **NÃO** liberar perícias destreinadas (`+0`) em NEX 35%/70% — *Grau de Treinamento* promove exclusivamente perícias em que o agente já é Treinado (`+5 → +10` em 35%; `2 + INT` para Combatente). Só apareceu `Atletismo` na ficha do usuário porque era a única em `degree === 5`.
+   * **Plano**: Em `src/components/LevelUpModal.tsx` (`3791-3811`), exibir explicação clara da regra canônica e alerta orientando conferir a aba Perícias quando `eligibleSkills.length < quota`, adicionar optional chaining `character.skills?.[sk.name]`, corrigir o gap canônico real ao aumentar `INT` nos marcos NEX 20/50/80/95% (concedendo escolha de `+1` perícia treinada nova) e cobrir em `tests/levelUpModal.test.tsx`.
+
+5. **`SOL-ERR-006` — Categoria de armas na ficha/PDF, retorno ao index ao salvar no Web e vínculos na Armaria**
+   * **Origem**: Discord `#erros` • `@Sperotto` • `#ORD-7571KL` • ID `1581415397842747495`
+   * **Nível / Prioridade / Lote**: 🟡 Médio • 🚨 Crítico / Obrigatório • **Lote 11**
+   * **Causa Raiz**: Quatro falhas confirmadas: (a) corrida `window.history.back()` → `popstate` em `src/app/(tabs)/characters.tsx` (`217-235`, risco similar em `master.tsx:248-267`) expulsa para a lista de agentes ao fechar `WeaponEditorModal`/`ItemEditorModal`/`PdfViewerModal` no Web; (b) `calculateWeaponStats` (`src/utils/weapons.ts:964-974`) soma `+1` em vez de `+2` na 1ª maldição (*LB* p. 154), `isGeneralEquipmentInventoryItem` (`src/utils/inventoryItems.ts:3558`) aplica *Remendão* a armas `itemType: 'geral'`, `PrintSheetModal.tsx` (`509-511`) exibe categoria bruta divergindo de `sheetPrinter.ts`, edição no Inventário abre `ItemEditorModal` dessincronizando da Armaria e `syncCharacterWithCustomWeapon` ignora itens sem `customWeaponId`/ataques legados; (c) aba Ataques (`characters.tsx:5131-5345`) não exibe categoria; (d) cards de `weapons.tsx` (`736-1014`) não mostram agentes vinculados.
+   * **Plano**: Corrigir listener `popstate` verificando `event.state?.screen` apenas em `Platform.OS === 'web'`; corrigir regra da 1ª maldição (`+2`) e filtro de *Remendão*; alinhar `PrintSheetModal.tsx`, rotear edição de armas vinculadas no Inventário para `WeaponEditorModal` e sincronizar ataques legados; exibir badge `Cat.` na aba Ataques e chips compactos de agentes vinculados nos cards da Armaria.
 
 ---
 
 ## 💡 Fila 2: Melhorias Aprovadas Aguardando Implementação (`SOL-MEL-XXX`)
 
-*Nenhuma melhoria pendente na fila no momento.* *(Todas as melhorias aprovadas até `SOL-MEL-011` foram concluídas e arquivadas no Histórico.)*
+1. **`SOL-MEL-001` — G.L.I.T.C.H.: modo diálogo curto entre 2 Relíquias/Personagens**
+   * **Origem**: Discord `#melhorias` • `@Ordo Companion • Central de Suporte` • `#ORD-5814IO` • ID `1577098842338492448`
+   * **Nível / Prioridade / Lote**: 🟡 Médio • ⚠️ Com Ressalvas / 🔹 Opcional • **Lote 13**
+   * **Plano & Ressalvas**: Adicionar toggle **"Respostas Curtas"** (`max_tokens ~550`, inclusive em `callOpenAiCompatibleApi`) e seletor opcional de **2ª Persona** visível apenas com Roleplay Livre ativo em `src/types/ai.ts`, `src/services/ai/AiKnowledgeRetrieval.ts`, `src/services/ai/AiClient.ts`, `src/services/ai/AiOfflineEngine.ts`, `src/app/(tabs)/oracle.tsx` e `src/components/AiChatMessageItem.tsx`, gerando o diálogo em **1 única requisição** com parser seguro + fallback offline via `specificTargets` e sem poluir telas `360px`.
+
+2. **`SOL-MEL-002` — Incluir Armadura dos Couraças no Assistente de Proteções**
+   * **Origem**: Discord `#melhorias` • `@Yuri` • `#ORD-9707F1` • ID `1577099756101046335`
+   * **Nível / Prioridade / Lote**: 🟡 Médio • ✅ Recomendado / ⭐ Alto Valor • **Lote 11** *(unificado com `SOL-ERR-001`)*
+   * **Plano**: Tornar a seleção de proteções em `src/components/ProtectionModal.tsx` e `src/utils/protections.ts` orientada a catálogo + desbloqueio de livro, exibindo a *Armadura dos Couraças* exclusivamente quando `arquivos_secretos_03` estiver desbloqueado.
+
+3. **`SOL-MEL-003` — Lembrar consentimento LGPD na Central de Suporte após o primeiro aceite**
+   * **Origem**: Discord `#melhorias` • `@Sperotto` • `#ORD-3272V9` • ID `1581354838170796064`
+   * **Nível / Prioridade / Lote**: 🟢 Baixo • ⚠️ Com Ressalvas / 🔹 Opcional • **Lote 12**
+   * **Plano & Ressalvas**: Persistir aceite localmente em `AsyncStorage` via `SupportService.ts` versionado por `LEGAL_DOCS_UPDATED_AT`, carregando em `SupportCenterView.tsx` com o switch visível e revogável a qualquer momento, garantindo limpeza no fluxo de exclusão de dados locais (`OfflineDataRepository.ts`) e alinhamento em `docs/PRIVACY.md` / `src/data/legalDocs.ts`.
+
+4. **`SOL-MEL-004` — Mesa Virtual (VTT): trocar de personagem dentro da sala sem sair**
+   * **Origem**: Discord `#melhorias` • `@Sperotto` • `#ORD-6750L9` • ID `1581357694575448126`
+   * **Nível / Prioridade / Lote**: 🟢 Baixo • ✅ Recomendado / ⭐ Alto Valor • **Lote 10**
+   * **Plano**: Expor botão/modal compacto *"Trocar Agente"* na mesa conectada em `src/app/(tabs)/table.tsx` usando `updateAgentInTable`, atualizando `VirtualTableManager.updateAgent` (`src/services/virtualTable/VirtualTableManager.ts`) e `AppContext.tsx` para clonar `currentParticipant` de forma imutável, atualizar `tableParticipant`, permitir modo espectador (`null`) e propagar `syncAvatarIfChanged`.
+
+5. **`SOL-MEL-005` — Aceitar imagens de agentes maiores que 40KB (compressão automática no Android + teto seguro)**
+   * **Origem**: Discord `#melhorias` • `@Sperotto` • `#ORD-37440F` • ID `1581357831657889855`
+   * **Nível / Prioridade / Lote**: 🟡 Médio • ⚠️ Com Ressalvas / ⭐ Alto Valor • **Lote 12**
+   * **Plano & Ressalvas**: Não liberar imagens sem compressão (protege `CursorWindow` do `AsyncStorage`, backup único JSON e `SYNC_AVATAR` no Supabase Realtime). Instalar `expo-image-manipulator` (com fallback seguro) para redimensionar/comprimir fotos automaticamente no Android APK como já ocorre no Web em `src/utils/agentAvatar.ts`, ajustando `MAX_AVATAR_BYTES` para um teto seguro (`~80–96KB`, `256×256` JPEG) e atualizando `tests/agentAvatar.test.ts`.
+
+6. **`SOL-MEL-006` — Mesa Virtual (VTT): controles extras e menu do Mestre**
+   * **Origem**: Discord `#melhorias` • `@Sperotto` • `#ORD-5616GT` • ID `1581358486338412725`
+   * **Nível / Prioridade / Lote**: 🟡 Médio • ⚠️ Com Ressalvas / ⭐ Alto Valor • **Lote 10**
+   * **Plano & Ressalvas**: Sem duplicar `master.tsx` nem adicionar novas abas horizontais no tab bar em `360px`; preencher as 4 lacunas reais em `src/app/(tabs)/table.tsx` e `VirtualTableManager.ts`: (a) editar PV de ameaças, remover combatentes e alternar `isHidden` na aba Combate; (b) seletor de sussurro (`whisperToUserId`) em Rolagens; (c) revelar/ocultar pistas (`isFound`) e limpar cena ativa em Cena & Pistas; (d) drawer/menu "Ferramentas do Mestre" abrindo Escudo, Timer/Som, Horror (SH), Mural e importação de ameaças da campanha vinculada.
+
+7. **`SOL-MEL-007` — Criar cartas de rituais (por elemento ou imagem personalizada)**
+   * **Origem**: Discord `#melhorias` • `@Sperotto` • `#ORD-4796DR` • ID `1581366777328439469`
+   * **Nível / Prioridade / Lote**: 🟠 Alto • ⚠️ Com Ressalvas / 🔹 Opcional • **Lote 13** *(⏸️ Aguardando esboço visual de `@Sperotto`)*
+   * **Plano & Ressalvas**: Aguardar o esboço visual oferecido pelo autor antes de implementar o layout; então evoluir `RecordImageCard.tsx`, `svgCardRenderer.ts`, `RecordImageExportModal.tsx` e `cardExportService.ts` para preset "Carta de Ritual", suporte real a `customBgImageUri` em Base64 comprimido (evitando `tainted canvas` no Web e OOM no `view-shot` Android), correção de `avatarUri` em `normalizeRecordCardData` e atalho na aba Rituais da ficha.
 
 ---
 
 ## 🗓️ Roteiro de Execução por Sessão (Lotes de Produção)
 
-Para economizar contexto/tokens e manter validação rigorosa (`npm run typecheck` + Smart Testing Gates) em cada etapa, execute **1 lote por conversa dedicada** *(todos os Lotes 1 a 8 já foram concluídos e arquivados no Histórico como `SOL-ERR-HIST-17` a `20` e `SOL-MEL-HIST-15` a `25`)*:
+Para economizar contexto/tokens e manter validação rigorosa (`npm run typecheck` + Smart Testing Gates) em cada etapa, execute **1 lote por conversa dedicada** *(os Lotes 1 a 8 já foram concluídos e arquivados no Histórico como `SOL-ERR-HIST-17` a `20` e `SOL-MEL-HIST-15` a `25`; os Lotes 9 a 13 compõem a nova fila aprovada abaixo)*:
+
+### ⏳ Lote 9 — Parcial (`SOL-ERR-003` + `SOL-ERR-007` ✅ Concluídos em `2026-12-12`; restante: `SOL-ERR-002`)
+* **Entregue (`2026-12-12` — `SOL-ERR-003` + `SOL-ERR-007`):**
+  * `CuratedBookPackService.ts` + `PdfAccessService.ts`: persistência segura de packs antes de `metaMap` (guard `AsyncStorage` `< 1.5MB`), poda de `metaMap` órfão no `initialize()`, `hasPhysicalPdfOffline()` / `getPdfBlob()`, sessão em memória da Senha Mestre e `fetchCuratedBookPack` suportando `{ bookId, masterPassword }`.
+  * `OfflineDataRepository.ts` + `CloudSyncManager.ts` + `AppContext.tsx`: `getInstalledPackVersion()` corrigido sem fallback para `unlockedBooksMap`, `getBooksNeedingCuratedPackSync()`, remoção do código morto em `syncPdfBinariesWithDrive()`, `hydrateMissingCuratedPacks()` pós-sync e auto-hidratação em background no boot, guarda de `up_to_date` sem pack local, `syncAllPendingCuratedPacks()` e reatividade de `getBookPage`/`searchInBookPages` (`versionTick`).
+  * `supabase/functions/curated-book-pack/index.ts`: validação server-side da Senha Mestre via `CURATED_PACK_MASTER_PASSWORD_HASHES` / `CURATED_PACK_MASTER_PASSWORD_HASH` com `constantTimeEqual` e rate-limit por IP (mantendo `core_compendium_seed.json` em 68 entidades livres).
+  * `src/utils/pendingPackEntities.ts` + `characters.tsx` + `PdfUploadAccessModal.tsx` + `index.tsx`: preservação visual das habilidades/origens/trilhas pendentes na ficha do agente (banner + cards legíveis sem descartar dados), ação `"Sincronizar Packs Pendentes"`, banner no Compêndio e contagens dinâmicas em `EXCLUDABLE_OPTIONS`.
+* **Escopo Restante (`SOL-ERR-002`):**
+  * `SOL-ERR-002`: eliminar loop infinito de flicker no leitor PDF Web/PC (`PdfViewerModal.tsx`, `pdfUrl.ts`) e estabilizar `pdf_scroll`, `pdf_page` e `pdf_native` mantendo `NativePdfReader.native.tsx` intacto.
+
+### ⏳ Lote 10 — Mesa Virtual (VTT): ID Único / Presença, Troca de Personagem & Controles do Mestre (`SOL-ERR-004` + `SOL-MEL-004` + `SOL-MEL-006`) — *Prioridade 🚨 Crítica*
+* **Escopo Planejado:**
+  * `SOL-ERR-004`: substituir `'user_local_1'` por UUID único persistente por dispositivo (`OfflineDataRepository.ts` + `SmartMergeEngine.ts`), corrigir `presence` `sync`/`leave` no `SupabaseTableConnector.ts` e exibir indicador `Online (Realtime)` vs `Simulação Local`.
+  * `SOL-MEL-004` + `SOL-MEL-006`: troca de agente dentro da mesa sem sair, controles de PV/remoção/`isHidden` em Combate, sussurro (`whisperToUserId`) em Rolagens, controle de pistas/cena e menu "Ferramentas do Mestre" em `table.tsx`.
+
+### ⏳ Lote 11 — Armaria, Categorias Canônicas, Navegação Web na Ficha & Armadura dos Couraças (`SOL-ERR-006` + `SOL-ERR-001` + `SOL-MEL-002`) — *Prioridade 🚨 Crítica*
+* **Escopo Planejado:**
+  * `SOL-ERR-006`: corrigir corrida `popstate` em `characters.tsx`/`master.tsx` no Web, cálculo da 1ª maldição de arma (`+2`), filtro de *Remendão*, preview em `PrintSheetModal.tsx`, edição sincronizada Armaria↔Inventário, badge `Cat.` na aba Ataques e chips de agentes vinculados em `weapons.tsx`.
+  * `SOL-ERR-001` + `SOL-MEL-002`: extrair *Armadura dos Couraças* (*AS #03* p. 115) em `parse_entities.py` + `arquivos_secretos_03.pack.json` e suportá-la no Assistente de Proteções (`ProtectionModal.tsx` + `protections.ts`) quando o livro estiver desbloqueado.
+
+### ⏳ Lote 12 — Progressão Canônica NEX 35%/INT, Compressão de Avatar no Android & Consentimento LGPD (`SOL-ERR-005` + `SOL-MEL-005` + `SOL-MEL-003`) — *Prioridade ⭐ Alta*
+* **Escopo Planejado:**
+  * `SOL-ERR-005`: aviso educativo canônico no Grau de Treinamento (NEX 35%/70% mantendo regra de apenas `+5`), optional chaining defensivo e ganho de `+1` perícia treinada ao subir `INT` em `LevelUpModal.tsx`.
+  * `SOL-MEL-005`: compressão automática de avatar no Android APK (`expo-image-manipulator` + fallback) com teto seguro `~80–96KB` (`agentAvatar.ts`).
+  * `SOL-MEL-003`: persistência local versionada e revogável do consentimento LGPD no Suporte (`SupportService.ts` + `SupportCenterView.tsx` + `PRIVACY.md`).
+
+### ⏳ Lote 13 — G.L.I.T.C.H. Diálogo Curto entre Relíquias & Cartas de Rituais (`SOL-MEL-001` + `SOL-MEL-007`) — *Prioridade 🔹 Opcional*
+* **Escopo Planejado:**
+  * `SOL-MEL-001`: modo diálogo curto entre 2 personas no Roleplay Livre em 1 requisição + fallback offline (`oracle.tsx`, `AiClient.ts`, `AiKnowledgeRetrieval.ts`, `AiOfflineEngine.ts`).
+  * `SOL-MEL-007` *(⏸️ bloqueado por design até recebimento do esboço visual de `@Sperotto`)*: layout "Carta de Ritual", suporte real a `customBgImageUri` Base64 e atalho na aba Rituais.
+
 
 ### ✅ Lote 5 — Central do Mestre & Mesa Virtual VTT (`SOL-MEL-005` + `SOL-MEL-006`) *(Concluído em `2026-12-08` / `v1.8.0-beta.3`)*
 * **Escopo Entregue:**
@@ -152,6 +244,8 @@ Para economizar contexto/tokens e manter validação rigorosa (`npm run typechec
 | `SOL-MEL-HIST-23` | 💡 Melhoria | Chat Direto (`SOL-MEL-009` — Lote 7) | Mural visual de investigação adaptativo (`investigationBoard.ts` + `InvestigationBoardModal.tsx`: lista conectada em `360px`, quadro visual em Tablet/PC, filtro de nós secretos ao espelhar no VTT) + Timer de Tensão com contagem regressiva ao vivo no VTT (`resolveLiveTensionRemainingSeconds`) e Mesa de Som procedural enxuta sem `.mp3` no APK (`tensionAudio.ts` + `TensionAndSoundModal.tsx`) | `2026-12-12` / `v1.8.0-beta.3` |
 | `SOL-MEL-HIST-24` | 💡 Melhoria | Chat Direto (`SOL-MEL-010` — Lote 7) | Qualidade de Vida (QoL): Onboarding inicial pulável de 3 passos (`onboarding.ts` + `OnboardingModal.tsx` ligado a Privacidade/Termos e PDF em `_layout.tsx` + `UserProfileModal.tsx`) e atalhos PC/PWA (`webKeyboardShortcuts.ts` + `quickSearch.ts` + `QuickSearchModal.tsx` com `Ctrl+K`/`Cmd+K` abrindo busca global + dossiê de agentes e pilha LIFO `Esc` nos modais) | `2026-12-12` / `v1.8.0-beta.3` |
 | `SOL-MEL-HIST-25` | 💡 Melhoria | Chat Direto (`SOL-MEL-011` — Lote 8) | Nova Identidade Visual Multiplataforma: ícone limpo sem texto miúdo, lockup vertical para Splash (`66%` safe zone no Android), banner 16:9 (`assets/banner.png`), regeneração completa de `assets/`, `public/`, `video/public/` e 20 recursos nativos Android (`drawable-*` + `mipmap-*`), unificação `#0A0A0C` em `colors.xml`/`app.json`, cache-busting `sw.js` (`v3`), `README.md` e `UserProfileModal.tsx` *(adaptação de fã do emblema da Ordo Realitas — Cellbit / Jambô Editora, coberta pelo Aviso Legal)* | `2026-12-12` / `v1.8.0-beta.3` |
+| `SOL-ERR-HIST-21` | 🐛 Erro | Discord `#erros` (`#ORD-9225WI` — Lote 9) | Hidratação de Texto Oficial e packs curados no APK pós-sync Google Drive e pré-Lote 6 (`getInstalledPackVersion` corrigido sem falso `up_to_date`, `hasPhysicalPdfOffline`, `CloudSyncManager.hydrateMissingCuratedPacks`, auto-hidratação no boot e reatividade em `getBookPage`) | `2026-12-12` / `v1.8.0-beta.4` |
+| `SOL-ERR-HIST-22` | 🐛 Erro | Chat Direto (`SOL-ERR-007` — Lote 9) | Hidratação completa das 1.768 entidades no Acesso Total (Senha Mestre via `CURATED_PACK_MASTER_PASSWORD_HASHES` server-side na Edge Function `curated-book-pack`), proteção de habilidades/origens/trilhas pendentes na ficha (`pendingPackEntities.ts` + `characters.tsx`), botão `"Sincronizar Packs Pendentes"` (`PdfUploadAccessModal.tsx`), banner e contagens dinâmicas no Compêndio (`index.tsx`) | `2026-12-12` / `v1.8.0-beta.4` |
 
 ---
 

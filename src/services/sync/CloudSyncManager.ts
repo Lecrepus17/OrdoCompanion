@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { defaultRepository } from '../../repositories/OfflineDataRepository';
 import {
-  cacheUnlockedBooksOffline,
+  buildPdfPossessionProof,
+  fetchCuratedBookPack,
   KNOWN_SIGNATURES_BY_ID,
   localPdfStorage,
 } from '../pdf/PdfAccessService';
@@ -297,16 +298,11 @@ export class CloudSyncManager {
       const unlockedMap = defaultRepository.getUnlockedBooksRecordMap();
       const allUnlockedIds = Object.keys(unlockedMap);
 
-      // Garante cache offline para todos os livros desbloqueados
-      if (allUnlockedIds.length > 0) {
-        await cacheUnlockedBooksOffline(allUnlockedIds);
-      }
-
       for (const bookId of allUnlockedIds) {
         const rec = unlockedMap[bookId];
         const remoteDriveId = rec?.driveFileId || driveByBookId.get(bookId);
-        const hasLocalOffline = localPdfStorage.hasPdfOffline(bookId) || Boolean(localPdfStorage.getLocalPdfFileUriSync(bookId));
-        const localBytes = await localPdfStorage.getPdfBytes(bookId);
+        const hasPhysicalLocal = await localPdfStorage.hasPhysicalPdfOffline(bookId);
+        const localBytes = hasPhysicalLocal ? await localPdfStorage.getPdfBytes(bookId) : null;
 
         if (localBytes && localBytes.length > 0 && !remoteDriveId) {
           // Temos o PDF localmente, mas ainda não está no Google Drive do usuário -> faz upload!
@@ -322,7 +318,7 @@ export class CloudSyncManager {
             });
             syncedCount++;
           }
-        } else if (!hasLocalOffline && remoteDriveId) {
+        } else if (!hasPhysicalLocal && remoteDriveId) {
           // O PDF está salvo no Google Drive do usuário, mas ainda não foi baixado neste aparelho
           try {
             if (Platform.OS !== 'web') {
@@ -375,6 +371,73 @@ export class CloudSyncManager {
       console.warn('[CloudSyncManager] Aviso durante sincronização de arquivos PDF no Drive:', e);
     }
     return syncedCount;
+  }
+
+  /**
+   * Hidrata sequencialmente os packs curados ausentes para livros oficiais já desbloqueados
+   * (ex.: sincronizados de outro dispositivo via Drive ou pré-Lote 6 com PDF em disco).
+   */
+  public async hydrateMissingCuratedPacks(options?: {
+    fetchImpl?: typeof fetch;
+    endpointUrl?: string;
+  }): Promise<number> {
+    let hydratedCount = 0;
+    try {
+      const pending = defaultRepository.getBooksNeedingCuratedPackSync();
+      for (const rec of pending) {
+        const bookId = rec.bookId;
+        let proof = rec.proof;
+
+        if (!proof) {
+          const localUri = localPdfStorage.getLocalPdfFileUriSync(bookId);
+          const localBlob = !localUri ? await localPdfStorage.getPdfBlob(bookId) : null;
+          const localBytes =
+            !localUri && !localBlob ? await localPdfStorage.getPdfBytes(bookId) : null;
+
+          if (localUri || localBlob || (localBytes && localBytes.length > 0)) {
+            const proofRes = await buildPdfPossessionProof({
+              bookId,
+              fileName: rec.fileName,
+              fileUri: localUri || undefined,
+              blob: localBlob || undefined,
+              bytes: localBytes || undefined,
+            });
+            if (proofRes.ok) {
+              proof = proofRes.proof;
+            }
+          }
+        }
+
+        if (!proof) continue;
+
+        let fetchRes = await fetchCuratedBookPack({
+          proof,
+          ifNoneMatchPackVersion: defaultRepository.getInstalledPackVersion(bookId),
+          fetchImpl: options?.fetchImpl,
+          endpointUrl: options?.endpointUrl,
+        });
+
+        if (fetchRes.status === 'up_to_date' && !defaultRepository.hasCuratedBookPack(bookId)) {
+          fetchRes = await fetchCuratedBookPack({
+            proof,
+            fetchImpl: options?.fetchImpl,
+            endpointUrl: options?.endpointUrl,
+          });
+        }
+
+        if (fetchRes.status === 'downloaded' && fetchRes.pack) {
+          await defaultRepository.installCuratedBookPack(fetchRes.pack, {
+            packSource: 'curated_pack',
+            pendingCuratedSync: false,
+            proof,
+          });
+          hydratedCount++;
+        }
+      }
+    } catch (e) {
+      console.warn('[CloudSyncManager] Aviso durante hidratação automática de packs curados:', e);
+    }
+    return hydratedCount;
   }
 
   /**
@@ -467,8 +530,11 @@ export class CloudSyncManager {
       // 3. Sincroniza também os arquivos PDF (.pdf) entre o Google Drive do usuário e o armazenamento offline
       this.notifyStatus('syncing', 'Sincronizando PDFs offline com o Google Drive...');
       const pdfsSynced = await this.syncPdfBinariesWithDrive();
-      if (pdfsSynced > 0) {
-        stats.pdfsSyncedCount = (stats.pdfsSyncedCount || 0) + pdfsSynced;
+      const hydratedPacks = await this.hydrateMissingCuratedPacks();
+      if (pdfsSynced > 0 || hydratedPacks > 0) {
+        if (pdfsSynced > 0) {
+          stats.pdfsSyncedCount = (stats.pdfsSyncedCount || 0) + pdfsSynced;
+        }
         await this.notifyDataReload();
       }
 

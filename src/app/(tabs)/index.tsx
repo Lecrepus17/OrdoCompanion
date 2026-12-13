@@ -197,6 +197,81 @@ export default function CompendiumScreen() {
     [catalogBooks]
   );
 
+  const { pendingPacksCount, totalEntitiesUnlocked, totalCatalogEntities } = useMemo(() => {
+    let pending = 0;
+    let unlockedEnts = 0;
+    let totalCatalog = 0;
+    for (const b of catalogBooks) {
+      totalCatalog += b.entityCount || 0;
+      unlockedEnts += b.unlockedEntityCount ?? (b.isUnlocked ? b.entityCount || 0 : 0);
+      if (b.isUnlocked && !b.isCustomBook && !b.packInstalled) {
+        pending++;
+      }
+    }
+    return {
+      pendingPacksCount: pending,
+      totalEntitiesUnlocked: unlockedEnts,
+      totalCatalogEntities: totalCatalog,
+    };
+  }, [catalogBooks]);
+
+  const excludableOptionsWithCounts = useMemo(() => {
+    const counts: Record<ExcludableType, number> = {
+      rules: 0,
+      missionStories: 0,
+      creatures: 0,
+      items: 0,
+      weapons: 0,
+      origins: 0,
+      conditions: 0,
+      rituals: 0,
+      powers: 0,
+    };
+    for (const ent of entities) {
+      if (ent.category === 'rule') {
+        if (
+          ent.subCategory === 'Dossiê / Caso (Arquivos Secretos)' ||
+          ent.bookId.startsWith('arquivos_secretos')
+        ) {
+          counts.missionStories++;
+        } else {
+          counts.rules++;
+        }
+      } else if (ent.category === 'creature') {
+        counts.creatures++;
+      } else if (ent.category === 'item') {
+        counts.items++;
+      } else if (ent.category === 'weapon') {
+        counts.weapons++;
+      } else if (ent.category === 'origin') {
+        counts.origins++;
+      } else if (ent.category === 'condition' || ent.category === 'skill') {
+        counts.conditions++;
+      } else if (ent.category === 'ritual') {
+        counts.rituals++;
+      } else if (ent.category === 'power') {
+        counts.powers++;
+      }
+    }
+
+    const suffixByType: Record<ExcludableType, string> = {
+      rules: 'regras',
+      missionStories: 'dossiês',
+      creatures: 'fichas',
+      items: 'itens',
+      weapons: 'armas',
+      origins: 'origens',
+      conditions: 'itens',
+      rituals: 'rituais',
+      powers: 'poderes',
+    };
+
+    return EXCLUDABLE_OPTIONS.map((opt) => ({
+      ...opt,
+      countLabel: `${counts[opt.id]} ${suffixByType[opt.id]}`,
+    }));
+  }, [entities]);
+
   const handleOpenPdfFromCard = useCallback(
     (bookId: string, pageNumber: number, entityName: string) => {
       const targetBook = books.find((b) => b.id === bookId) || null;
@@ -665,6 +740,32 @@ export default function CompendiumScreen() {
           </View>
         )}
 
+      {pendingPacksCount > 0 && (
+        <TouchableOpacity
+          testID="compendium-pending-packs-banner"
+          style={{
+            marginHorizontal: 14,
+            marginBottom: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+            borderRadius: 10,
+            backgroundColor: 'rgba(245, 158, 11, 0.14)',
+            borderWidth: 1,
+            borderColor: '#F59E0B',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+          onPress={openPdfAccessModal}
+        >
+          <Ionicons name="cloud-download-outline" size={16} color="#F59E0B" />
+          <Text style={{ flex: 1, fontSize: 12, color: colors.text, fontWeight: '600' }}>
+            {pendingPacksCount} livro(s) liberado(s) com pack pendente ({totalEntitiesUnlocked}/{totalCatalogEntities} entidades ativas). Toque para sincronizar.
+          </Text>
+          <Ionicons name="chevron-forward" size={15} color="#F59E0B" />
+        </TouchableOpacity>
+      )}
+
       {/* Lista de Entidades */}
       <FlatList
         key={`compendium_list_cols_${listingColumns}`}
@@ -755,7 +856,7 @@ export default function CompendiumScreen() {
                 Toque nos tipos de conteúdo que não deseja listar nos resultados:
               </Text>
               <View style={styles.filterWrapGrid}>
-                {EXCLUDABLE_OPTIONS.map((opt) => {
+                {excludableOptionsWithCounts.map((opt) => {
                   const isExcluded = Boolean(filters.excludedTypes?.includes(opt.id));
                   return (
                     <TouchableOpacity

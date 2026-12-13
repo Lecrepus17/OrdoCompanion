@@ -557,11 +557,33 @@ export class OfflineDataRepository implements IDataRepository {
   }
 
   getInstalledPackVersion(bookId: string): string | undefined {
+    if (!this.hasCuratedBookPack(bookId)) {
+      return undefined;
+    }
     return (
       this.curatedPacksMap.get(bookId)?.packVersion ||
-      curatedPackStorage.getPackMeta(bookId)?.packVersion ||
-      this.unlockedBooksMap.get(bookId)?.packVersion
+      curatedPackStorage.getPackMeta(bookId)?.packVersion
     );
+  }
+
+  /**
+   * Retorna os livros oficiais desbloqueados que ainda precisam baixar ou atualizar
+   * seu pack curado completo localmente (ex.: pós-sync do Drive, pré-Lote 6 ou Senha Mestre).
+   */
+  getBooksNeedingCuratedPackSync(): UnlockedBookRecord[] {
+    const officialBookIds = new Set(this.booksList.map((b) => b.id));
+    const pending: UnlockedBookRecord[] = [];
+    for (const [bookId, rec] of this.unlockedBooksMap.entries()) {
+      if (!officialBookIds.has(bookId)) continue;
+      const hasPack = this.hasCuratedBookPack(bookId);
+      const packMeta = curatedPackStorage.getPackMeta(bookId);
+      const isPendingFallbackUpgrade =
+        hasPack && packMeta?.packSource === 'local_extractor' && Boolean(rec.pendingCuratedSync);
+      if (!hasPack || isPendingFallbackUpgrade) {
+        pending.push(rec);
+      }
+    }
+    return pending;
   }
 
   async unlockBook(
@@ -1236,7 +1258,7 @@ export class OfflineDataRepository implements IDataRepository {
         packVersion: packMeta?.packVersion || rec?.packVersion || b.packVersion,
         packInstalled,
         packSource: packMeta?.packSource || rec?.packSource || (defaultCount > 0 ? 'core_only' : undefined),
-        pendingCuratedSync: rec?.pendingCuratedSync,
+        pendingCuratedSync: Boolean(rec?.pendingCuratedSync || (unlocked && !packInstalled)),
       });
     }
 

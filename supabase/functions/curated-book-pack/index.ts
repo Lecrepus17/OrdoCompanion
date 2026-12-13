@@ -25,6 +25,7 @@ export const CURATED_PACK_BUCKET = 'curated-book-packs';
 export const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutos
 export const RATE_LIMIT_MAX_REQUESTS = 30; // 30 validações a cada 10 minutos por IP
 export const SIGNED_URL_EXPIRES_SECONDS = 60;
+export const MASTER_PASSWORD_SALT = 'ordo_companion_master_auth_v1:';
 
 const SHA256_HEX_REGEX = /^[a-f0-9]{64}$/;
 const BOOK_ID_REGEX = /^[a-z0-9_]{2,64}$/;
@@ -127,6 +128,39 @@ export function constantTimeEqual(a: string, b: string): boolean {
 
 export function isValidSha256Hex(val: unknown): val is string {
   return typeof val === 'string' && SHA256_HEX_REGEX.test(val.trim().toLowerCase());
+}
+
+export async function verifyMasterPasswordAgainstHashes(
+  masterPassword: string,
+  allowedHashesCsv?: string | null
+): Promise<{ ok: boolean; configured: boolean }> {
+  const allowedHashes = String(allowedHashesCsv || '')
+    .split(/[\s,;]+/)
+    .map((h) => h.trim().toLowerCase())
+    .filter((h) => isValidSha256Hex(h));
+
+  if (allowedHashes.length === 0) {
+    return { ok: false, configured: false };
+  }
+
+  const clean = (masterPassword || '').trim().toUpperCase().replace(/[\s-]/g, '');
+  if (!clean) {
+    return { ok: false, configured: true };
+  }
+
+  const subtle = (globalThis as unknown as { crypto?: Crypto })?.crypto?.subtle;
+  if (!subtle || typeof TextEncoder === 'undefined') {
+    return { ok: false, configured: true };
+  }
+
+  const data = new TextEncoder().encode(`${MASTER_PASSWORD_SALT}${clean}`);
+  const digest = await subtle.digest('SHA-256', data);
+  const candidateHex = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
+  const ok = allowedHashes.some((expected) => constantTimeEqual(candidateHex, expected));
+  return { ok, configured: true };
 }
 
 export function parseAcceptedProofsRegistry(
@@ -504,15 +538,43 @@ export async function handleCuratedPackRequest(
     });
   }
 
-  const proofValidation = validateIncomingProofShape(body?.proof ?? body);
-  if (!proofValidation.ok) {
-    return new Response(
-      JSON.stringify({ ok: false, error: 'INVALID_PROOF', message: proofValidation.error }),
-      {
-        status: 400,
-        headers: jsonHeaders,
-      }
-    );
+  const isMasterAuthRequest =
+    !body?.proof &&
+    typeof body?.masterPassword === 'string' &&
+    typeof body?.bookId === 'string';
+
+  let proof: IncomingPdfPossessionProof | null = null;
+  let targetBookId = '';
+
+  if (isMasterAuthRequest) {
+    const cleanBookId = String(body.bookId || '').trim();
+    if (!BOOK_ID_REGEX.test(cleanBookId)) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: 'INVALID_BOOK_ID',
+          message: 'Identificador do livro inválido.',
+        }),
+        {
+          status: 400,
+          headers: jsonHeaders,
+        }
+      );
+    }
+    targetBookId = cleanBookId;
+  } else {
+    const proofValidation = validateIncomingProofShape(body?.proof ?? body);
+    if (!proofValidation.ok) {
+      return new Response(
+        JSON.stringify({ ok: false, error: 'INVALID_PROOF', message: proofValidation.error }),
+        {
+          status: 400,
+          headers: jsonHeaders,
+        }
+      );
+    }
+    proof = proofValidation.proof;
+    targetBookId = proof.bookId;
   }
 
   const clientIp =
@@ -549,30 +611,62 @@ export async function handleCuratedPackRequest(
     );
   }
 
-  const proof = proofValidation.proof;
-  const acceptedEditions = await loadAcceptedEditionsForBook(
-    proof.bookId,
-    {
-      proofsRegistryJson: getEnv('CURATED_PACK_PROOFS_JSON'),
-      supabaseUrl,
-      supabaseServiceRoleKey: serviceRoleKey,
-    },
-    fetchFn
-  );
-
-  const check = verifyPdfPossessionProof(proof, acceptedEditions);
-  if (!check.verified) {
-    return new Response(
-      JSON.stringify({
-        ok: false,
-        error: 'PROOF_MISMATCH',
-        message: check.reason,
-      }),
+  if (isMasterAuthRequest) {
+    const envHashes =
+      getEnv('CURATED_PACK_MASTER_PASSWORD_HASHES') ||
+      getEnv('CURATED_PACK_MASTER_PASSWORD_HASH');
+    const masterCheck = await verifyMasterPasswordAgainstHashes(body.masterPassword, envHashes);
+    if (!masterCheck.configured) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: 'MASTER_AUTH_NOT_CONFIGURED',
+          message: 'Acesso a packs por Senha Mestre ainda não configurado no servidor.',
+        }),
+        {
+          status: 503,
+          headers: jsonHeaders,
+        }
+      );
+    }
+    if (!masterCheck.ok) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: 'MASTER_AUTH_REJECTED',
+          message: 'Senha Mestre inválida.',
+        }),
+        {
+          status: 403,
+          headers: jsonHeaders,
+        }
+      );
+    }
+  } else if (proof) {
+    const acceptedEditions = await loadAcceptedEditionsForBook(
+      proof.bookId,
       {
-        status: 403,
-        headers: jsonHeaders,
-      }
+        proofsRegistryJson: getEnv('CURATED_PACK_PROOFS_JSON'),
+        supabaseUrl,
+        supabaseServiceRoleKey: serviceRoleKey,
+      },
+      fetchFn
     );
+
+    const check = verifyPdfPossessionProof(proof, acceptedEditions);
+    if (!check.verified) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: 'PROOF_MISMATCH',
+          message: check.reason,
+        }),
+        {
+          status: 403,
+          headers: jsonHeaders,
+        }
+      );
+    }
   }
 
   // Lê manifesto privado do Storage (ou mock de teste)
@@ -597,7 +691,7 @@ export async function handleCuratedPackRequest(
     } catch {}
   }
 
-  const packMeta = manifest?.packs?.[proof.bookId];
+  const packMeta = manifest?.packs?.[targetBookId];
   const currentPackVersion = packMeta?.packVersion || manifest?.packVersion || '2026.12.08-v1';
   const ifNoneMatch =
     typeof body?.ifNoneMatchPackVersion === 'string' ? body.ifNoneMatchPackVersion.trim() : '';
@@ -607,7 +701,7 @@ export async function handleCuratedPackRequest(
       JSON.stringify({
         ok: true,
         upToDate: true,
-        bookId: proof.bookId,
+        bookId: targetBookId,
         packVersion: currentPackVersion,
         contentSha256: packMeta?.contentSha256,
       }),
@@ -623,11 +717,11 @@ export async function handleCuratedPackRequest(
   if (deliveryMode === 'inline') {
     let inlinePack: Record<string, any> | null = null;
     if (deps?.loadPackInline) {
-      inlinePack = await deps.loadPackInline(proof.bookId);
+      inlinePack = await deps.loadPackInline(targetBookId);
     } else if (supabaseUrl && serviceRoleKey) {
       try {
         const pRes = await fetchFn(
-          `${supabaseUrl}/storage/v1/object/${CURATED_PACK_BUCKET}/packs/${proof.bookId}.pack.json`,
+          `${supabaseUrl}/storage/v1/object/${CURATED_PACK_BUCKET}/packs/${targetBookId}.pack.json`,
           {
             method: 'GET',
             headers: {
@@ -646,7 +740,7 @@ export async function handleCuratedPackRequest(
       return new Response(
         JSON.stringify({
           ok: true,
-          bookId: proof.bookId,
+          bookId: targetBookId,
           packVersion: inlinePack.packVersion || currentPackVersion,
           contentSha256: inlinePack.contentSha256 || packMeta?.contentSha256,
           pack: inlinePack,
@@ -662,11 +756,11 @@ export async function handleCuratedPackRequest(
   // Gera Signed URL temporária (60s) para o pack no Storage privado
   let downloadUrl: string | null = null;
   if (deps?.createSignedPackUrl) {
-    downloadUrl = await deps.createSignedPackUrl(proof.bookId);
+    downloadUrl = await deps.createSignedPackUrl(targetBookId);
   } else if (supabaseUrl && serviceRoleKey) {
     try {
       const signRes = await fetchFn(
-        `${supabaseUrl}/storage/v1/object/sign/${CURATED_PACK_BUCKET}/packs/${proof.bookId}.pack.json`,
+        `${supabaseUrl}/storage/v1/object/sign/${CURATED_PACK_BUCKET}/packs/${targetBookId}.pack.json`,
         {
           method: 'POST',
           headers: {
@@ -693,7 +787,7 @@ export async function handleCuratedPackRequest(
     return new Response(
       JSON.stringify({
         ok: true,
-        bookId: proof.bookId,
+        bookId: targetBookId,
         packVersion: currentPackVersion,
         contentSha256: packMeta?.contentSha256,
         downloadUrl,
@@ -708,12 +802,12 @@ export async function handleCuratedPackRequest(
 
   // Fallback para inline caso createSignedPackUrl não tenha sido usado em ambiente custom
   if (deps?.loadPackInline) {
-    const inlinePack = await deps.loadPackInline(proof.bookId);
+    const inlinePack = await deps.loadPackInline(targetBookId);
     if (inlinePack) {
       return new Response(
         JSON.stringify({
           ok: true,
-          bookId: proof.bookId,
+          bookId: targetBookId,
           packVersion: inlinePack.packVersion || currentPackVersion,
           contentSha256: inlinePack.contentSha256 || packMeta?.contentSha256,
           pack: inlinePack,

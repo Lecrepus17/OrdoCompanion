@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import {
   BookPage,
@@ -42,8 +43,10 @@ export {
   buildPdfPossessionProof,
   curatedPackStorage,
   fetchCuratedBookPack,
+  getActiveMasterPasswordSession,
   isValidCuratedBookPack,
   resolveCuratedPackEndpointUrl,
+  setActiveMasterPasswordSession,
 } from './CuratedBookPackService';
 
 const STORAGE_KEYS = {
@@ -726,6 +729,85 @@ class LocalPdfStorageManager {
 
   public hasPdfOffline(bookId: string): boolean {
     return this.memoryCache.has(bookId) || this.metaMap.has(bookId);
+  }
+
+  /**
+   * Verifica se o arquivo binário .pdf realmente existe fisicamente no aparelho
+   * (IndexedDB/RAM na Web ou arquivo em disco no Android/iOS), diferenciando de
+   * simples metadados marcados por `markBookAvailableOffline`.
+   */
+  public async hasPhysicalPdfOffline(bookId: string): Promise<boolean> {
+    await this.initialize();
+    const mem = this.memoryCache.get(bookId);
+
+    if (Platform.OS === 'web') {
+      if ((mem?.bytes && mem.bytes.length > 0) || Boolean(mem?.objectUrl)) {
+        return true;
+      }
+      const db = await this.openIndexedDb();
+      if (!db) return false;
+      return await new Promise<boolean>((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(bookId);
+          req.onsuccess = () => resolve(Boolean(req.result?.bytes));
+          req.onerror = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      });
+    }
+
+    if (mem?.bytes && mem.bytes.length > 0) {
+      return true;
+    }
+
+    const fileUri = this.getLocalPdfFileUriSync(bookId);
+    if (!fileUri) return false;
+
+    try {
+      const getInfo = (FileSystem as unknown as {
+        getInfoAsync?: (uri: string) => Promise<{ exists: boolean; size?: number }>;
+      }).getInfoAsync;
+      if (typeof getInfo !== 'function') return false;
+      const info = await getInfo(fileUri);
+      return Boolean(info?.exists && (info.size === undefined || info.size > 100));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Na Web, obtém o Blob do PDF direto do IndexedDB sem alocar buffer extra em memória.
+   */
+  public async getPdfBlob(bookId: string): Promise<Blob | null> {
+    await this.initialize();
+    if (Platform.OS !== 'web' || typeof Blob === 'undefined') {
+      return null;
+    }
+    const db = await this.openIndexedDb();
+    if (!db) return null;
+    return await new Promise<Blob | null>((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(bookId);
+        req.onsuccess = () => {
+          const record = req.result;
+          if (!record?.bytes) {
+            resolve(null);
+            return;
+          }
+          if (record.bytes instanceof Blob) {
+            resolve(record.bytes);
+            return;
+          }
+          resolve(new Blob([record.bytes], { type: 'application/pdf' }));
+        };
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
   }
 
   public getAllOfflineBookIds(): string[] {

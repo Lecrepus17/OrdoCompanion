@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import test, { describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import coreSeedRaw from '../src/data/seed/core_compendium_seed.json';
-import { OfflineDataRepository } from '../src/repositories/OfflineDataRepository';
+import { OfflineDataRepository, defaultRepository } from '../src/repositories/OfflineDataRepository';
 import {
   PROOF_SAMPLE_WINDOW_BYTES,
   buildFallbackBookPackFromPdf,
@@ -13,6 +13,16 @@ import {
   curatedPackStorage,
   fetchCuratedBookPack,
 } from '../src/services/pdf/CuratedBookPackService';
+import {
+  computeMasterPasswordHash,
+  localPdfStorage,
+} from '../src/services/pdf/PdfAccessService';
+import { CloudSyncManager } from '../src/services/sync/CloudSyncManager';
+import {
+  findUnresolvedCharacterEntityRefs,
+  parseFallbackEntityRef,
+} from '../src/utils/pendingPackEntities';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { retrieveAiKnowledge } from '../src/services/ai/AiKnowledgeRetrieval';
 import { SmartMergeEngine } from '../src/services/sync/SmartMergeEngine';
 import { DEFAULT_AI_CONFIG } from '../src/types/ai';
@@ -633,5 +643,279 @@ describe('Lote 6 (SOL-ERR-004): Governança Autoral, Prova de Posse do PDF & Pac
     });
     assert.strictEqual(fetchMismatchRes.status, 'offline_or_unavailable');
     assert.match(fetchMismatchRes.message, /Checksum/i);
+  });
+
+  test('7. SOL-ERR-003: getInstalledPackVersion ignora unlockedBooksMap sem pack físico, limpa metaMap órfão e detecta packs pendentes', async () => {
+    const repo = new OfflineDataRepository();
+    await repo.initialize();
+
+    // Simula registro vindo de sync (PC -> APK) com packVersion preenchido mas sem pack no disco
+    await repo.unlockBook('arquivos_secretos_01', {
+      method: 'pdf_upload',
+      packVersion: '2026.12.08-v1',
+      packSource: 'curated_pack',
+      pendingCuratedSync: false,
+    });
+
+    assert.strictEqual(repo.hasCuratedBookPack('arquivos_secretos_01'), false);
+    assert.strictEqual(
+      repo.getInstalledPackVersion('arquivos_secretos_01'),
+      undefined,
+      'Não pode retornar packVersion sem o pack físico instalado (evita falso up_to_date)'
+    );
+
+    const pending = repo.getBooksNeedingCuratedPackSync();
+    assert.ok(
+      pending.some((r) => r.bookId === 'arquivos_secretos_01'),
+      'getBooksNeedingCuratedPackSync deve listar livro desbloqueado sem pack físico'
+    );
+
+    const catalogAs01 = repo.getAllCatalogBooks().find((b) => b.id === 'arquivos_secretos_01');
+    assert.strictEqual(
+      catalogAs01?.pendingCuratedSync,
+      true,
+      'getAllCatalogBooks deve expor pendingCuratedSync=true quando unlocked && !packInstalled'
+    );
+
+    // Simula metaMap órfão persistido no AsyncStorage sem arquivo correspondente em disco
+    await AsyncStorage.setItem(
+      '@ordem_paranormal:curated_packs_meta_v1',
+      JSON.stringify({
+        arquivos_secretos_02: {
+          bookId: 'arquivos_secretos_02',
+          packVersion: '2026.12.08-v1',
+          packSource: 'curated_pack',
+          installedAt: new Date().toISOString(),
+          entityCount: 99,
+          pageCount: 108,
+        },
+      })
+    );
+    (curatedPackStorage as any).initialized = false;
+    (curatedPackStorage as any).memoryPacks.clear();
+    (curatedPackStorage as any).metaMap.clear();
+    await curatedPackStorage.initialize();
+
+    assert.strictEqual(
+      curatedPackStorage.hasPack('arquivos_secretos_02'),
+      false,
+      'initialize() deve podar metaMap órfão quando o pack não existe em disco/IndexedDB'
+    );
+    assert.strictEqual(curatedPackStorage.getPackMeta('arquivos_secretos_02'), undefined);
+  });
+
+  test('8. SOL-ERR-003: hasPhysicalPdfOffline diferencia metadado vazio de PDF físico e CloudSyncManager.hydrateMissingCuratedPacks hidrata pack via proof', async () => {
+    await localPdfStorage.initialize();
+    await localPdfStorage.markBookAvailableOffline('arquivos_secretos_01', 'Arquivos-Secretos-01.pdf', 12345);
+    assert.strictEqual(
+      await localPdfStorage.hasPhysicalPdfOffline('arquivos_secretos_01'),
+      false,
+      'markBookAvailableOffline sozinho não significa arquivo físico em disco'
+    );
+
+    const pdfBuf = makeSyntheticPdfBuffer(120_000, 0x44);
+    const proofRes = await buildPdfPossessionProof({
+      bookId: 'arquivos_secretos_01',
+      bytes: pdfBuf,
+    });
+    assert.strictEqual(proofRes.ok, true);
+    if (!proofRes.ok) return;
+
+    await defaultRepository.initialize();
+    await defaultRepository.lockAllBooks();
+    await defaultRepository.unlockBook('arquivos_secretos_01', {
+      method: 'pdf_upload',
+      fileName: 'Arquivos-Secretos-01.pdf',
+      packVersion: '2026.12.08-v1',
+      pendingCuratedSync: false,
+      proof: proofRes.proof,
+    });
+
+    const mockPack = {
+      schemaVersion: 1 as const,
+      packVersion: '2026.12.08-v1',
+      generatedAt: '2026-12-08T00:00:00Z',
+      bookId: 'arquivos_secretos_01',
+      book: {
+        id: 'arquivos_secretos_01',
+        title: 'Arquivos Secretos #01',
+        fileName: 'Arquivos-Secretos-01.pdf',
+        pageCount: 74,
+        toc: [],
+      },
+      entities: [
+        {
+          id: 'power__arquivos_secretos_01__poder_teste',
+          category: 'power' as const,
+          subCategory: 'Poder Geral',
+          name: 'Poder Teste AS01',
+          bookId: 'arquivos_secretos_01',
+          bookTitle: 'Arquivos Secretos #01',
+          sourcePdf: 'Arquivos-Secretos-01.pdf',
+          pageNumber: 12,
+          summary: 'Resumo teste',
+          description: 'Descrição completa teste',
+          tags: ['Teste'],
+        },
+      ],
+      pages: [{ pageNumber: 12, section: 'Poderes', text: 'Texto Oficial da página 12' }],
+    };
+
+    let sawIfNoneMatch = false;
+    const mockFetch: typeof fetch = async (_input, init) => {
+      const parsedBody = JSON.parse(String(init?.body || '{}'));
+      if (parsedBody.ifNoneMatchPackVersion) {
+        sawIfNoneMatch = true;
+      }
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          bookId: 'arquivos_secretos_01',
+          packVersion: '2026.12.08-v1',
+          pack: mockPack,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const hydrated = await CloudSyncManager.getInstance().hydrateMissingCuratedPacks({
+      fetchImpl: mockFetch,
+      endpointUrl: 'https://mock.supabase.co/functions/v1/curated-book-pack',
+    });
+
+    assert.strictEqual(hydrated, 1);
+    assert.strictEqual(
+      sawIfNoneMatch,
+      false,
+      'Sem pack físico local, não deve enviar ifNoneMatchPackVersion'
+    );
+    assert.strictEqual(defaultRepository.hasCuratedBookPack('arquivos_secretos_01'), true);
+    assert.strictEqual(
+      defaultRepository.getBookPage('arquivos_secretos_01', 12)?.text,
+      'Texto Oficial da página 12'
+    );
+  });
+
+  test('9. SOL-ERR-007: Edge Function e fetchCuratedBookPack suportam Senha Mestre via CURATED_PACK_MASTER_PASSWORD_HASHES com rate limit e segurança', async () => {
+    const sampleSecret = 'SENHA-MESTRE-TESTE-2026';
+    const expectedHash = await computeMasterPasswordHash(sampleSecret);
+
+    const mockPack = {
+      schemaVersion: 1,
+      packVersion: '2026.12.08-v1',
+      generatedAt: '2026.12.08T00:00:00Z',
+      bookId: 'sobrevivendo_ao_horror',
+      book: {
+        id: 'sobrevivendo_ao_horror',
+        title: 'Sobrevivendo ao Horror',
+        fileName: 'Sobrevivendo ao Horror.pdf',
+        pageCount: 226,
+        toc: [],
+      },
+      entities: [],
+      pages: [{ pageNumber: 1, section: 'Capa', text: 'Sobrevivendo ao Horror' }],
+    };
+
+    // 9.1 Sem secret configurado -> 503 MASTER_AUTH_NOT_CONFIGURED
+    const resUnconfigured = await handleCuratedPackRequest(
+      new Request('https://mock.supabase.co/functions/v1/curated-book-pack', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookId: 'sobrevivendo_ao_horror',
+          masterPassword: sampleSecret,
+        }),
+      }),
+      {
+        getEnv: () => undefined,
+        loadPackManifest: async () => ({ packVersion: '2026.12.08-v1', packs: {} }),
+        loadPackInline: async () => mockPack,
+      }
+    );
+    assert.strictEqual(resUnconfigured.status, 503);
+    const jsonUnconfigured = await resUnconfigured.json();
+    assert.strictEqual(jsonUnconfigured.error, 'MASTER_AUTH_NOT_CONFIGURED');
+
+    // 9.2 Senha errada -> 403 MASTER_AUTH_REJECTED
+    const resWrong = await handleCuratedPackRequest(
+      new Request('https://mock.supabase.co/functions/v1/curated-book-pack', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookId: 'sobrevivendo_ao_horror',
+          masterPassword: 'SENHA-ERRADA',
+        }),
+      }),
+      {
+        getEnv: (k) => (k === 'CURATED_PACK_MASTER_PASSWORD_HASHES' ? expectedHash : undefined),
+        loadPackManifest: async () => ({ packVersion: '2026.12.08-v1', packs: {} }),
+        loadPackInline: async () => mockPack,
+      }
+    );
+    assert.strictEqual(resWrong.status, 403);
+    const jsonWrong = await resWrong.json();
+    assert.strictEqual(jsonWrong.error, 'MASTER_AUTH_REJECTED');
+
+    // 9.3 fetchCuratedBookPack({ bookId, masterPassword }) baixa e valida o pack com senha válida
+    const edgeFetch: typeof fetch = async (input, init) => {
+      const req = new Request(typeof input === 'string' ? input : (input as Request).url, {
+        method: init?.method || 'POST',
+        headers: init?.headers,
+        body: init?.body,
+      });
+      return await handleCuratedPackRequest(req, {
+        getEnv: (k) => (k === 'CURATED_PACK_MASTER_PASSWORD_HASHES' ? expectedHash : undefined),
+        loadPackManifest: async () => ({
+          packVersion: '2026.12.08-v1',
+          packs: { sobrevivendo_ao_horror: { packVersion: '2026.12.08-v1' } },
+        }),
+        loadPackInline: async () => mockPack,
+      });
+    };
+
+    const fetchOk = await fetchCuratedBookPack({
+      bookId: 'sobrevivendo_ao_horror',
+      masterPassword: 'senha mestre teste 2026',
+      endpointUrl: 'https://mock.supabase.co/functions/v1/curated-book-pack',
+      fetchImpl: edgeFetch,
+    });
+    assert.strictEqual(fetchOk.status, 'downloaded');
+    assert.strictEqual(fetchOk.pack?.bookId, 'sobrevivendo_ao_horror');
+  });
+
+  test('10. pendingPackEntities: preserva nomes legíveis de habilidades, origens e trilhas quando o pack ainda não foi hidratado', () => {
+    const parsedPower = parseFallbackEntityRef('power__sobrevivendo_ao_horror__contatos_oportunos');
+    assert.strictEqual(parsedPower.bookId, 'sobrevivendo_ao_horror');
+    assert.strictEqual(parsedPower.bookTitle, 'Sobrevivendo ao Horror');
+    assert.strictEqual(parsedPower.displayName, 'Contatos Oportunos');
+    assert.strictEqual(parsedPower.categoryGroup, 'general');
+
+    const parsedRitual = parseFallbackEntityRef('ritual__livro_base__decadencia');
+    assert.strictEqual(parsedRitual.categoryGroup, 'ritual');
+    assert.strictEqual(parsedRitual.displayName, 'Decadencia');
+
+    const unresolved = findUnresolvedCharacterEntityRefs(
+      {
+        entityIds: [
+          'power__sobrevivendo_ao_horror__contatos_oportunos',
+          'skill__livro_base__atletismo',
+        ],
+        originId: 'origin__arquivos_secretos_03__sobrevivente_urbano',
+        trackId: 'track__sobrevivendo_ao_horror__monstruoso',
+      },
+      (id) =>
+        id === 'skill__livro_base__atletismo'
+          ? ({ id, name: 'Atletismo', category: 'skill' } as any)
+          : undefined
+    );
+
+    assert.strictEqual(unresolved.missingEntityIds.length, 1);
+    assert.strictEqual(unresolved.missingOrigin?.displayName, 'Sobrevivente Urbano');
+    assert.strictEqual(unresolved.missingTrack?.displayName, 'Monstruoso');
+    assert.strictEqual(unresolved.totalMissingCount, 3);
+    assert.deepStrictEqual(unresolved.affectedBookTitles.sort(), [
+      'Arquivos Secretos #03',
+      'Sobrevivendo ao Horror',
+    ]);
   });
 });

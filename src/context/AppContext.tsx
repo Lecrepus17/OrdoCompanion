@@ -74,10 +74,12 @@ import {
   buildPdfPossessionProof,
   cacheUnlockedBooksOffline,
   fetchCuratedBookPack,
+  getActiveMasterPasswordSession,
   identifyUploadedPdf,
   localPdfStorage,
   processUnregisteredPdfWithPythonPipeline,
   requestUnlockCodeForAdminEmail,
+  setActiveMasterPasswordSession,
   verifyAdminUnlockCode,
   verifyMasterUnlockPassword,
 } from '../services/pdf/PdfAccessService';
@@ -330,6 +332,12 @@ interface AppContextValue {
     fileUri?: string;
   }) => Promise<{ ok: boolean; message: string; bookId?: string }>;
   syncCuratedBookPack: (bookId: string) => Promise<{ ok: boolean; message: string }>;
+  syncAllPendingCuratedPacks: (masterPasswordOverride?: string) => Promise<{
+    ok: boolean;
+    installedCount: number;
+    remainingPending: number;
+    message: string;
+  }>;
   requestAdminEmailUnlockCode: () => Promise<{
     ok: boolean;
     message: string;
@@ -1583,6 +1591,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       clearPdfJsCache();
     } catch {}
+    setActiveMasterPasswordSession(null);
 
     setFavoritesArr([]);
     setSavedLists([]);
@@ -1610,8 +1619,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     cloudSyncManager.scheduleAutoSync();
   }, [reloadFromRepository]);
 
-  const getBookPageCallback = useCallback((b: string, p: number) => defaultRepository.getBookPage(b, p), []);
-  const searchInBookPagesCallback = useCallback((b: string | 'all', q: string) => defaultRepository.searchInBookPages(b, q), []);
+  const getBookPageCallback = useCallback(
+    (b: string, p: number) => defaultRepository.getBookPage(b, p),
+    [versionTick]
+  );
+  const searchInBookPagesCallback = useCallback(
+    (b: string | 'all', q: string) => defaultRepository.searchInBookPages(b, q),
+    [versionTick]
+  );
 
   // Estado do Modal Global de Inspeção Rápida (Long Press / Botão Info)
   const [recordPreview, setRecordPreview] = useState<RecordPreviewRequest | null>(null);
@@ -1748,10 +1763,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               );
             }
 
-            const fetchRes = await fetchCuratedBookPack({
+            let fetchRes = await fetchCuratedBookPack({
               proof: proofRes.proof,
               ifNoneMatchPackVersion: defaultRepository.getInstalledPackVersion(sig.id),
             });
+
+            if (fetchRes.status === 'up_to_date' && !defaultRepository.hasCuratedBookPack(sig.id)) {
+              fetchRes = await fetchCuratedBookPack({
+                proof: proofRes.proof,
+              });
+            }
 
             if (fetchRes.status === 'downloaded' && fetchRes.pack) {
               await defaultRepository.installCuratedBookPack(fetchRes.pack, {
@@ -1774,7 +1795,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               };
             }
 
-            if (fetchRes.status === 'up_to_date') {
+            if (fetchRes.status === 'up_to_date' && defaultRepository.hasCuratedBookPack(sig.id)) {
               await defaultRepository.unlockBook(sig.id, {
                 method: 'pdf_upload',
                 fileName: sig.fileName,
@@ -1911,18 +1932,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     []
   );
 
-  const syncCuratedBookPack = useCallback(async (bookId: string) => {
-    try {
+  const hydrateSingleCuratedBookPack = useCallback(
+    async (
+      bookId: string,
+      masterPasswordOverride?: string
+    ): Promise<{ ok: boolean; status: 'downloaded' | 'up_to_date' | 'skipped' | 'error'; message: string }> => {
       const unlockedRec = defaultRepository.getUnlockedBooksRecordMap()[bookId];
       let proof = unlockedRec?.proof;
 
       if (!proof) {
         const localUri = localPdfStorage.getLocalPdfFileUriSync(bookId);
-        const localBytes = localUri ? null : await localPdfStorage.getPdfBytes(bookId);
-        if (localUri || (localBytes && localBytes.length > 0)) {
+        const localBlob = !localUri ? await localPdfStorage.getPdfBlob(bookId) : null;
+        const localBytes =
+          !localUri && !localBlob ? await localPdfStorage.getPdfBytes(bookId) : null;
+        if (localUri || localBlob || (localBytes && localBytes.length > 0)) {
           const proofRes = await buildPdfPossessionProof({
             bookId,
+            fileName: unlockedRec?.fileName,
             fileUri: localUri || undefined,
+            blob: localBlob || undefined,
             bytes: localBytes || undefined,
           });
           if (proofRes.ok) {
@@ -1931,65 +1959,212 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
 
-      if (!proof) {
+      const effectiveMaster = (
+        masterPasswordOverride ||
+        getActiveMasterPasswordSession() ||
+        ''
+      ).trim();
+
+      if (!proof && !effectiveMaster) {
         return {
           ok: false,
+          status: 'skipped',
           message:
-            'Envie o arquivo PDF local primeiro para gerar a prova criptográfica de posse e baixar o pack curado.',
+            'Envie o arquivo PDF local ou confirme a Senha Mestre para baixar o pack curado completo.',
         };
       }
 
-      const fetchRes = await fetchCuratedBookPack({
-        proof,
-        ifNoneMatchPackVersion: defaultRepository.getInstalledPackVersion(bookId),
-      });
+      const installedVer = defaultRepository.getInstalledPackVersion(bookId);
+      let fetchRes = proof
+        ? await fetchCuratedBookPack({
+            proof,
+            ifNoneMatchPackVersion: installedVer,
+          })
+        : await fetchCuratedBookPack({
+            bookId,
+            masterPassword: effectiveMaster,
+            ifNoneMatchPackVersion: installedVer,
+          });
+
+      if (fetchRes.status === 'up_to_date' && !defaultRepository.hasCuratedBookPack(bookId)) {
+        fetchRes = proof
+          ? await fetchCuratedBookPack({ proof })
+          : await fetchCuratedBookPack({ bookId, masterPassword: effectiveMaster });
+      }
 
       if (fetchRes.status === 'downloaded' && fetchRes.pack) {
         await defaultRepository.installCuratedBookPack(fetchRes.pack, {
           packSource: 'curated_pack',
           pendingCuratedSync: false,
-          proof,
+          ...(proof ? { proof } : {}),
         });
-        setVersionTick((v) => v + 1);
-        cloudSyncManager.scheduleAutoSync();
-        return { ok: true, message: fetchRes.message };
+        return {
+          ok: true,
+          status: 'downloaded',
+          message: fetchRes.message,
+        };
       }
 
-      if (fetchRes.status === 'up_to_date') {
+      if (fetchRes.status === 'up_to_date' && defaultRepository.hasCuratedBookPack(bookId)) {
         await defaultRepository.unlockBook(bookId, {
           pendingCuratedSync: false,
-          proof,
+          ...(proof ? { proof } : {}),
         });
-        setVersionTick((v) => v + 1);
-        return { ok: true, message: fetchRes.message };
+        return {
+          ok: true,
+          status: 'up_to_date',
+          message: fetchRes.message,
+        };
       }
 
-      return { ok: false, message: fetchRes.message };
-    } catch (err: any) {
       return {
         ok: false,
-        message: err?.message || 'Erro ao sincronizar pack curado.',
+        status: 'error',
+        message: fetchRes.message,
       };
-    }
-  }, []);
+    },
+    []
+  );
 
-  const unlockWithMasterPassword = useCallback(async (password: string) => {
-    const res = await verifyMasterUnlockPassword(password);
-    if (!res.valid) {
+  const syncCuratedBookPack = useCallback(
+    async (bookId: string) => {
+      try {
+        const res = await hydrateSingleCuratedBookPack(bookId);
+        if (res.ok) {
+          setVersionTick((v) => v + 1);
+          if (res.status === 'downloaded') {
+            cloudSyncManager.scheduleAutoSync();
+          }
+        }
+        return { ok: res.ok, message: res.message };
+      } catch (err: any) {
+        return {
+          ok: false,
+          message: err?.message || 'Erro ao sincronizar pack curado.',
+        };
+      }
+    },
+    [hydrateSingleCuratedBookPack]
+  );
+
+  const syncAllPendingCuratedPacks = useCallback(
+    async (masterPasswordOverride?: string) => {
+      const pending = defaultRepository.getBooksNeedingCuratedPackSync();
+      if (pending.length === 0) {
+        return {
+          ok: true,
+          installedCount: 0,
+          remainingPending: 0,
+          message: 'Todos os packs curados dos livros liberados já estão instalados offline!',
+        };
+      }
+
+      let installedCount = 0;
+      let lastErrorMessage = '';
+
+      for (const rec of pending) {
+        try {
+          const res = await hydrateSingleCuratedBookPack(rec.bookId, masterPasswordOverride);
+          if (res.status === 'downloaded') {
+            installedCount++;
+            setVersionTick((v) => v + 1);
+          } else if (res.status === 'up_to_date') {
+            setVersionTick((v) => v + 1);
+          } else if (res.message) {
+            lastErrorMessage = res.message;
+          }
+        } catch (err: any) {
+          lastErrorMessage = err?.message || lastErrorMessage;
+        }
+      }
+
+      if (installedCount > 0) {
+        cloudSyncManager.scheduleAutoSync();
+      }
+
+      const remainingPending = defaultRepository.getBooksNeedingCuratedPackSync().length;
+      if (remainingPending === 0) {
+        const totalEnts = defaultRepository.getAllEntities().length;
+        return {
+          ok: true,
+          installedCount,
+          remainingPending: 0,
+          message: `Todos os packs curados foram sincronizados (${totalEnts} entidades ativas offline)!`,
+        };
+      }
+
+      if (installedCount > 0) {
+        return {
+          ok: true,
+          installedCount,
+          remainingPending,
+          message: `${installedCount} pack(s) sincronizado(s). ${remainingPending} ainda pendente(s)${lastErrorMessage ? `: ${lastErrorMessage}` : '.'}`,
+        };
+      }
+
       return {
         ok: false,
-        message: res.message || 'Senha do Mestre incorreta.',
+        installedCount: 0,
+        remainingPending,
+        message:
+          lastErrorMessage ||
+          `${remainingPending} pack(s) pendente(s). Envie o PDF correspondente ou confirme a Senha Mestre para baixar.`,
       };
-    }
-    const records = await defaultRepository.unlockAllBooks('master_code');
-    await cacheUnlockedBooksOffline(records.map((r) => r.bookId));
-    setVersionTick((v) => v + 1);
-    cloudSyncManager.scheduleAutoSync();
-    return {
-      ok: true,
-      message: 'Todos os 11 livros canônicos e o compêndio foram liberados com sucesso!',
-    };
-  }, []);
+    },
+    [hydrateSingleCuratedBookPack]
+  );
+
+  const unlockWithMasterPassword = useCallback(
+    async (password: string) => {
+      const res = await verifyMasterUnlockPassword(password);
+      if (!res.valid) {
+        return {
+          ok: false,
+          message: res.message || 'Senha do Mestre incorreta.',
+        };
+      }
+      setActiveMasterPasswordSession(password);
+      const records = await defaultRepository.unlockAllBooks('master_code');
+      await cacheUnlockedBooksOffline(records.map((r) => r.bookId));
+      const hydrateRes = await syncAllPendingCuratedPacks(password);
+      setVersionTick((v) => v + 1);
+      cloudSyncManager.scheduleAutoSync();
+
+      const totalEntitiesNow = defaultRepository.getAllEntities().length;
+      if (hydrateRes.remainingPending === 0) {
+        return {
+          ok: true,
+          message: `Todos os ${records.length} livros e ${totalEntitiesNow} entidades do compêndio foram liberados e salvos offline!`,
+        };
+      }
+
+      return {
+        ok: true,
+        message:
+          hydrateRes.installedCount > 0
+            ? `${records.length} livros liberados (${hydrateRes.installedCount} packs baixados, ${totalEntitiesNow} entidades ativas). ${hydrateRes.remainingPending} pack(s) aguardam conexão/configuração do servidor.`
+            : `Todos os ${records.length} livros liberados (${totalEntitiesNow} entidades ativas no momento). Conecte-se e toque em "Sincronizar Packs Pendentes" para baixar os ${hydrateRes.remainingPending} packs completos.`,
+      };
+    },
+    [syncAllPendingCuratedPacks]
+  );
+
+  // Auto-hidratação silenciosa em background no boot para livros pré-Lote 6 (PDF em disco) ou vindos via Drive (com proof)
+  useEffect(() => {
+    if (!ready) return;
+    const isJsdomTest =
+      typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    if (isJsdomTest) return;
+
+    const pending = defaultRepository.getBooksNeedingCuratedPackSync();
+    if (pending.length === 0) return;
+
+    const timer = setTimeout(() => {
+      void syncAllPendingCuratedPacks();
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, [ready, syncAllPendingCuratedPacks]);
 
   const requestAdminEmailUnlockCode = useCallback(async () => {
     return await requestUnlockCodeForAdminEmail();
@@ -2083,6 +2258,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       closeQuickSearch,
       uploadAndUnlockPdf,
       syncCuratedBookPack,
+      syncAllPendingCuratedPacks,
       requestAdminEmailUnlockCode,
       verifyAdminEmailUnlockCode,
       unlockWithMasterPassword,
@@ -2322,6 +2498,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       closeQuickSearch,
       uploadAndUnlockPdf,
       syncCuratedBookPack,
+      syncAllPendingCuratedPacks,
       requestAdminEmailUnlockCode,
       verifyAdminEmailUnlockCode,
       unlockWithMasterPassword,

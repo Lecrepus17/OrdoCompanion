@@ -43,6 +43,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
     entities,
     uploadAndUnlockPdf,
     syncCuratedBookPack,
+    syncAllPendingCuratedPacks,
     unlockWithMasterPassword,
     deletePdfBook,
     syncAuthState,
@@ -73,6 +74,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
   const [downloadingOffline, setDownloadingOffline] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState('');
   const [syncingBookId, setSyncingBookId] = useState<string | null>(null);
+  const [syncingAllPacks, setSyncingAllPacks] = useState(false);
 
   const fileInputRef = useRef<any>(null);
   const targetBookFileNameRef = useRef<string | null>(null);
@@ -110,6 +112,13 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
       acc + (b.unlockedEntityCount ?? (b.isUnlocked ? b.entityCount || 0 : 0)),
     0
   );
+  const totalCatalogEntities = catalogBooks.reduce(
+    (acc: number, b: CatalogBookInfo) => acc + (b.entityCount || 0),
+    0
+  );
+  const pendingPacksCount = catalogBooks.filter(
+    (b: CatalogBookInfo) => b.isUnlocked && !b.isCustomBook && !b.packInstalled
+  ).length;
 
   const handleWebFileChange = useCallback(
     async (e: any) => {
@@ -377,7 +386,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
 
   const handleSyncPack = useCallback(
     async (book: CatalogBookInfo) => {
-      if (syncingBookId) return;
+      if (syncingBookId || syncingAllPacks) return;
       setSyncingBookId(book.id);
       try {
         const res = await syncCuratedBookPack(book.id);
@@ -389,8 +398,28 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
         setSyncingBookId(null);
       }
     },
-    [syncCuratedBookPack, syncingBookId]
+    [syncCuratedBookPack, syncingBookId, syncingAllPacks]
   );
+
+  const handleSyncAllPendingPacks = useCallback(async () => {
+    if (syncingAllPacks) return;
+    setSyncingAllPacks(true);
+    setStatusBanner({
+      type: 'info',
+      text: `Sincronizando ${pendingPacksCount} pack(s) curado(s) pendente(s)...`,
+    });
+    try {
+      const res = await syncAllPendingCuratedPacks(
+        masterPasswordInput.trim() ? masterPasswordInput.trim() : undefined
+      );
+      setStatusBanner({
+        type: res.ok ? 'success' : 'error',
+        text: res.message,
+      });
+    } finally {
+      setSyncingAllPacks(false);
+    }
+  }, [syncingAllPacks, pendingPacksCount, syncAllPendingCuratedPacks, masterPasswordInput]);
 
   const handleDeleteBook = useCallback(
     (book: CatalogBookInfo) => {
@@ -513,6 +542,22 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
               </View>
             )}
 
+            {book.isUnlocked && !book.isCustomBook && !book.packInstalled && (
+              <View
+                style={[
+                  styles.offlinePill,
+                  {
+                    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                    borderColor: '#F59E0B',
+                    borderWidth: 1,
+                  },
+                ]}
+              >
+                <Ionicons name="cloud-download-outline" size={11} color="#F59E0B" />
+                <Text style={[styles.offlinePillText, { color: '#F59E0B' }]}>Pack Pendente</Text>
+              </View>
+            )}
+
             {book.isUnlocked && book.localPdfAvailable && (
               <View style={styles.offlinePill}>
                 <Ionicons name="cloud-done-outline" size={11} color="#60A5FA" />
@@ -564,12 +609,12 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
               </>
             ) : (
               <>
-                {book.pendingCuratedSync && (
+                {book.isUnlocked && !book.isCustomBook && (!book.packInstalled || book.pendingCuratedSync) && (
                   <TouchableOpacity
                     testID={`btn-sync-pack-${book.id}`}
                     style={[styles.uploadBookBtn, { backgroundColor: '#7C3AED', paddingHorizontal: 10 }]}
                     onPress={() => handleSyncPack(book)}
-                    disabled={syncingBookId === book.id}
+                    disabled={syncingBookId === book.id || syncingAllPacks}
                   >
                     {syncingBookId === book.id ? (
                       <ActivityIndicator size="small" color="#FFF" />
@@ -655,7 +700,9 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
             <View style={{ flex: 1 }}>
               <Text style={styles.headerTitle}>Gerenciar Acesso aos Livros & PDFs</Text>
               <Text style={styles.headerSubtitle}>
-                {unlockedBooksCount} de {catalogBooks.length} livros liberados • {totalEntitiesUnlocked} entidades ativas
+                {pendingPacksCount > 0
+                  ? `${unlockedBooksCount} de ${catalogBooks.length} livros liberados • ${totalEntitiesUnlocked} de ${totalCatalogEntities} entidades ativas (${pendingPacksCount} pack(s) pendente(s))`
+                  : `${unlockedBooksCount} de ${catalogBooks.length} livros liberados • ${totalEntitiesUnlocked} entidades ativas`}
               </Text>
             </View>
             <TouchableOpacity
@@ -668,6 +715,37 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
           </View>
 
           <ScrollView contentContainerStyle={styles.scrollContent}>
+            {pendingPacksCount > 0 && (
+              <View
+                testID="pdf-access-pending-packs-banner"
+                style={[styles.bannerBox, styles.bannerInfo, { alignItems: 'flex-start' }]}
+              >
+                <Ionicons name="cloud-download-outline" size={18} color="#F59E0B" />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={styles.bannerText}>
+                    {pendingPacksCount} livro(s) liberado(s) ainda estão sem o pack completo instalado neste aparelho ({totalEntitiesUnlocked} de {totalCatalogEntities} entidades ativas). Toque abaixo para sincronizar os packs curados e restaurar todo o Compêndio e Texto Oficial.
+                  </Text>
+                  <TouchableOpacity
+                    testID="btn-sync-all-pending-packs"
+                    style={[styles.bannerActionBtn, { borderColor: '#7C3AED', backgroundColor: 'rgba(124, 58, 237, 0.14)' }]}
+                    onPress={handleSyncAllPendingPacks}
+                    disabled={syncingAllPacks}
+                  >
+                    {syncingAllPacks ? (
+                      <ActivityIndicator size="small" color="#A78BFA" />
+                    ) : (
+                      <Ionicons name="sync-outline" size={14} color="#A78BFA" />
+                    )}
+                    <Text style={[styles.bannerActionBtnText, { color: '#A78BFA' }]}>
+                      {syncingAllPacks
+                        ? 'Sincronizando packs...'
+                        : `Sincronizar Packs Pendentes (${pendingPacksCount})`}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
             {statusBanner && (
               <View
                 style={[
