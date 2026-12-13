@@ -1,18 +1,15 @@
 {
-  "version": "1.8.0-beta.5",
+  "version": "1.8.0-beta.6",
   "minVersion": "1.0.0-beta.1",
-  "releaseName": "Ordo Companion v1.8.0-beta.5",
+  "releaseName": "Ordo Companion v1.8.0-beta.6",
   "releaseDate": "2026-12-13",
-  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.8.0-beta.5",
-  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.8.0-beta.5/OrdoCompanion.apk",
+  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.8.0-beta.6",
+  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.8.0-beta.6/OrdoCompanion.apk",
   "webUrl": "https://ordo-companion.expo.app",
   "changelog": [
-    "Leitor de PDFs Estável no PC e Web (PWA)",
-    "Mesa Virtual (VTT) — Presença Corrigida, Troca de Agente e Ferramentas do Mestre",
-    "Armaria, Categorias Canônicas & Navegação Web na Ficha (`SOL-ERR-006`)",
-    "Armadura dos Couraças (*Arquivos Secretos #03*) no Compêndio e Assistente de Proteções (`SOL-ERR-001` + `SOL-MEL-002`)",
-    "Progressão NEX 35%/INT, Retrato do Agente com Compressão no Android & Consentimento LGPD (`SOL-ERR-005` + `SOL-MEL-005` + `SOL-MEL-003`)",
-    "G.L.I.T.C.H. — Respostas Curtas & Diálogo Curto entre 2 Personas (`SOL-MEL-001`)"
+    "Cartas de Rituais Padronizadas & Símbolos Personalizados",
+    "Impressão em Lote de Cartas em Folhas A4",
+    "Automação Centralizada de Operações Supabase (`supabase-ops-guardian`)"
   ],
   "forceUpdate": false
 }

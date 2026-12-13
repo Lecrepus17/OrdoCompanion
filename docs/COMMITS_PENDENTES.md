@@ -45,6 +45,17 @@ git commit -m "feat(rituals,cards,print): adiciona cartas de rituais padronizada
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ 1. Preparação da Release v1.8.0-beta.6 (versionCode 21):
+```bash
+git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(release): prepara versao v1.8.0-beta.6 (versionCode 21)" \
+  -m "- Atualiza versao em package.json, app.json e version.json para 1.8.0-beta.6" \
+  -m "- Incrementa android.versionCode para 21 em app.json" \
+  -m "- Gera docs/RELEASE_NOTES.md e arquiva notas da v1.8.0-beta.6 em docs/HISTORICO_RELEASES.md" \
+  -m "- Reseta docs/ATUALIZACOES_PENDENTES.md para o proximo ciclo e atualiza docs/COMMITS_PENDENTES.md"
+git tag v1.8.0-beta.6
+```
+
 ### ✅ 1. Preparação da Release v1.8.0-beta.5 (versionCode 20):
 ```bash
 git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
