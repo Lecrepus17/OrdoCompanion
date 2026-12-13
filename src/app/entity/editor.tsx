@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,6 +17,13 @@ import { useApp } from '../../context/AppContext';
 import { CATEGORY_LABELS, ThemeColors, useTheme, useThemedStyles } from '../../theme';
 import { EntityCategory } from '../../types/compendium';
 import { ThreatCreatorModal } from '../../components/ThreatCreatorModal';
+import { showAlert } from '../../utils/alert';
+import {
+  formatRitualSymbolSizeKb,
+  MAX_RITUAL_SYMBOL_KB,
+  pickRitualSymbolImage,
+  validateRitualSymbolDataUri,
+} from '../../utils/ritualSymbolImage';
 
 const EDITABLE_CATEGORIES: EntityCategory[] = [
   'ritual',
@@ -75,6 +83,27 @@ export default function EntityEditorScreen() {
   const [resistance, setResistance] = useState(existing?.resistance || 'Nenhuma');
   const [discente, setDiscente] = useState(existing?.discente || '');
   const [verdadeiro, setVerdadeiro] = useState(existing?.verdadeiro || '');
+  const [symbolImageUri, setSymbolImageUri] = useState<string | undefined>(
+    existing?.symbolImageUri && validateRitualSymbolDataUri(existing.symbolImageUri).valid
+      ? existing.symbolImageUri
+      : undefined
+  );
+  const [pickingSymbol, setPickingSymbol] = useState(false);
+
+  const handlePickRitualSymbol = async () => {
+    try {
+      setPickingSymbol(true);
+      const res = await pickRitualSymbolImage();
+      if (res.cancelled) return;
+      if (!res.ok || !res.dataUri) {
+        showAlert('Símbolo do Ritual', res.reason || 'Não foi possível carregar a imagem.');
+        return;
+      }
+      setSymbolImageUri(res.dataUri);
+    } finally {
+      setPickingSymbol(false);
+    }
+  };
 
   const [vd, setVd] = useState(String(existing?.vd || 20));
   const [pv, setPv] = useState(String(existing?.pv || 40));
@@ -140,6 +169,7 @@ export default function EntityEditorScreen() {
             resistance,
             discente,
             verdadeiro,
+            symbolImageUri: symbolImageUri || undefined,
           }
         : {}),
       ...(category === 'creature'
@@ -367,6 +397,63 @@ export default function EntityEditorScreen() {
           <TextInput style={styles.input} value={discente} onChangeText={setDiscente} placeholder="(+2 PE) ..." placeholderTextColor={colors.textMuted} />
           <Text style={styles.label}>Verdadeiro (opcional)</Text>
           <TextInput style={styles.input} value={verdadeiro} onChangeText={setVerdadeiro} placeholder="(+5 PE) ..." placeholderTextColor={colors.textMuted} />
+
+          <Text style={styles.label}>
+            Símbolo / Imagem do Ritual (opcional • até {MAX_RITUAL_SYMBOL_KB}KB)
+          </Text>
+          <View style={styles.symbolPickerRow}>
+            <View style={styles.symbolPreviewBox}>
+              {symbolImageUri ? (
+                <Image
+                  source={{ uri: symbolImageUri }}
+                  style={styles.symbolPreviewImg}
+                  resizeMode="contain"
+                  testID="editor-ritual-symbol-preview"
+                />
+              ) : (
+                <View style={styles.symbolPlaceholderInner}>
+                  <Ionicons name="sparkles-outline" size={22} color={colors.primary} />
+                  <Text style={styles.symbolPlaceholderText}>Sigilo Auto</Text>
+                </View>
+              )}
+            </View>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={styles.symbolHelperText}>
+                {symbolImageUri
+                  ? `Imagem anexada (${formatRitualSymbolSizeKb(symbolImageUri)}). Será usada na Carta de Ritual e na impressão A4.`
+                  : 'Sem imagem própria: a carta usará automaticamente o sigilo vetorial do elemento escolhido.'}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <TouchableOpacity
+                  style={styles.symbolActionBtn}
+                  onPress={handlePickRitualSymbol}
+                  disabled={pickingSymbol}
+                  testID="btn-editor-pick-ritual-symbol"
+                >
+                  <Ionicons name="image-outline" size={15} color="#FFF" />
+                  <Text style={styles.symbolActionBtnText}>
+                    {pickingSymbol
+                      ? 'Processando...'
+                      : symbolImageUri
+                      ? 'Trocar Símbolo'
+                      : 'Adicionar Símbolo'}
+                  </Text>
+                </TouchableOpacity>
+                {symbolImageUri && (
+                  <TouchableOpacity
+                    style={styles.symbolRemoveBtn}
+                    onPress={() => setSymbolImageUri(undefined)}
+                    testID="btn-editor-remove-ritual-symbol"
+                  >
+                    <Ionicons name="trash-outline" size={14} color={colors.danger} />
+                    <Text style={[styles.symbolRemoveBtnText, { color: colors.danger }]}>
+                      Remover
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </View>
         </View>
       )}
 
@@ -708,5 +795,75 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: '800',
       flexShrink: 1,
       textAlign: 'center',
+    },
+    symbolPickerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      marginTop: 4,
+      padding: 10,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    symbolPreviewBox: {
+      width: 72,
+      height: 72,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceElevated,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    symbolPreviewImg: {
+      width: 68,
+      height: 68,
+    },
+    symbolPlaceholderInner: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    symbolPlaceholderText: {
+      fontSize: 9.5,
+      fontWeight: '700',
+      color: colors.textMuted,
+    },
+    symbolHelperText: {
+      fontSize: 11.5,
+      lineHeight: 16,
+      color: colors.textSecondary,
+    },
+    symbolActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderRadius: 8,
+    },
+    symbolActionBtnText: {
+      color: '#FFF',
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    symbolRemoveBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceElevated,
+    },
+    symbolRemoveBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
     },
   });

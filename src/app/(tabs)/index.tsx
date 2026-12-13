@@ -22,6 +22,7 @@ import { BookInfo, CompendiumEntity, EntityCategory, EntityClassFilter, Excludab
 import { EntityCard } from '../../components/EntityCard';
 import { PdfViewerModal } from '../../components/PdfViewerModal';
 import { ThreatCreatorModal } from '../../components/ThreatCreatorModal';
+import { RitualCardsBatchPrintModal } from '../../components/RitualCardsBatchPrintModal';
 
 const CATEGORIES_ORDER: Array<EntityCategory | 'all'> = [
   'all',
@@ -185,6 +186,7 @@ export default function CompendiumScreen() {
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [filtersCollapsed, setFiltersCollapsed] = useState(false);
   const [threatCreatorVisible, setThreatCreatorVisible] = useState(false);
+  const [ritualBatchPrintVisible, setRitualBatchPrintVisible] = useState(false);
   const [activePdfBook, setActivePdfBook] = useState<BookInfo | null>(null);
   const [activePdfPage, setActivePdfPage] = useState<number>(1);
   const [activePdfTerm, setActivePdfTerm] = useState<string>('');
@@ -582,26 +584,48 @@ export default function CompendiumScreen() {
                 );
               })}
 
-              {filters.category === 'ritual' &&
-                [1, 2, 3, 4].map((c) => {
-                  const active = filters.circle === c;
-                  return (
-                    <TouchableOpacity
-                      key={`circle_${c}`}
-                      style={[
-                        styles.subChip,
-                        active && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-                      ]}
-                      onPress={() =>
-                        setFilters((prev) => ({ ...prev, circle: prev.circle === c ? 'all' : c }))
-                      }
-                    >
-                      <Text style={[styles.subChipText, active && { color: colors.primary, fontWeight: '800' }]}>
-                        {c}º Círculo
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
+              {filters.category === 'ritual' && (
+                <>
+                  {[1, 2, 3, 4].map((c) => {
+                    const active = filters.circle === c;
+                    return (
+                      <TouchableOpacity
+                        key={`circle_${c}`}
+                        style={[
+                          styles.subChip,
+                          active && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+                        ]}
+                        onPress={() =>
+                          setFilters((prev) => ({ ...prev, circle: prev.circle === c ? 'all' : c }))
+                        }
+                      >
+                        <Text style={[styles.subChipText, active && { color: colors.primary, fontWeight: '800' }]}>
+                          {c}º Círculo
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                  <TouchableOpacity
+                    style={[
+                      styles.subChip,
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        backgroundColor: colors.primarySoft,
+                        borderColor: colors.primary,
+                      },
+                    ]}
+                    onPress={() => setRitualBatchPrintVisible(true)}
+                    testID="btn-compendium-print-ritual-cards"
+                  >
+                    <Ionicons name="print-outline" size={12} color={colors.primary} />
+                    <Text style={[styles.subChipText, { color: colors.primary, fontWeight: '800' }]}>
+                      Imprimir Cartas (A4)
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
             </ScrollView>
           </View>
         </View>
@@ -1105,6 +1129,12 @@ export default function CompendiumScreen() {
           router.push({ pathname: '/entity/[id]', params: { id: created.id } });
         }}
       />
+      {ritualBatchPrintVisible && (
+        <RitualCardsBatchPrintModal
+          visible={ritualBatchPrintVisible}
+          onClose={() => setRitualBatchPrintVisible(false)}
+        />
+      )}
     </View>
   );
 }

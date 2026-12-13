@@ -75,6 +75,19 @@ export interface RecordCardExtraSection {
   accentColor?: string;
 }
 
+export type CardLayoutPreset = 'standard' | 'ritual_card';
+
+export interface RitualCardStructuredMeta {
+  circle?: number;
+  circleLabel?: string;
+  costLabel?: string;
+  execution?: string;
+  range?: string;
+  target?: string;
+  duration?: string;
+  resistance?: string;
+}
+
 export interface RecordCardData {
   id: string;
   name: string;
@@ -91,6 +104,9 @@ export interface RecordCardData {
   tags?: string[];
   motto?: string;
   avatarUri?: string;
+  symbolImageUri?: string;
+  customBgImageUri?: string;
+  ritualMeta?: RitualCardStructuredMeta;
 }
 
 export interface ExportCardOptions {
@@ -100,4 +116,7 @@ export interface ExportCardOptions {
   quality?: number;
   cardViewRef?: unknown;
   capturedPngUri?: string | null;
+  layoutPreset?: CardLayoutPreset;
+  printFriendlyLight?: boolean;
+  customBgImageUri?: string;
 }

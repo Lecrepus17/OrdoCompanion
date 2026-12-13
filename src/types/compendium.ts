@@ -48,6 +48,8 @@ export interface CompendiumEntity {
   resistance?: string;
   discente?: string;
   verdadeiro?: string;
+  /** Data URI (JPEG/PNG/WebP Base64 <= 48KB) opcional com o símbolo do ritual para cartas e impressão A4 */
+  symbolImageUri?: string;
 
   // Origin fields
   trainedSkills?: string;

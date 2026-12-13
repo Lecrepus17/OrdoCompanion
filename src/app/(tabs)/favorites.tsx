@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
 import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
 import { EntityCard } from '../../components/EntityCard';
+import { RitualCardsBatchPrintModal } from '../../components/RitualCardsBatchPrintModal';
 import { confirmAction } from '../../utils/alert';
 import { CompendiumEntity } from '../../types/compendium';
 import { DEFAULT_LONG_PRESS_DELAY } from '../../types/recordPreview';
@@ -47,6 +48,11 @@ export default function FavoritesAndListsScreen() {
   const [subTab, setSubTab] = useState<SubTab>('favorites');
   const [newListName, setNewListName] = useState('');
   const [newListDesc, setNewListDesc] = useState('');
+  const [batchPrintConfig, setBatchPrintConfig] = useState<{
+    visible: boolean;
+    initialIds: string[];
+    contextTitle?: string;
+  }>({ visible: false, initialIds: [] });
 
   const handlePressEntity = useCallback((id: string) => {
     router.push({ pathname: '/entity/[id]', params: { id } });
@@ -131,28 +137,55 @@ export default function FavoritesAndListsScreen() {
             <Text style={styles.listToolbarCount}>
               {favoriteEntities.length} {favoriteEntities.length === 1 ? 'favorito' : 'favoritos'}
             </Text>
-            <TouchableOpacity
-              style={[
-                styles.columnsToggleBtn,
-                listingColumns === 2 && styles.columnsToggleBtnActive,
-              ]}
-              onPress={toggleListingColumns}
-              activeOpacity={0.75}
-            >
-              <Ionicons
-                name={listingColumns === 2 ? 'grid' : 'list'}
-                size={13}
-                color={listingColumns === 2 ? colors.primary : colors.textMuted}
-              />
-              <Text
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {favoriteEntities.some((e) => e.category === 'ritual') && (
+                <TouchableOpacity
+                  style={[
+                    styles.columnsToggleBtn,
+                    { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+                  ]}
+                  onPress={() => {
+                    const favRitualIds = favoriteEntities
+                      .filter((e) => e.category === 'ritual')
+                      .map((e) => e.id);
+                    setBatchPrintConfig({
+                      visible: true,
+                      initialIds: favRitualIds,
+                      contextTitle: 'Rituais Favoritos',
+                    });
+                  }}
+                  testID="btn-favorites-print-ritual-cards"
+                >
+                  <Ionicons name="print-outline" size={13} color={colors.primary} />
+                  <Text style={[styles.columnsToggleBtnText, { color: colors.primary, fontWeight: '800' }]}>
+                    Cartas A4
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
                 style={[
-                  styles.columnsToggleBtnText,
-                  listingColumns === 2 && styles.columnsToggleBtnTextActive,
+                  styles.columnsToggleBtn,
+                  listingColumns === 2 && styles.columnsToggleBtnActive,
                 ]}
+                onPress={toggleListingColumns}
+                activeOpacity={0.75}
               >
-                {listingColumns === 2 ? '2 colunas' : '1 coluna'}
-              </Text>
-            </TouchableOpacity>
+                <Ionicons
+                  name={listingColumns === 2 ? 'grid' : 'list'}
+                  size={13}
+                  color={listingColumns === 2 ? colors.primary : colors.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.columnsToggleBtnText,
+                    listingColumns === 2 && styles.columnsToggleBtnTextActive,
+                  ]}
+                >
+                  {listingColumns === 2 ? '2 colunas' : '1 coluna'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <FlatList
@@ -206,24 +239,52 @@ export default function FavoritesAndListsScreen() {
           {savedLists.map((list) => (
             <View key={list.id} style={styles.savedListCard}>
               <View style={styles.savedListHeader}>
-                <View>
+                <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={styles.savedListName}>{list.name}</Text>
                   {Boolean(list.description) && (
                     <Text style={styles.savedListDesc}>{list.description}</Text>
                   )}
                 </View>
-                <TouchableOpacity
-                  onPress={() =>
-                    confirmAction({
-                      title: 'Excluir Lista',
-                      message: `Tem certeza que deseja apagar a lista "${list.name}"?`,
-                      onConfirm: () => deleteSavedList(list.id),
-                      destructive: true,
-                    })
-                  }
-                >
-                  <Ionicons name="trash-outline" size={18} color={colors.danger} />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  {list.entityIds.some(
+                    (eid) => entities.find((e) => e.id === eid)?.category === 'ritual'
+                  ) && (
+                    <TouchableOpacity
+                      style={[
+                        styles.columnsToggleBtn,
+                        { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+                      ]}
+                      onPress={() => {
+                        const ritualIds = list.entityIds.filter(
+                          (eid) => entities.find((e) => e.id === eid)?.category === 'ritual'
+                        );
+                        setBatchPrintConfig({
+                          visible: true,
+                          initialIds: ritualIds,
+                          contextTitle: `Lista: ${list.name}`,
+                        });
+                      }}
+                      testID={`btn-saved-list-print-rituals-${list.id}`}
+                    >
+                      <Ionicons name="print-outline" size={13} color={colors.primary} />
+                      <Text style={[styles.columnsToggleBtnText, { color: colors.primary, fontWeight: '800' }]}>
+                        Cartas A4
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    onPress={() =>
+                      confirmAction({
+                        title: 'Excluir Lista',
+                        message: `Tem certeza que deseja apagar a lista "${list.name}"?`,
+                        onConfirm: () => deleteSavedList(list.id),
+                        destructive: true,
+                      })
+                    }
+                  >
+                    <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                  </TouchableOpacity>
+                </View>
               </View>
 
               {list.entityIds.length === 0 ? (
@@ -276,14 +337,38 @@ export default function FavoritesAndListsScreen() {
             <Text style={styles.listToolbarCount}>
               {customOrEditedEntities.length} {customOrEditedEntities.length === 1 ? 'registro' : 'registros'}
             </Text>
-            <TouchableOpacity
-              style={[
-                styles.columnsToggleBtn,
-                listingColumns === 2 && styles.columnsToggleBtnActive,
-              ]}
-              onPress={toggleListingColumns}
-              activeOpacity={0.75}
-            >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                style={[
+                  styles.columnsToggleBtn,
+                  { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+                ]}
+                onPress={() => {
+                  const customRitualIds = customOrEditedEntities
+                    .filter((e) => e.category === 'ritual')
+                    .map((e) => e.id);
+                  setBatchPrintConfig({
+                    visible: true,
+                    initialIds: customRitualIds,
+                    contextTitle: 'Meus Rituais (Homebrew / Editados)',
+                  });
+                }}
+                testID="btn-homebrew-print-ritual-cards"
+              >
+                <Ionicons name="print-outline" size={13} color={colors.primary} />
+                <Text style={[styles.columnsToggleBtnText, { color: colors.primary, fontWeight: '800' }]}>
+                  Cartas A4
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.columnsToggleBtn,
+                  listingColumns === 2 && styles.columnsToggleBtnActive,
+                ]}
+                onPress={toggleListingColumns}
+                activeOpacity={0.75}
+              >
               <Ionicons
                 name={listingColumns === 2 ? 'grid' : 'list'}
                 size={13}
@@ -297,7 +382,8 @@ export default function FavoritesAndListsScreen() {
               >
                 {listingColumns === 2 ? '2 colunas' : '1 coluna'}
               </Text>
-            </TouchableOpacity>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <FlatList
@@ -325,6 +411,14 @@ export default function FavoritesAndListsScreen() {
         </View>
       )}
 
+      {batchPrintConfig.visible && (
+        <RitualCardsBatchPrintModal
+          visible={batchPrintConfig.visible}
+          onClose={() => setBatchPrintConfig((prev) => ({ ...prev, visible: false }))}
+          initialSelectedIds={batchPrintConfig.initialIds}
+          contextTitle={batchPrintConfig.contextTitle}
+        />
+      )}
     </View>
   );
 }

@@ -2,7 +2,49 @@ import { CATEGORY_LABELS } from '../../theme';
 import { CompendiumEntity } from '../../types/compendium';
 import { RecordPreviewTarget } from '../../types/recordPreview';
 import { validateAvatarDataUri } from '../../utils/agentAvatar';
-import { RecordCardData, RecordCardExtraSection, RecordCardStat } from './types';
+import { validateRitualSymbolDataUri } from '../../utils/ritualSymbolImage';
+import {
+  RecordCardData,
+  RecordCardExtraSection,
+  RecordCardStat,
+  RitualCardStructuredMeta,
+} from './types';
+
+const CANONICAL_CIRCLE_PE_COST: Record<number, number> = {
+  1: 1,
+  2: 3,
+  3: 6,
+  4: 10,
+};
+
+/**
+ * Extrai título e conteúdo de Discente / Verdadeiro respeitando o custo real quando presente no texto
+ * (ex.: "(+3 PE, requer 2º círculo): ...") e usando o padrão canônico quando omitido.
+ */
+export function extractRitualUpgradeSection(
+  tierLabel: 'Discente' | 'Verdadeiro',
+  rawText: string,
+  defaultCost: string,
+  accentColor: string
+): RecordCardExtraSection {
+  const trimmed = (rawText || '').trim();
+  const leadingParenMatch = trimmed.match(/^\(\s*([^)]*PE[^)]*)\s*\)\s*[:\-–—.]?\s*([\s\S]*)$/i);
+  if (leadingParenMatch) {
+    const rawHeader = leadingParenMatch[1].trim();
+    const normalizedHeader = /^[0-9]/.test(rawHeader) ? `+${rawHeader}` : rawHeader;
+    const body = leadingParenMatch[2].trim();
+    return {
+      title: `${tierLabel} (${normalizedHeader})`,
+      content: body || trimmed,
+      accentColor,
+    };
+  }
+  return {
+    title: `${tierLabel} (${defaultCost})`,
+    content: trimmed,
+    accentColor,
+  };
+}
 
 /**
  * Normaliza qualquer entidade ou alvo de pré-visualização em um formato estruturado
@@ -96,6 +138,23 @@ export function extractRecordCardData(
 
     case 'character_ability': {
       const ab = target.ability;
+      if (ab.type === 'ritual') {
+        return {
+          id: ab.id,
+          name: ab.name,
+          category: 'ritual',
+          categoryLabel: 'Ritual',
+          subCategory: ab.originPage || 'Ritual de Agente',
+          stats: [
+            { label: 'Custo', value: ab.cost || '1 PE', highlight: true },
+            { label: 'Tipo', value: 'Ritual' },
+          ],
+          ritualMeta: {
+            costLabel: ab.cost || '1 PE',
+          },
+          description: ab.description,
+        };
+      }
       return {
         id: ab.id,
         name: ab.name,
@@ -234,9 +293,27 @@ function extractFromCompendiumEntity(ent: CompendiumEntity): RecordCardData {
   const catInfo = CATEGORY_LABELS[ent.category] || CATEGORY_LABELS.all;
   const stats: RecordCardStat[] = [];
   const extraSections: RecordCardExtraSection[] = [];
+  let ritualMeta: RitualCardStructuredMeta | undefined;
+  let symbolImageUri: string | undefined;
 
   // 1. Rituais
   if (ent.category === 'ritual') {
+    const circleNum = ent.circle || 1;
+    const basePe = CANONICAL_CIRCLE_PE_COST[circleNum] ?? 1;
+    ritualMeta = {
+      circle: ent.circle,
+      circleLabel: ent.circle ? `${ent.circle}º Círculo` : undefined,
+      costLabel: `${basePe} PE`,
+      execution: ent.execution,
+      range: ent.range,
+      target: ent.target,
+      duration: ent.duration,
+      resistance: ent.resistance,
+    };
+    if (ent.symbolImageUri && validateRitualSymbolDataUri(ent.symbolImageUri).valid) {
+      symbolImageUri = ent.symbolImageUri;
+    }
+
     if (ent.circle) stats.push({ label: 'Círculo', value: `${ent.circle}º Círculo`, highlight: true });
     if (ent.execution) stats.push({ label: 'Execução', value: ent.execution });
     if (ent.range) stats.push({ label: 'Alcance', value: ent.range });
@@ -245,18 +322,14 @@ function extractFromCompendiumEntity(ent: CompendiumEntity): RecordCardData {
     if (ent.resistance) stats.push({ label: 'Resistência', value: ent.resistance });
 
     if (ent.discente) {
-      extraSections.push({
-        title: 'Discente (+2 PE)',
-        content: ent.discente,
-        accentColor: '#38BDF8',
-      });
+      extraSections.push(
+        extractRitualUpgradeSection('Discente', ent.discente, '+2 PE', '#38BDF8')
+      );
     }
     if (ent.verdadeiro) {
-      extraSections.push({
-        title: 'Verdadeiro (+5 PE)',
-        content: ent.verdadeiro,
-        accentColor: '#F59E0B',
-      });
+      extraSections.push(
+        extractRitualUpgradeSection('Verdadeiro', ent.verdadeiro, '+5 PE', '#F59E0B')
+      );
     }
   }
 
@@ -399,5 +472,7 @@ function extractFromCompendiumEntity(ent: CompendiumEntity): RecordCardData {
     description: rawDesc,
     extraSections: extraSections.length > 0 ? extraSections : undefined,
     tags: ent.tags,
+    symbolImageUri,
+    ritualMeta,
   };
 }

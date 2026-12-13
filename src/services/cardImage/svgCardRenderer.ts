@@ -1,5 +1,17 @@
 import { CardThemeDefinition, ExportCardOptions, RecordCardData } from './types';
 import { validateAvatarDataUri } from '../../utils/agentAvatar';
+import {
+  renderElementalSigilSvgMarkup,
+  validateRitualSymbolDataUri,
+} from '../../utils/ritualSymbolImage';
+
+const SAFE_BG_DATA_URI_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
+function resolveSafeDataImageUri(uri?: string | null): string | undefined {
+  if (!uri || typeof uri !== 'string') return undefined;
+  const trimmed = uri.trim();
+  return SAFE_BG_DATA_URI_REGEX.test(trimmed) ? trimmed : undefined;
+}
 
 function escapeXml(unsafe?: string | number | null): string {
   if (unsafe === null || unsafe === undefined) return '';
@@ -238,6 +250,307 @@ export function getSvgDimensions(svg: string): { width: number; height: number }
 }
 
 /**
+ * Renderiza o layout padronizado de Carta de Ritual (fiel ao esboço bipartido):
+ * - Topo-Esquerda: Nome (+ Círculo/PE)
+ * - Meio-Esquerda: Descrição (+ Execução/Alcance/Alvo/Duração/Resistência)
+ * - Topo/Meio-Direita: Elemento + Símbolo (imagem anexada ou sigilo vetorial do elemento)
+ * - Base 100% Largura: Avançados (Discente / Verdadeiro)
+ */
+export function generateRitualSketchCardSvg(
+  data: RecordCardData,
+  theme: CardThemeDefinition,
+  options: ExportCardOptions = {}
+): string {
+  const width = Math.round(options.width || DEFAULT_CARD_WIDTH);
+  const scale = width / BASE_CARD_WIDTH;
+  const W = BASE_CARD_WIDTH;
+  const isLight = Boolean(options.printFriendlyLight);
+
+  const bgMain = isLight ? '#FFFFFF' : theme.colors.bgGradientStart;
+  const bgEnd = isLight ? '#F8FAFC' : theme.colors.bgGradientEnd;
+  const cellBg = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(10, 12, 18, 0.58)';
+  const frameStroke = isLight ? '#0F172A' : theme.colors.borderColor;
+  const accentColor = isLight ? theme.colors.primary : theme.colors.accent;
+  const titleColor = isLight ? '#09090B' : theme.colors.textColor;
+  const bodyColor = isLight ? '#1E293B' : theme.colors.textColor;
+  const subTextColor = isLight ? '#334155' : theme.colors.textSecondary;
+  const mutedColor = isLight ? '#64748B' : theme.colors.textMuted;
+  const customBgUri = resolveSafeDataImageUri(
+    options.customBgImageUri || data.customBgImageUri || theme.customBgImageUri
+  );
+
+  const pad = 24;
+  const innerTotalW = W - pad * 2; // 752
+  const splitX = pad + Math.round(innerTotalW * 0.55); // 24 + 414 = 438
+  const leftW = splitX - pad; // 414
+  const rightW = W - pad - splitX; // 338
+  const cellPad = 18;
+  const leftInnerW = leftW - cellPad * 2;
+  const rightInnerW = rightW - cellPad * 2;
+  const fullInnerW = innerTotalW - cellPad * 2;
+
+  // 1. Célula NOME (Topo-Esquerda)
+  let titleFontSize = 30;
+  let titleLines = wrapTextToLines(
+    data.name || 'Ritual',
+    charsFor(leftInnerW, titleFontSize, 0.58)
+  );
+  if (titleLines.length > 2) {
+    titleFontSize = 24;
+    titleLines = wrapTextToLines(
+      data.name || 'Ritual',
+      charsFor(leftInnerW, titleFontSize, 0.58)
+    ).slice(0, 3);
+  }
+  const titleLineH = Math.round(titleFontSize * 1.18);
+  const circleMeta = [
+    data.ritualMeta?.circleLabel ||
+      data.stats?.find((s) => s.label.toLowerCase().includes('círculo'))?.value,
+    data.ritualMeta?.costLabel ||
+      data.stats?.find((s) => s.label.toLowerCase().includes('custo'))?.value,
+  ]
+    .filter(Boolean)
+    .join(' • ');
+  const nameCellH = Math.max(
+    108,
+    cellPad + 16 + titleLines.length * titleLineH + (circleMeta ? 24 : 6) + 12
+  );
+
+  // 2. Célula DESCRIÇÃO (Meio-Esquerda)
+  const metaPairs: string[] = [];
+  const metaSource = data.ritualMeta;
+  const getStat = (key: string) =>
+    data.stats?.find((s) => s.label.toLowerCase().includes(key))?.value;
+  const execVal = metaSource?.execution || getStat('execu');
+  const rangeVal = metaSource?.range || getStat('alcance');
+  const targetVal = metaSource?.target || getStat('alvo');
+  const durVal = metaSource?.duration || getStat('dura');
+  const resVal = metaSource?.resistance || getStat('resist');
+  if (execVal) metaPairs.push(`Execução: ${execVal}`);
+  if (rangeVal) metaPairs.push(`Alcance: ${rangeVal}`);
+  if (targetVal) metaPairs.push(`Alvo: ${targetVal}`);
+  if (durVal) metaPairs.push(`Duração: ${durVal}`);
+  if (resVal && resVal.toLowerCase() !== 'nenhuma') metaPairs.push(`Resist.: ${resVal}`);
+
+  const metaFontSize = 13.5;
+  const metaLineH = 19;
+  const metaWrappedLines = metaPairs.length > 0
+    ? wrapTextToLines(metaPairs.join('  •  '), charsFor(leftInnerW, metaFontSize, 0.52)).slice(0, 4)
+    : [];
+
+  const descFontSize = 15.5;
+  const descLineH = 22;
+  const rawDesc = (data.description || data.summary || 'Sem descrição cadastrada.').trim();
+  const allDescLines = wrapTextToLines(rawDesc, charsFor(leftInnerW, descFontSize, 0.51));
+  const maxDescLines = 18;
+  const descTruncated = allDescLines.length > maxDescLines;
+  const visibleDescLines = descTruncated
+    ? [
+        ...allDescLines.slice(0, maxDescLines - 1),
+        truncateText(`${allDescLines[maxDescLines - 1]} …`, charsFor(leftInnerW, descFontSize, 0.51)),
+      ]
+    : allDescLines;
+
+  const metaBlockH = metaWrappedLines.length > 0 ? metaWrappedLines.length * metaLineH + 12 : 0;
+  const naturalDescH =
+    cellPad + 20 + metaBlockH + visibleDescLines.length * descLineH + cellPad;
+  // Garante altura mínima para a coluna direita acomodar Elemento + Símbolo com destaque
+  const minTopTotalH = 380;
+  const descCellH = Math.max(minTopTotalH - nameCellH, naturalDescH);
+  const topSectionBottomY = pad + nameCellH + descCellH;
+
+  // 3. Célula AVANÇADOS (Base 100% Largura)
+  const advFontSize = 14.5;
+  const advLineH = 20;
+  const advMaxChars = charsFor(fullInnerW, advFontSize, 0.51);
+  const advBlocks = (data.extraSections || []).map((sec) => {
+    const lines = wrapTextToLines(sec.content, advMaxChars);
+    const capped = lines.slice(0, 6);
+    if (lines.length > 6) {
+      capped[5] = truncateText(`${capped[5]} …`, advMaxChars);
+    }
+    return {
+      title: sec.title,
+      accent: isLight ? accentColor : sec.accentColor || accentColor,
+      lines: capped,
+      height: 22 + capped.length * advLineH + 10,
+    };
+  });
+
+  const advContentH =
+    advBlocks.length > 0
+      ? advBlocks.reduce((acc, b) => acc + b.height, 0)
+      : 30;
+  const advCellH = Math.max(150, cellPad + 24 + advContentH + 26);
+
+  const naturalBaseH = topSectionBottomY + advCellH + pad;
+  const height = options.height
+    ? Math.round(options.height)
+    : Math.round(naturalBaseH * scale);
+  const H = height / scale;
+  const finalAdvCellH = Math.max(110, H - pad - topSectionBottomY);
+
+  // Coordenadas do símbolo na coluna direita
+  const rightTopY = pad;
+  const rightTotalH = nameCellH + descCellH;
+  const elementLabelText = (data.element && data.element !== 'Nenhum'
+    ? data.element
+    : 'Paranormal'
+  ).toUpperCase();
+  const symbolAreaTop = rightTopY + 74;
+  const symbolAreaH = Math.max(140, rightTotalH - 94);
+  const symbolBoxSide = Math.min(rightInnerW - 8, symbolAreaH - 8, 250);
+  const symbolBoxX = splitX + Math.round((rightW - symbolBoxSide) / 2);
+  const symbolBoxY = symbolAreaTop + Math.round((symbolAreaH - symbolBoxSide) / 2);
+  const hasCustomSymbol = Boolean(
+    data.symbolImageUri && validateRitualSymbolDataUri(data.symbolImageUri).valid
+  );
+
+  const textAttrs = `font-family="${FONT_FAMILY}"`;
+  const wallWidth = isLight ? 4.5 : 3.2;
+
+  return `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
+  <defs>
+    <linearGradient id="ritual-bg-grad" x1="0%" y1="0%" x2="25%" y2="100%">
+      <stop offset="0%" stop-color="${bgMain}" />
+      <stop offset="100%" stop-color="${bgEnd}" />
+    </linearGradient>
+    <clipPath id="ritual-card-clip">
+      <rect width="${W}" height="${H}" />
+    </clipPath>
+    <clipPath id="ritual-inner-clip">
+      <rect x="${pad}" y="${pad}" width="${innerTotalW}" height="${H - pad * 2}" rx="6" />
+    </clipPath>
+    <clipPath id="ritual-symbol-clip">
+      <rect x="${symbolBoxX}" y="${symbolBoxY}" width="${symbolBoxSide}" height="${symbolBoxSide}" rx="10" />
+    </clipPath>
+  </defs>
+
+  <g transform="scale(${scale})" clip-path="url(#ritual-card-clip)">
+    <!-- Fundo Base -->
+    <rect width="${W}" height="${H}" fill="url(#ritual-bg-grad)" />
+    ${
+      !isLight
+        ? renderPatternSvg(theme.patternType, theme.colors, W, H)
+        : ''
+    }
+    ${
+      customBgUri
+        ? `<g clip-path="url(#ritual-inner-clip)">
+      <image href="${escapeXml(customBgUri)}" x="${pad}" y="${pad}" width="${innerTotalW}" height="${H - pad * 2}" preserveAspectRatio="xMidYMid slice" opacity="${isLight ? '0.16' : '0.32'}" />
+      <rect x="${pad}" y="${pad}" width="${innerTotalW}" height="${H - pad * 2}" fill="${bgMain}" opacity="${theme.overlayOpacity ?? (isLight ? 0.78 : 0.68)}" />
+    </g>`
+        : ''
+    }
+
+    <!-- Superfície das Células -->
+    <rect x="${pad}" y="${pad}" width="${innerTotalW}" height="${H - pad * 2}" rx="6" fill="${cellBg}" />
+
+    <!-- Faixa sutil de destaque no topo do Nome e Elemento -->
+    <rect x="${pad}" y="${pad}" width="${leftW}" height="6" fill="${accentColor}" opacity="${isLight ? '0.85' : '0.95'}" />
+    <rect x="${splitX}" y="${pad}" width="${rightW}" height="6" fill="${accentColor}" opacity="${isLight ? '0.85' : '0.95'}" />
+
+    <!-- Paredes Estruturais do Esboço (Moldura Externa + Divisórias Internas) -->
+    <rect x="${pad}" y="${pad}" width="${innerTotalW}" height="${H - pad * 2}" rx="6" fill="none" stroke="${frameStroke}" stroke-width="${wallWidth}" />
+    <!-- Divisória Vertical (Esquerda Nome/Descrição vs Direita Elemento/Símbolo) -->
+    <line x1="${splitX}" y1="${pad}" x2="${splitX}" y2="${topSectionBottomY}" stroke="${frameStroke}" stroke-width="${wallWidth}" />
+    <!-- Divisória Horizontal entre Nome e Descrição -->
+    <line x1="${pad}" y1="${pad + nameCellH}" x2="${splitX}" y2="${pad + nameCellH}" stroke="${frameStroke}" stroke-width="${wallWidth}" />
+    <!-- Divisória Horizontal Superior do Bloco Avançados (100% Largura) -->
+    <line x1="${pad}" y1="${topSectionBottomY}" x2="${W - pad}" y2="${topSectionBottomY}" stroke="${frameStroke}" stroke-width="${wallWidth}" />
+
+    <!-- 1. BLOCO NOME (Topo-Esquerda) -->
+    <g id="ritual-cell-name">
+      <text x="${pad + cellPad}" y="${pad + 22}" fill="${mutedColor}" ${textAttrs} font-size="11" font-weight="800" letter-spacing="1.2">RITUAL${circleMeta ? ` • ${escapeXml(circleMeta.toUpperCase())}` : ''}</text>
+      ${titleLines
+        .map(
+          (line, idx) =>
+            `<text x="${pad + cellPad}" y="${(pad + 26 + (idx + 1) * titleLineH * 0.88).toFixed(1)}" fill="${titleColor}" ${textAttrs} font-size="${titleFontSize}" font-weight="900">${escapeXml(line)}</text>`
+        )
+        .join('\n      ')}
+    </g>
+
+    <!-- 2. BLOCO DESCRIÇÃO (Meio-Esquerda) -->
+    <g id="ritual-cell-description">
+      <text x="${pad + cellPad}" y="${pad + nameCellH + 22}" fill="${accentColor}" ${textAttrs} font-size="11.5" font-weight="800" letter-spacing="1.1">DESCRIÇÃO</text>
+      ${
+        metaWrappedLines.length > 0
+          ? metaWrappedLines
+              .map(
+                (mLine, mIdx) =>
+                  `<text x="${pad + cellPad}" y="${(pad + nameCellH + 42 + mIdx * metaLineH).toFixed(1)}" fill="${subTextColor}" ${textAttrs} font-size="${metaFontSize}" font-weight="700">${escapeXml(mLine)}</text>`
+              )
+              .join('\n      ')
+          : ''
+      }
+      ${
+        metaWrappedLines.length > 0
+          ? `<line x1="${pad + cellPad}" y1="${(pad + nameCellH + 30 + metaBlockH).toFixed(1)}" x2="${splitX - cellPad}" y2="${(pad + nameCellH + 30 + metaBlockH).toFixed(1)}" stroke="${frameStroke}" stroke-width="1" stroke-opacity="0.25" />`
+          : ''
+      }
+      ${visibleDescLines
+        .map(
+          (dLine, dIdx) =>
+            `<text x="${pad + cellPad}" y="${(pad + nameCellH + 44 + metaBlockH + dIdx * descLineH).toFixed(1)}" fill="${bodyColor}" ${textAttrs} font-size="${descFontSize}" font-weight="400">${escapeXml(dLine)}</text>`
+        )
+        .join('\n      ')}
+    </g>
+
+    <!-- 3. BLOCO ELEMENTO & SÍMBOLO (Direita) -->
+    <g id="ritual-cell-element-symbol">
+      <text x="${splitX + rightW / 2}" y="${rightTopY + 24}" fill="${mutedColor}" ${textAttrs} font-size="11" font-weight="800" letter-spacing="1.4" text-anchor="middle">ELEMENTO</text>
+      <text x="${splitX + rightW / 2}" y="${rightTopY + 52}" fill="${accentColor}" ${textAttrs} font-size="22" font-weight="900" letter-spacing="1.2" text-anchor="middle">${escapeXml(elementLabelText)}</text>
+      <line x1="${splitX + 24}" y1="${rightTopY + 64}" x2="${W - pad - 24}" y2="${rightTopY + 64}" stroke="${frameStroke}" stroke-width="1.2" stroke-opacity="0.28" />
+      ${
+        hasCustomSymbol && data.symbolImageUri
+          ? `<rect x="${symbolBoxX}" y="${symbolBoxY}" width="${symbolBoxSide}" height="${symbolBoxSide}" rx="10" fill="${isLight ? '#FFFFFF' : 'rgba(255,255,255,0.04)'}" stroke="${frameStroke}" stroke-width="1.2" stroke-opacity="0.25" />
+      <image href="${escapeXml(data.symbolImageUri)}" x="${symbolBoxX + 6}" y="${symbolBoxY + 6}" width="${symbolBoxSide - 12}" height="${symbolBoxSide - 12}" preserveAspectRatio="xMidYMid meet" clip-path="url(#ritual-symbol-clip)" />`
+          : renderElementalSigilSvgMarkup(
+              data.element,
+              isLight ? '#0F172A' : theme.colors.textColor,
+              accentColor,
+              Math.round(splitX + rightW / 2),
+              Math.round(symbolBoxY + symbolBoxSide / 2),
+              Math.round(symbolBoxSide * 0.43)
+            )
+      }
+      <text x="${splitX + rightW / 2}" y="${rightTopY + rightTotalH - 12}" fill="${mutedColor}" ${textAttrs} font-size="10.5" font-weight="700" letter-spacing="1.2" text-anchor="middle">${hasCustomSymbol ? 'SÍMBOLO DO RITUAL' : 'SIGILO ELEMENTAL'}</text>
+    </g>
+
+    <!-- 4. BLOCO AVANÇADOS (Base em Largura Total) -->
+    <g id="ritual-cell-advanced">
+      <text x="${pad + cellPad}" y="${topSectionBottomY + 24}" fill="${accentColor}" ${textAttrs} font-size="12" font-weight="900" letter-spacing="1.2">AVANÇADOS</text>
+      ${
+        advBlocks.length > 0
+          ? (() => {
+              let curY = topSectionBottomY + 46;
+              return advBlocks
+                .map((blk) => {
+                  const startY = curY;
+                  curY += blk.height;
+                  return `<g>
+        <text x="${pad + cellPad}" y="${startY.toFixed(1)}" fill="${blk.accent}" ${textAttrs} font-size="15" font-weight="800">${escapeXml(blk.title)}</text>
+        ${blk.lines
+          .map(
+            (ln, lIdx) =>
+              `<text x="${pad + cellPad}" y="${(startY + 20 + lIdx * advLineH).toFixed(1)}" fill="${subTextColor}" ${textAttrs} font-size="${advFontSize}">${escapeXml(ln)}</text>`
+          )
+          .join('\n        ')}
+      </g>`;
+                })
+                .join('\n      ');
+            })()
+          : `<text x="${pad + cellPad}" y="${topSectionBottomY + 52}" fill="${mutedColor}" ${textAttrs} font-size="14" font-style="italic">Nenhum aprimoramento Discente ou Verdadeiro registrado.</text>`
+      }
+      <text x="${W - pad - cellPad}" y="${(topSectionBottomY + finalAdvCellH - 10).toFixed(1)}" fill="${mutedColor}" ${textAttrs} font-size="10.5" font-weight="700" letter-spacing="0.8" text-anchor="end" opacity="0.75">${escapeXml(data.bookTitle || 'ORDO COMPANION')}${data.pageNumber ? ` • p. ${data.pageNumber}` : ''}</text>
+    </g>
+  </g>
+</svg>
+  `.trim();
+}
+
+/**
  * Renderizador de SVG para Cartões de Registro do Compêndio.
  * - Quebra de texto calculada pela largura útil real (sem estourar a moldura).
  * - Altura automática ajustada ao conteúdo quando `options.height` não é informado.
@@ -247,6 +560,12 @@ export function generateCardSvg(
   theme: CardThemeDefinition,
   options: ExportCardOptions = {}
 ): string {
+  if (options.layoutPreset === 'ritual_card') {
+    return generateRitualSketchCardSvg(data, theme, options);
+  }
+  const customBgUri = resolveSafeDataImageUri(
+    options.customBgImageUri || data.customBgImageUri || theme.customBgImageUri
+  );
   const width = Math.round(options.width || DEFAULT_CARD_WIDTH);
   const scale = width / BASE_CARD_WIDTH;
   const W = BASE_CARD_WIDTH;
@@ -429,6 +748,12 @@ export function generateCardSvg(
   <g transform="scale(${scale})" clip-path="url(#card-clip)">
   <!-- 1. FUNDO BASE -->
   <rect width="${W}" height="${H}" fill="url(#bg-grad)" />
+  ${
+    customBgUri
+      ? `<image href="${escapeXml(customBgUri)}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" opacity="0.34" />
+  <rect width="${W}" height="${H}" fill="${colors.bgGradientStart}" opacity="${theme.overlayOpacity ?? 0.76}" />`
+      : ''
+  }
 
   <!-- 2. PADRÃO PROCEDURAL DO ELEMENTO / TEMA -->
   ${renderPatternSvg(theme.patternType, colors, W, H)}

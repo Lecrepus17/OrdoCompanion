@@ -68,10 +68,7 @@ npm run requests:questions
 
 ## 💡 Fila 2: Melhorias Aprovadas Aguardando Implementação (`SOL-MEL-XXX`)
 
-1. **`SOL-MEL-007` — Criar cartas de rituais (por elemento ou imagem personalizada)**
-   * **Origem**: Discord `#melhorias` • `@Sperotto` • `#ORD-4796DR` • ID `1581366777328439469`
-   * **Nível / Prioridade / Lote**: 🟠 Alto • ⚠️ Com Ressalvas / 🔹 Opcional • **Lote 13** *(⏸️ Aguardando esboço visual de `@Sperotto`)*
-   * **Plano & Ressalvas**: Aguardar o esboço visual oferecido pelo autor antes de implementar o layout; então evoluir `RecordImageCard.tsx`, `svgCardRenderer.ts`, `RecordImageExportModal.tsx` e `cardExportService.ts` para preset "Carta de Ritual", suporte real a `customBgImageUri` em Base64 comprimido (evitando `tainted canvas` no Web e OOM no `view-shot` Android), correção de `avatarUri` em `normalizeRecordCardData` e atalho na aba Rituais da ficha.
+*Nenhuma melhoria pendente na fila atual.*
 
 ---
 
@@ -110,13 +107,17 @@ Para economizar contexto/tokens e manter validação rigorosa (`npm run typechec
   * `SOL-MEL-003`: persistência local versionada (`SUPPORT_PRIVACY_CONSENT_KEY` vinculada a `LEGAL_DOCS_UPDATED_AT`) e revogável do consentimento LGPD em `SupportService.ts` e `SupportCenterView.tsx`, remoção garantida em `OfflineDataRepository.clearAllLocalData()`, e atualização de `src/data/legalDocs.ts`, `docs/PRIVACY.md` e `public/privacy/index.html` (`13 de dezembro de 2026`).
   * Cobertura de regressão em `tests/levelUpModal.test.tsx`, `tests/agentAvatarAndJournal.test.ts`, `tests/supportService.test.ts`, `tests/frontendSupport.test.tsx` e `tests/lgpdAndAccessibility.test.tsx` (+ mock `expo-image-manipulator` em `tests/setup.ts`).
 
-### 🟡 Lote 13 — Parcialmente Concluído (`SOL-MEL-001` ✅ em `2026-12-13`; `SOL-MEL-007` ⏸️ aguardando esboço; upload de packs pendente)
+### ✅ Lote 13 — Concluído em Código (`SOL-MEL-001` ✅ e `SOL-MEL-007` ✅ em `2026-12-13`; upload operacional de packs pendente)
 * **Entregue (`2026-12-13` — `SOL-MEL-001`):**
   * `src/types/ai.ts`, `AiKnowledgeRetrieval.ts`, `AiClient.ts` & `AiOfflineEngine.ts`: adicionados `shortResponses` (`SHORT_RESPONSE_MAX_TOKENS = 550` aplicado em Gemini, Groq, OpenRouter e Ollama `/api/chat` + `/v1/chat/completions`), `secondaryRelicPersona`, `AiDialogueTurn`, `resolveSecondaryRelicPersona`, `parseDualPersonaDialogue` (`[FALA: ...]` e `**Nome:**` com fallback seguro) em **1 única requisição**, e `generateOfflineDualRoleplayResponse` aproveitando `specificTargets`.
   * `src/app/(tabs)/oracle.tsx`, `AiChatMessageItem.tsx` & `AiConfigModal.tsx`: toggle compacto **`⚡ Curtas`** (`short-responses-toggle`) na barra de categorias, seletor horizontal **`2ª:`** (`secondary-persona-selector`) exibido apenas com Roleplay Livre ativo (limpando estado ao trocar persona/desativar roleplay e preservado ao salvar no `AiConfigModal`), cabeçalho `Persona 1 × Persona 2` (`DIÁLOGO`) e renderização por turnos coloridos (`dialogue-turns-container` / `dialogue-turn-*`) sem poluir telas `360px`.
   * Cobertura de regressão em `tests/ai.test.ts` e `tests/frontendOracle.test.tsx`.
-* **Pendências Remanescentes:**
-  * `SOL-MEL-007` *(⏸️ bloqueado por design até recebimento do esboço visual de `@Sperotto`)*: layout "Carta de Ritual", suporte real a `customBgImageUri` Base64 e atalho na aba Rituais.
+* **Entregue (`2026-12-13` — `SOL-MEL-007`):**
+  * `src/utils/ritualSymbolImage.ts`, `src/types/compendium.ts` & `src/app/entity/editor.tsx`: campo `symbolImageUri` opcional (`≤ 48KB` Data URI JPEG/PNG/WebP com compressão via `expo-image-manipulator` no Android e Canvas offscreen na Web, preservando transparência em PNGs leves e protegendo o `CursorWindow` do `AsyncStorage`), seletor visual no editor de rituais e gerador vetorial SVG 0KB de sigilos dos 5 elementos (`renderElementalSigilSvgMarkup`).
+  * `RecordImageCard.tsx`, `svgCardRenderer.ts`, `cardDataExtractor.ts`, `cardExportService.ts` & `RecordImageExportModal.tsx`: layout padronizado **`ritual_card`** fiel ao esboço bipartido (`Nome` + `Descrição/Parâmetros` à esquerda, `Elemento + Símbolo` à direita e `Avançados` na base em 100% da largura), modo `Fundo Branco (Econômico)` vs `Temático Escuro`, suporte a `customBgImageUri` Base64, extração canônica do custo real de `Discente`/`Verdadeiro` e preservação de `avatarUri`/`symbolImageUri` em `normalizeRecordCardData`.
+  * `src/utils/ritualCardsPrinter.ts` & `src/components/RitualCardsBatchPrintModal.tsx`: seleção em lote de rituais (Compêndio, Homebrew/Editados, Listas/Grimórios e Rituais da Ficha do Agente com suporte a rituais manuais), controle de cópias, anexo rápido de símbolo e empilhamento automático em folhas **A4** (`2×2` = 4/A4, `2×3` = 6/A4 e `3×3` = 9/A4) com guias de corte, tipografia adaptativa e impressão offline via `expo-print` (Android APK) e `iframe`/nova aba (PC/Web), integrado em `characters.tsx`, `index.tsx`, `entity/[id].tsx` e `favorites.tsx`.
+  * Cobertura de regressão em `tests/ritualCardsAndBatchPrint.test.tsx`.
+* **Pendências Operacionais Remanescentes:**
   * **Publicação dos Packs Curados (Supabase Storage — consolidado pós-Lote 11):** enviar os packs curados regenerados localmente (`data/packs/arquivos_secretos_03.pack.json`, demais packs atualizados e `data/packs/manifest.json`, validados em `--dry-run` com 12 arquivos) para o bucket privado no Supabase Storage via `npm run packs:upload` assim que `SUPABASE_SERVICE_ROLE_KEY` estiver configurada no `.env`.
 
 
@@ -209,6 +210,7 @@ Para economizar contexto/tokens e manter validação rigorosa (`npm run typechec
 | `SOL-MEL-HIST-29` | 💡 Melhoria | Discord `#melhorias` (`#ORD-37440F` — Lote 12) | Retrato de agente até `96KB` (`256×256` JPEG) com compressão automática no Android APK via `expo-image-manipulator` (`compressNativeAvatarUri` com redução progressiva, limpeza de temporários e fallback seguro em `agentAvatar.ts`) | `2026-12-13` / `v1.8.0-beta.5` |
 | `SOL-MEL-HIST-30` | 💡 Melhoria | Discord `#melhorias` (`#ORD-3272V9` — Lote 12) | Consentimento LGPD na Central de Suporte memorizado localmente por versão da Política (`LEGAL_DOCS_UPDATED_AT`), com revogação imediata pelo interruptor em `SupportCenterView.tsx`, limpeza em `clearAllLocalData()` e alinhamento em `PRIVACY.md` / `legalDocs.ts` | `2026-12-13` / `v1.8.0-beta.5` |
 | `SOL-MEL-HIST-31` | 💡 Melhoria | Discord `#melhorias` (`#ORD-5814IO` — Lote 13) | G.L.I.T.C.H. (`SOL-MEL-001`): toggle `"⚡ Curtas"` (`max_tokens: 550` em Gemini/Groq/OpenRouter/Ollama) e modo diálogo curto entre 2 personas no Roleplay Livre em 1 única requisição (`parseDualPersonaDialogue`), fallback offline via `specificTargets` e turnos estruturados em `oracle.tsx` e `AiChatMessageItem.tsx` | `2026-12-13` / `v1.8.0-beta.5` |
+| `SOL-MEL-HIST-32` | 💡 Melhoria | Discord `#melhorias` (`#ORD-4796DR`) + Chat Direto (`SOL-MEL-007` — Lote 13) | Cartas de Rituais padronizadas (layout bipartido fiel ao esboço com Nome, Descrição/Parâmetros, Elemento/Símbolo e Avançados), upload de imagem de símbolo `≤ 48KB` no editor/modal (`ritualSymbolImage.ts`) com sigilos vetoriais automáticos por elemento e impressão em lote empilhando várias cartas em folhas A4 (`2×2`, `2×3`, `3×3`, modo econômico branco ou temático escuro e guias de corte em `ritualCardsPrinter.ts` + `RitualCardsBatchPrintModal.tsx`) | `2026-12-13` / `v1.8.0-beta.6` (pendente) |
 
 ---
 

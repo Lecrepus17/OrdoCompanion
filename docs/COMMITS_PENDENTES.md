@@ -6,7 +6,40 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-*(Nenhum commit pendente no momento — Lotes 9 a 13 consolidados na release v1.8.0-beta.5.)*
+### 1. Agente Especializado Supabase (`supabase-ops-guardian`) & Resolução Automática via CLI:
+
+#### Título:
+`feat(agents,supabase): cria especialista supabase-ops-guardian e automatiza resolucao CLI no upload de packs`
+
+#### Descrição (Body):
+- Cria skill `.agents/skills/supabase-ops-audit/SKILL.md` centralizando projeto `avkzalgedowqyjejmtql`, os 5 pilares (migrações `db push`, deploy de Edge Functions `--no-verify-jwt`, upload de packs curados + `--sync-proofs`, Secrets sem vazamento e Realtime VTT + `supabase issues`), checklist ao vivo e diagnóstico
+- Registra roteamento obrigatório do **`supabase-ops-guardian`** em `GEMINI.md` (matriz, pipeline, Padrão 8 e responsabilidades), `data/request_triage_questions.json` e nas skills `request-triage`, `screenshot-bug-triage` e `update-recorder`
+- Adiciona resolução automática em memória da chave `service_role` via Supabase CLI autenticada em `scripts/upload_curated_packs.js` (`extractProjectRefFromSupabaseUrl`, `parseServiceRoleKeyFromCliOutput`, `resolveServiceRoleKeyFromSupabaseCli`)
+- Amplia testes de regressão em `tests/curatedBookPacks.test.ts` e atualiza governança mantendo isolamento de arquivos paralelos
+
+#### Comando Git Pronto:
+```bash
+git add .agents/skills/supabase-ops-audit/SKILL.md GEMINI.md data/request_triage_questions.json .agents/skills/request-triage/SKILL.md .agents/skills/screenshot-bug-triage/SKILL.md .agents/skills/update-recorder/SKILL.md scripts/upload_curated_packs.js tests/curatedBookPacks.test.ts docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "feat(agents,supabase): cria especialista supabase-ops-guardian e automatiza resolucao CLI no upload de packs" -m "- Cria skill supabase-ops-audit centralizando db push, Edge Functions, packs/proofs, Secrets e Realtime VTT" -m "- Integra roteamento obrigatorio do supabase-ops-guardian no GEMINI.md, request_triage_questions.json e skills de triagem/release" -m "- Implementa resolucao automatica de service_role via Supabase CLI em scripts/upload_curated_packs.js" -m "- Adiciona teste de regressao em tests/curatedBookPacks.test.ts e atualiza governanca"
+```
+
+### 2. Sugestão de Commit Paralelo (`SOL-MEL-007`):
+
+#### Título:
+`feat(rituals,cards,print): adiciona cartas de rituais padronizadas, simbolos e impressao em lote A4 (SOL-MEL-007)`
+
+#### Descrição (Body):
+- Adiciona `symbolImageUri` (`<= 48KB` Base64 com compressão nativa/Web e sigilos SVG 0KB por elemento) em `ritualSymbolImage.ts`, `compendium.ts` e `editor.tsx`
+- Implementa layout padronizado bipartido de Carta de Ritual (esboço Nome/Descrição/Elemento+Símbolo/Avançados, modo Fundo Branco econômico e `customBgImageUri`) em `RecordImageCard.tsx`, `svgCardRenderer.ts` e `RecordImageExportModal.tsx`
+- Preserva `avatarUri`/`symbolImageUri` em `normalizeRecordCardData` e extrai custos canônicos reais de Discente/Verdadeiro em `cardDataExtractor.ts`
+- Cria motor `ritualCardsPrinter.ts` e `RitualCardsBatchPrintModal.tsx` para empilhar múltiplos rituais em folhas A4 (`2x2`, `2x3`, `3x3`) com atalhos em `characters.tsx`, `index.tsx`, `entity/[id].tsx` e `favorites.tsx`
+- Adiciona cobertura automatizada em `tests/ritualCardsAndBatchPrint.test.tsx`
+
+#### Comando Git Pronto:
+```bash
+git add src/types/compendium.ts src/utils/ritualSymbolImage.ts src/utils/ritualCardsPrinter.ts src/services/cardImage/types.ts src/services/cardImage/cardDataExtractor.ts src/services/cardImage/cardExportService.ts src/services/cardImage/svgCardRenderer.ts src/components/cardImage/RecordImageCard.tsx src/components/cardImage/RecordImageExportModal.tsx src/components/RitualCardsBatchPrintModal.tsx src/app/entity/editor.tsx "src/app/entity/[id].tsx" "src/app/(tabs)/characters.tsx" "src/app/(tabs)/index.tsx" "src/app/(tabs)/favorites.tsx" tests/ritualCardsAndBatchPrint.test.tsx docs/SOLICITACOES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "feat(rituals,cards,print): adiciona cartas de rituais padronizadas, simbolos e impressao em lote A4 (SOL-MEL-007)" -m "- Adiciona symbolImageUri (<=48KB) com compressao automatica e sigilos vetoriais por elemento no editor de rituais" -m "- Implementa layout padronizado de Carta de Ritual (Nome, Descricao, Elemento/Simbolo e Avancados) em PNG/SVG e modo economico branco" -m "- Cria motor ritualCardsPrinter e modal RitualCardsBatchPrintModal empilhando varios rituais em folhas A4 (2x2, 2x3, 3x3) com atalhos na Ficha, Compendio e Homebrew" -m "- Corrige normalizeRecordCardData/extractRitualUpgradeSection e adiciona testes em tests/ritualCardsAndBatchPrint.test.tsx"
+```
 
 ---
 

@@ -67,6 +67,10 @@ export function normalizeRecordCardData(
     extraSections: Array.isArray(data?.extraSections) ? data.extraSections : [],
     tags: Array.isArray(data?.tags) ? data.tags : [],
     motto: data?.motto,
+    avatarUri: data?.avatarUri,
+    symbolImageUri: data?.symbolImageUri,
+    customBgImageUri: data?.customBgImageUri,
+    ritualMeta: data?.ritualMeta,
   };
 }
 
@@ -500,7 +504,13 @@ export async function downloadCardImage(
   const format = options.format || 'png';
 
   // Altura automática ajustada ao conteúdo (evita imagens enormes com espaço vazio)
-  const rawSvg = generateCardSvg(data, theme, { width: options.width, height: options.height });
+  const rawSvg = generateCardSvg(data, theme, {
+    width: options.width,
+    height: options.height,
+    layoutPreset: options.layoutPreset,
+    printFriendlyLight: options.printFriendlyLight,
+    customBgImageUri: options.customBgImageUri,
+  });
   const { width, height } = getSvgDimensions(rawSvg);
   const baseName = sanitizeFileName(data.name);
   const fileName = `Ordo_${baseName}_${theme.id}.${format}`;
@@ -606,7 +616,13 @@ export async function shareCardImage(
   const data = normalizeRecordCardData(rawInput);
   const text = formatRecordTextForSharing(data, theme);
   const format = options.format || 'png';
-  const rawSvg = generateCardSvg(data, theme, { width: options.width, height: options.height });
+  const rawSvg = generateCardSvg(data, theme, {
+    width: options.width,
+    height: options.height,
+    layoutPreset: options.layoutPreset,
+    printFriendlyLight: options.printFriendlyLight,
+    customBgImageUri: options.customBgImageUri,
+  });
   const { width, height } = getSvgDimensions(rawSvg);
 
   if (Platform.OS === 'web' && typeof navigator !== 'undefined') {

@@ -27,9 +27,11 @@ import {
   getCardThemeById,
   resolveRecordTheme,
 } from '../../services/cardImage/themeRegistry';
-import { CardThemeDefinition } from '../../services/cardImage/types';
+import { CardLayoutPreset, CardThemeDefinition } from '../../services/cardImage/types';
 import { RecordImageCard } from './RecordImageCard';
 import { copyToClipboard } from '../../utils/clipboard';
+import { pickRitualSymbolImage } from '../../utils/ritualSymbolImage';
+import { RitualCardsBatchPrintModal } from '../RitualCardsBatchPrintModal';
 
 export interface RecordImageExportModalProps {
   visible: boolean;
@@ -65,6 +67,11 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
 
   // 3. Tema selecionado atualmente (permite o usuário testar outros estilos)
   const [selectedThemeId, setSelectedThemeId] = useState<string>(recommendedTheme.id);
+  const [layoutPreset, setLayoutPreset] = useState<CardLayoutPreset>('standard');
+  const [printFriendlyLight, setPrintFriendlyLight] = useState<boolean>(false);
+  const [customSymbolUri, setCustomSymbolUri] = useState<string | undefined>(undefined);
+  const [customBgUri, setCustomBgUri] = useState<string | undefined>(undefined);
+  const [batchA4ModalOpen, setBatchA4ModalOpen] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
@@ -81,9 +88,13 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
   useEffect(() => {
     if (visible && recommendedTheme) {
       setSelectedThemeId(recommendedTheme.id);
+      setLayoutPreset(cardData?.category === 'ritual' ? 'ritual_card' : 'standard');
+      setPrintFriendlyLight(false);
+      setCustomSymbolUri(undefined);
+      setCustomBgUri(undefined);
       setFeedbackMsg(null);
     }
-  }, [visible, recommendedTheme]);
+  }, [visible, recommendedTheme, cardData?.category, cardData?.id]);
 
   // Interceptação de hardware back press no Android
   useEffect(() => {
@@ -101,7 +112,40 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
 
   const allThemes = useMemo(() => getAllCardThemes(), []);
 
-  if (!visible || !cardData) return null;
+  const effectiveCardData = useMemo(() => {
+    if (!cardData) return null;
+    return {
+      ...cardData,
+      symbolImageUri: customSymbolUri ?? cardData.symbolImageUri,
+      customBgImageUri: customBgUri ?? cardData.customBgImageUri,
+    };
+  }, [cardData, customSymbolUri, customBgUri]);
+
+  if (!visible || !cardData || !effectiveCardData) return null;
+
+  const isRitual = cardData.category === 'ritual';
+
+  const handlePickCustomSymbol = async () => {
+    const res = await pickRitualSymbolImage();
+    if (res.cancelled) return;
+    if (!res.ok || !res.dataUri) {
+      showFeedback(res.reason || 'Não foi possível carregar o símbolo.');
+      return;
+    }
+    setCustomSymbolUri(res.dataUri);
+    showFeedback('Símbolo aplicado na carta!');
+  };
+
+  const handlePickCustomBg = async () => {
+    const res = await pickRitualSymbolImage();
+    if (res.cancelled) return;
+    if (!res.ok || !res.dataUri) {
+      showFeedback(res.reason || 'Não foi possível carregar a imagem de fundo.');
+      return;
+    }
+    setCustomBgUri(res.dataUri);
+    showFeedback('Imagem de fundo personalizada aplicada!');
+  };
 
   const showFeedback = (msg: string) => {
     setFeedbackMsg(msg);
@@ -117,9 +161,12 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
   const handleDownload = async () => {
     try {
       setIsExporting(true);
-      const res = await downloadCardImage(cardData, activeTheme, {
+      const res = await downloadCardImage(effectiveCardData, activeTheme, {
         format: 'png',
         cardViewRef,
+        layoutPreset,
+        printFriendlyLight,
+        customBgImageUri: customBgUri,
       });
       if (res.cancelled) {
         return;
@@ -144,9 +191,12 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
   const handleShare = async () => {
     try {
       setIsExporting(true);
-      const res = await shareCardImage(cardData, activeTheme, {
+      const res = await shareCardImage(effectiveCardData, activeTheme, {
         format: 'png',
         cardViewRef,
+        layoutPreset,
+        printFriendlyLight,
+        customBgImageUri: customBgUri,
       });
       if (res.success) {
         showFeedback(res.sharedAsFile ? 'Imagem compartilhada!' : 'Registro compartilhado!');
@@ -312,6 +362,198 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
                 );
               })}
             </ScrollView>
+
+            {/* Controles extras de Carta de Ritual, Imagem Personalizada e Lote A4 */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.ritualOptionsRow}
+            >
+              {isRitual && (
+                <>
+                  <TouchableOpacity
+                    style={[
+                      styles.optionMiniPill,
+                      {
+                        backgroundColor:
+                          layoutPreset === 'ritual_card' ? colors.primarySoft : colors.surfaceElevated,
+                        borderColor: layoutPreset === 'ritual_card' ? colors.primary : colors.border,
+                      },
+                    ]}
+                    onPress={() => setLayoutPreset('ritual_card')}
+                    testID="preset-btn-ritual-card"
+                  >
+                    <Ionicons
+                      name="albums-outline"
+                      size={13}
+                      color={layoutPreset === 'ritual_card' ? colors.primary : colors.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.optionMiniPillText,
+                        {
+                          color:
+                            layoutPreset === 'ritual_card' ? colors.primary : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      Carta de Ritual
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.optionMiniPill,
+                      {
+                        backgroundColor:
+                          layoutPreset === 'standard' ? colors.primarySoft : colors.surfaceElevated,
+                        borderColor: layoutPreset === 'standard' ? colors.primary : colors.border,
+                      },
+                    ]}
+                    onPress={() => setLayoutPreset('standard')}
+                    testID="preset-btn-standard-card"
+                  >
+                    <Ionicons
+                      name="card-outline"
+                      size={13}
+                      color={layoutPreset === 'standard' ? colors.primary : colors.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.optionMiniPillText,
+                        {
+                          color: layoutPreset === 'standard' ? colors.primary : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      Card Clássico
+                    </Text>
+                  </TouchableOpacity>
+
+                  {layoutPreset === 'ritual_card' && (
+                    <TouchableOpacity
+                      style={[
+                        styles.optionMiniPill,
+                        {
+                          backgroundColor: printFriendlyLight
+                            ? colors.primarySoft
+                            : colors.surfaceElevated,
+                          borderColor: printFriendlyLight ? colors.primary : colors.border,
+                        },
+                      ]}
+                      onPress={() => setPrintFriendlyLight((v) => !v)}
+                      testID="toggle-ritual-print-light"
+                    >
+                      <Ionicons
+                        name="sunny-outline"
+                        size={13}
+                        color={printFriendlyLight ? colors.primary : colors.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.optionMiniPillText,
+                          { color: printFriendlyLight ? colors.primary : colors.textSecondary },
+                        ]}
+                      >
+                        Fundo Branco
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity
+                    style={[
+                      styles.optionMiniPill,
+                      {
+                        backgroundColor: customSymbolUri
+                          ? colors.primarySoft
+                          : colors.surfaceElevated,
+                        borderColor: customSymbolUri ? colors.primary : colors.border,
+                      },
+                    ]}
+                    onPress={handlePickCustomSymbol}
+                    testID="btn-modal-pick-ritual-symbol"
+                  >
+                    <Ionicons
+                      name="sparkles-outline"
+                      size={13}
+                      color={customSymbolUri ? colors.primary : colors.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.optionMiniPillText,
+                        { color: customSymbolUri ? colors.primary : colors.textSecondary },
+                      ]}
+                    >
+                      {customSymbolUri ? 'Trocar Símbolo' : '+ Símbolo'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              <TouchableOpacity
+                style={[
+                  styles.optionMiniPill,
+                  {
+                    backgroundColor: customBgUri ? colors.primarySoft : colors.surfaceElevated,
+                    borderColor: customBgUri ? colors.primary : colors.border,
+                  },
+                ]}
+                onPress={handlePickCustomBg}
+                testID="btn-modal-pick-custom-bg"
+              >
+                <Ionicons
+                  name="image-outline"
+                  size={13}
+                  color={customBgUri ? colors.primary : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.optionMiniPillText,
+                    { color: customBgUri ? colors.primary : colors.textSecondary },
+                  ]}
+                >
+                  {customBgUri ? 'Trocar Fundo' : '+ Fundo'}
+                </Text>
+              </TouchableOpacity>
+
+              {(customBgUri || customSymbolUri) && (
+                <TouchableOpacity
+                  style={[
+                    styles.optionMiniPill,
+                    { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                  ]}
+                  onPress={() => {
+                    setCustomBgUri(undefined);
+                    setCustomSymbolUri(undefined);
+                  }}
+                  testID="btn-modal-clear-custom-images"
+                >
+                  <Ionicons name="refresh-outline" size={13} color={colors.textMuted} />
+                  <Text style={[styles.optionMiniPillText, { color: colors.textMuted }]}>
+                    Limpar Img
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {isRitual && (
+                <TouchableOpacity
+                  style={[
+                    styles.optionMiniPill,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: colors.primary,
+                    },
+                  ]}
+                  onPress={() => setBatchA4ModalOpen(true)}
+                  testID="btn-modal-open-a4-batch"
+                >
+                  <Ionicons name="print-outline" size={13} color={colors.primary} />
+                  <Text style={[styles.optionMiniPillText, { color: colors.primary }]}>
+                    Folha A4 (Várias Cartas)
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </ScrollView>
           </View>
 
           {/* 3. Área de Pré-Visualização do Cartão */}
@@ -333,10 +575,20 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
               collapsable={false}
               style={[
                 styles.cardWrapper,
-                { backgroundColor: '#05070B', borderRadius: 16 },
+                {
+                  backgroundColor:
+                    layoutPreset === 'ritual_card' && printFriendlyLight ? '#FFFFFF' : '#05070B',
+                  borderRadius: layoutPreset === 'ritual_card' ? 12 : 16,
+                },
               ]}
             >
-              <RecordImageCard data={cardData} theme={activeTheme} />
+              <RecordImageCard
+                data={effectiveCardData}
+                theme={activeTheme}
+                layoutPreset={layoutPreset}
+                printFriendlyLight={printFriendlyLight}
+                customBgImageUri={customBgUri}
+              />
             </View>
           </ScrollView>
 
@@ -417,6 +669,13 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
           </View>
         </View>
       </View>
+      {batchA4ModalOpen && (
+        <RitualCardsBatchPrintModal
+          visible={batchA4ModalOpen}
+          onClose={() => setBatchA4ModalOpen(false)}
+          initialSelectedIds={cardData.id ? [cardData.id] : []}
+        />
+      )}
     </Modal>
   );
 };
@@ -490,6 +749,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     paddingBottom: 2,
+  },
+  ritualOptionsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingTop: 8,
+  },
+  optionMiniPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  optionMiniPillText: {
+    fontSize: 11,
+    fontWeight: '800',
   },
   themePill: {
     flexDirection: 'row',

@@ -87,6 +87,8 @@ import {
   RollPenaltyOption,
 } from '../../utils/rollPenalties';
 import PrintSheetModal from '../../components/PrintSheetModal';
+import { RitualCardsBatchPrintModal } from '../../components/RitualCardsBatchPrintModal';
+import { buildPrintableRitualFromAbility } from '../../utils/ritualCardsPrinter';
 import CreateAgentModal from '../../components/CreateAgentModal';
 import LevelUpModal from '../../components/LevelUpModal';
 import ProtectionModal, { ProtectionApplyPayload } from '../../components/ProtectionModal';
@@ -324,6 +326,11 @@ export default function CharactersScreen() {
   // Print Sheet Modal
   const [printModalVisible, setPrintModalVisible] = useState(false);
   const [printingChar, setPrintingChar] = useState<CharacterSheet | null>(null);
+  const [ritualBatchModalState, setRitualBatchModalState] = useState<{
+    visible: boolean;
+    initialIds: string[];
+    extraRituals: CompendiumEntity[];
+  }>({ visible: false, initialIds: [], extraRituals: [] });
 
   // Share Agent Modal
   const [shareModalVisible, setShareModalVisible] = useState(false);
@@ -6615,11 +6622,72 @@ export default function CharactersScreen() {
                   {/* SEÇÃO 3: RITUAIS */}
                   {rituals.length > 0 && (
                     <View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, paddingHorizontal: 2 }}>
-                        <Ionicons name="sparkles" size={16} color={colors.primary} />
-                        <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>
-                          Rituais ({rituals.length})
-                        </Text>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: 8,
+                          marginBottom: 8,
+                          paddingHorizontal: 2,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Ionicons name="sparkles" size={16} color={colors.primary} />
+                          <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>
+                            Rituais ({rituals.length})
+                          </Text>
+                        </View>
+                        <TouchableOpacity
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            paddingHorizontal: 9,
+                            paddingVertical: 4,
+                            borderRadius: 10,
+                            backgroundColor: colors.primarySoft,
+                            borderWidth: 1,
+                            borderColor: colors.primary,
+                          }}
+                          onPress={() => {
+                            const ids: string[] = [];
+                            const extras: CompendiumEntity[] = [];
+                            for (const rit of rituals) {
+                              if (rit.isPendingPack) continue;
+                              const official = getEntityById(rit.id);
+                              if (official && official.category === 'ritual') {
+                                ids.push(official.id);
+                              } else {
+                                const synth = buildPrintableRitualFromAbility(
+                                  {
+                                    id: rit.id,
+                                    name: rit.name,
+                                    cost: rit.cost || '1 PE',
+                                    originPage: rit.originText,
+                                    description: rit.description,
+                                    type: 'ritual',
+                                  },
+                                  rit.element || activeChar.affinity || 'Nenhum'
+                                );
+                                extras.push(synth);
+                                ids.push(synth.id);
+                              }
+                            }
+                            setRitualBatchModalState({
+                              visible: true,
+                              initialIds: ids,
+                              extraRituals: extras,
+                            });
+                          }}
+                          testID="btn-sheet-print-ritual-cards"
+                        >
+                          <Ionicons name="print-outline" size={13} color={colors.primary} />
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>
+                            Imprimir Cartas (A4)
+                          </Text>
+                        </TouchableOpacity>
                       </View>
                       <View style={{ gap: 8 }}>{rituals.map(renderCard)}</View>
                     </View>
@@ -8944,6 +9012,18 @@ export default function CharactersScreen() {
           setPrintingChar(null);
         }}
       />
+
+      {ritualBatchModalState.visible && (
+        <RitualCardsBatchPrintModal
+          visible={ritualBatchModalState.visible}
+          onClose={() =>
+            setRitualBatchModalState((prev) => ({ ...prev, visible: false }))
+          }
+          initialSelectedIds={ritualBatchModalState.initialIds}
+          extraRituals={ritualBatchModalState.extraRituals}
+          contextTitle={activeChar ? `Agente: ${activeChar.name}` : undefined}
+        />
+      )}
 
       <CreateAgentModal
         visible={createAgentModalVisible}

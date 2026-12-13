@@ -21,6 +21,8 @@ import {
 } from '../../components/pdf/NativePdfReader';
 import { resolveNativePdfUri } from '../../utils/nativePdfSource';
 import { RecordImageExportModal } from '../../components/cardImage/RecordImageExportModal';
+import { RitualCardsBatchPrintModal } from '../../components/RitualCardsBatchPrintModal';
+import { validateRitualSymbolDataUri } from '../../utils/ritualSymbolImage';
 import { getRenderedPdfPageUrl } from '../../utils/pdfUrl';
 import { confirmAction } from '../../utils/alert';
 
@@ -52,6 +54,7 @@ export default function EntityDetailScreen() {
   const [viewerMode, setViewerMode] = useState<PdfViewerMode>('pdf_scroll');
   const [listModalOpen, setListModalOpen] = useState(false);
   const [cardImageModalOpen, setCardImageModalOpen] = useState(false);
+  const [ritualBatchPrintOpen, setRitualBatchPrintOpen] = useState(false);
   const [nativePdfUri, setNativePdfUri] = useState<string | null>(null);
   const [nativePreviewFailed, setNativePreviewFailed] = useState<boolean>(false);
 
@@ -199,6 +202,20 @@ export default function EntityDetailScreen() {
               <Text style={styles.actionBtnText}>Gerar Imagem</Text>
             </TouchableOpacity>
 
+            {entity.category === 'ritual' && (
+              <TouchableOpacity
+                style={styles.actionBtn}
+                onPress={() => setRitualBatchPrintOpen(true)}
+                accessibilityLabel="Imprimir cartas de rituais em folha A4"
+                testID="action-btn-print-ritual-cards"
+              >
+                <Ionicons name="print-outline" size={17} color={colors.primary} />
+                <Text style={[styles.actionBtnText, { color: colors.primary }]}>
+                  Cartas A4
+                </Text>
+              </TouchableOpacity>
+            )}
+
             <TouchableOpacity
               style={styles.actionBtn}
               onPress={() =>
@@ -234,7 +251,17 @@ export default function EntityDetailScreen() {
         {/* Metadados Específicos por Categoria */}
         {entity.category === 'ritual' && (
           <View style={styles.statsCard}>
-            <Text style={styles.sectionTitle}>Parâmetros do Ritual</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+              <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Parâmetros do Ritual</Text>
+              {entity.symbolImageUri && validateRitualSymbolDataUri(entity.symbolImageUri).valid && (
+                <Image
+                  source={{ uri: entity.symbolImageUri }}
+                  style={{ width: 52, height: 52, borderRadius: 8, backgroundColor: '#FFFFFF' }}
+                  resizeMode="contain"
+                  testID="entity-detail-ritual-symbol"
+                />
+              )}
+            </View>
             <View style={styles.gridStats}>
               <StatItem label="Círculo" value={`${entity.circle ?? 1}º Círculo`} />
               <StatItem label="Execução" value={entity.execution || 'Padrão'} />
@@ -695,6 +722,13 @@ export default function EntityDetailScreen() {
           </View>
         </View>
       </Modal>
+      {ritualBatchPrintOpen && entity.category === 'ritual' && (
+        <RitualCardsBatchPrintModal
+          visible={ritualBatchPrintOpen}
+          onClose={() => setRitualBatchPrintOpen(false)}
+          initialSelectedIds={[entity.id]}
+        />
+      )}
     </View>
   );
 }
