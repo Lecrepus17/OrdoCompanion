@@ -1,11 +1,15 @@
 import './setup';
-import React from 'react';
-import { describe, it, beforeEach } from 'node:test';
+import React, { act } from 'react';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Platform } from 'react-native';
 import {
+  PdfViewerModal,
   PdfViewerMode,
+  clearPdfJsCache,
   renderFormattedBookText,
+  shouldPreferClientPdfJsOnWeb,
+  shouldUpdatePageAspect,
 } from '../src/components/PdfViewerModal';
 import {
   getCleanPdfUrl,
@@ -18,6 +22,8 @@ import {
 } from '../src/utils/pdfUrl';
 import { BookInfo } from '../src/types/compendium';
 import { resetMockStorage, setMobilePlatform } from './setup';
+import { renderWithProviders, cleanup, fireClick } from './frontendTestUtils';
+import { localPdfStorage } from '../src/services/pdf/PdfAccessService';
 import { darkTheme } from '../src/theme';
 
 const mockStyles = {
@@ -240,6 +246,302 @@ describe('Features 11, 12, 13, 14: PDF Viewer Reading Modes & Resilient Fallback
         const rendered = renderFormattedBookText(malicious, 1.0, darkTheme.colors, mockStyles);
         assert.ok(rendered);
       });
+    });
+  });
+
+  // =========================================================================
+  // TIER 6: Regressão SOL-ERR-002 (Estabilidade Web/PC sem Loop de Flicker)
+  // =========================================================================
+  describe('Tier 6: Regressão SOL-ERR-002 (Web/PC sem loop de flicker)', () => {
+    const canvasProto =
+      (globalThis as any).window?.HTMLCanvasElement?.prototype ||
+      (globalThis as any).HTMLCanvasElement?.prototype;
+    const origGetContext = canvasProto?.getContext;
+    const origPdfjsLib = (globalThis as any).window?.pdfjsLib;
+
+    beforeEach(async () => {
+      clearPdfJsCache();
+      await cleanup();
+    });
+
+    afterEach(async () => {
+      clearPdfJsCache();
+      await cleanup();
+      if (canvasProto) {
+        canvasProto.getContext = origGetContext;
+      }
+      if ((globalThis as any).window) {
+        if (origPdfjsLib === undefined) {
+          delete (globalThis as any).window.pdfjsLib;
+        } else {
+          (globalThis as any).window.pdfjsLib = origPdfjsLib;
+        }
+      }
+    });
+
+    it('6.1 shouldPreferClientPdfJsOnWeb prioriza PDF.js na Web quando sem servidor ou com PDF local, e retorna false no mobile', async () => {
+      assert.strictEqual(
+        shouldPreferClientPdfJsOnWeb({
+          platformOS: 'android',
+          bookId: 'livro_base',
+          hasLocalPdf: true,
+          hasServerImageUrl: false,
+        }),
+        false
+      );
+
+      assert.strictEqual(
+        shouldPreferClientPdfJsOnWeb({
+          platformOS: 'web',
+          bookId: 'livro_base',
+          hasLocalPdf: false,
+          hasServerImageUrl: false,
+        }),
+        true
+      );
+
+      assert.strictEqual(
+        shouldPreferClientPdfJsOnWeb({
+          platformOS: 'web',
+          bookId: 'livro_base',
+          hasLocalPdf: true,
+          hasServerImageUrl: true,
+        }),
+        true
+      );
+
+      await localPdfStorage.savePdfOffline(
+        'livro_local_idb',
+        'livro_local_idb.pdf',
+        new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
+      );
+      assert.strictEqual(
+        shouldPreferClientPdfJsOnWeb({
+          platformOS: 'web',
+          bookId: 'livro_local_idb',
+          bookFileName: 'livro_local_idb.pdf',
+          hasLocalPdf: false,
+          hasServerImageUrl: true,
+        }),
+        true
+      );
+    });
+
+    it('6.2 shouldUpdatePageAspect evita recalibrações sub-pixel e rejeita dimensões inválidas', () => {
+      const base = 1211 / 1625;
+      assert.strictEqual(shouldUpdatePageAspect(base, 1215, 1625), false);
+      assert.strictEqual(shouldUpdatePageAspect(base, 1000, 1000), true);
+      assert.strictEqual(shouldUpdatePageAspect(base, 0, 1000), false);
+      assert.strictEqual(shouldUpdatePageAspect(base, 1000, -10), false);
+      assert.strictEqual(shouldUpdatePageAspect(base, NaN, 1000), false);
+    });
+
+    it('6.3 Web pdf_scroll com PDF local em PDF.js mantém canvas montado sem entrar em loop de <Image>', async () => {
+      let getPageCalls = 0;
+      let renderCalls = 0;
+
+      if (canvasProto) {
+        canvasProto.getContext = function () {
+          return {
+            drawImage: () => {},
+            fillRect: () => {},
+            clearRect: () => {},
+          };
+        };
+      }
+
+      (globalThis as any).window.pdfjsLib = {
+        GlobalWorkerOptions: { workerSrc: '' },
+        getDocument: () => ({
+          promise: Promise.resolve({
+            numPages: 2,
+            getPage: async (pageNum: number) => {
+              getPageCalls += 1;
+              return {
+                getViewport: ({ scale }: { scale: number }) => ({
+                  width: 600 * scale,
+                  height: 800 * scale,
+                }),
+                render: () => {
+                  renderCalls += 1;
+                  return {
+                    promise: Promise.resolve(),
+                    cancel: () => {},
+                  };
+                },
+              };
+            },
+          }),
+        }),
+      };
+
+      const webBook: BookInfo = {
+        id: 'livro_web_scroll',
+        title: 'Livro Web Scroll',
+        fileName: 'livro_web_scroll.pdf',
+        pageCount: 2,
+        hasLocalPdf: true,
+        toc: [],
+      };
+      await localPdfStorage.savePdfOffline(
+        webBook.id,
+        webBook.fileName,
+        new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
+      );
+
+      await renderWithProviders(
+        <PdfViewerModal
+          visible={true}
+          onClose={() => {}}
+          book={webBook}
+          initialPage={1}
+          initialMode="pdf_scroll"
+        />,
+        { mobile: false }
+      );
+
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 120));
+      });
+
+      const canvases = Array.from(document.body.querySelectorAll('canvas')) as HTMLCanvasElement[];
+      assert.ok(canvases.length >= 2, 'Todas as páginas renderizadas devem exibir <canvas> na Web');
+      assert.ok(
+        canvases.every((c) => c.style.display === 'block'),
+        'Todos os <canvas> renderizados devem permanecer visíveis (display: block)'
+      );
+      const imgs = Array.from(document.body.querySelectorAll('img')).filter((img) =>
+        (img.getAttribute('src') || '').includes('/api/pdf-page')
+      );
+      assert.strictEqual(imgs.length, 0, 'Não deve tentar montar <Image src="/api/pdf-page"> quando PDF.js local está ativo');
+      assert.strictEqual(getPageCalls, 2, 'Cada página deve ser carregada apenas 1 vez (sem loop)');
+      assert.strictEqual(renderCalls, 2, 'Cada página deve ser renderizada apenas 1 vez (sem loop)');
+    });
+
+    it('6.4 Web pdf_page preserva <canvas> visível ao navegar entre páginas sem piscar para display:none', async () => {
+      if (canvasProto) {
+        canvasProto.getContext = function () {
+          return {
+            drawImage: () => {},
+            fillRect: () => {},
+            clearRect: () => {},
+          };
+        };
+      }
+
+      const renderedPages: number[] = [];
+      (globalThis as any).window.pdfjsLib = {
+        GlobalWorkerOptions: { workerSrc: '' },
+        getDocument: () => ({
+          promise: Promise.resolve({
+            numPages: 3,
+            getPage: async (pageNum: number) => ({
+              getViewport: ({ scale }: { scale: number }) => ({
+                width: 600 * scale,
+                height: 800 * scale,
+              }),
+              render: () => {
+                renderedPages.push(pageNum);
+                return {
+                  promise: Promise.resolve(),
+                  cancel: () => {},
+                };
+              },
+            }),
+          }),
+        }),
+      };
+
+      const webBook: BookInfo = {
+        id: 'livro_web_single',
+        title: 'Livro Web Página Única',
+        fileName: 'livro_web_single.pdf',
+        pageCount: 3,
+        hasLocalPdf: true,
+        toc: [],
+      };
+      await localPdfStorage.savePdfOffline(
+        webBook.id,
+        webBook.fileName,
+        new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
+      );
+
+      await renderWithProviders(
+        <PdfViewerModal
+          visible={true}
+          onClose={() => {}}
+          book={webBook}
+          initialPage={1}
+          initialMode="pdf_page"
+        />,
+        { mobile: false }
+      );
+
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 80));
+      });
+
+      const canvasBefore = document.body.querySelector('canvas') as HTMLCanvasElement | null;
+      assert.ok(canvasBefore);
+      assert.strictEqual(canvasBefore.style.display, 'block');
+
+      const nextBtn = document.body.querySelector('[aria-label="Próxima página"]') as HTMLElement | null;
+      assert.ok(nextBtn, 'Botão "Próxima página" deve existir');
+      await fireClick(nextBtn);
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 80));
+      });
+
+      const canvasAfter = document.body.querySelector('canvas') as HTMLCanvasElement | null;
+      assert.strictEqual(canvasAfter, canvasBefore, 'Elemento <canvas> não deve ser desmontado na troca de página');
+      assert.strictEqual(canvasAfter?.style.display, 'block', 'Canvas deve continuar visível durante e após troca de página');
+      assert.ok(renderedPages.includes(1) && renderedPages.includes(2));
+    });
+
+    it('6.5 Web pdf_native mantém a mesma instância DOM de <iframe> ao navegar páginas', async () => {
+      const webBook: BookInfo = {
+        id: 'livro_web_native_iframe',
+        title: 'Livro Web Native Iframe',
+        fileName: 'livro_web_native_iframe.pdf',
+        pageCount: 5,
+        hasLocalPdf: true,
+        toc: [],
+      };
+      await localPdfStorage.savePdfOffline(
+        webBook.id,
+        webBook.fileName,
+        new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
+      );
+
+      await renderWithProviders(
+        <PdfViewerModal
+          visible={true}
+          onClose={() => {}}
+          book={webBook}
+          initialPage={1}
+          initialMode="pdf_native"
+        />,
+        { mobile: false }
+      );
+
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 80));
+      });
+
+      const iframeBefore = document.body.querySelector('iframe');
+      assert.ok(iframeBefore, 'Iframe deve estar montado em modo pdf_native quando há fonte PDF');
+      assert.ok((iframeBefore.getAttribute('src') || '').includes('#page=1'));
+
+      const nextBtn = document.body.querySelector('[aria-label="Próxima página"]') as HTMLElement | null;
+      assert.ok(nextBtn, 'Botão "Próxima página" deve existir');
+      await fireClick(nextBtn);
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 80));
+      });
+
+      const iframeAfter = document.body.querySelector('iframe');
+      assert.strictEqual(iframeAfter, iframeBefore, '<iframe> não deve ser destruído/remontado ao trocar página');
+      assert.ok((iframeAfter?.getAttribute('src') || '').includes('#page=2'));
     });
   });
 });

@@ -60,8 +60,73 @@ interface PdfViewerModalProps {
   initialMode?: PdfViewerMode;
 }
 
+/**
+ * Indica se o leitor deve priorizar renderização client-side via PDF.js na Web,
+ * evitando tentativas 404 contra `/api/pdf-page` quando o PDF já existe localmente
+ * no IndexedDB/sessão ou quando não há servidor de renderização configurado.
+ */
+export function shouldPreferClientPdfJsOnWeb(params: {
+  platformOS: string;
+  bookId?: string;
+  bookFileName?: string;
+  hasLocalPdf?: boolean;
+  hasServerImageUrl: boolean;
+}): boolean {
+  if (params.platformOS !== 'web') {
+    return false;
+  }
+  if (!params.hasServerImageUrl) {
+    return true;
+  }
+  if (params.hasLocalPdf) {
+    return true;
+  }
+  if (params.bookId && Boolean(localPdfStorage.getPdfObjectUrlSync(params.bookId))) {
+    return true;
+  }
+  if (
+    params.bookFileName &&
+    Boolean(localPdfStorage.getPdfObjectUrlByFileNameSync(params.bookFileName))
+  ) {
+    return true;
+  }
+  if (params.bookId && localPdfStorage.hasPdfOffline(params.bookId)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Evita recalibrar `pageAspect` (e redimensionar todo o `FlatList` em loop)
+ * para variações sub-pixel ou mínimas entre páginas do mesmo PDF.
+ */
+export function shouldUpdatePageAspect(
+  currentAspect: number,
+  nextWidth: number,
+  nextHeight: number,
+  tolerance: number = 0.02
+): boolean {
+  if (
+    !Number.isFinite(nextWidth) ||
+    !Number.isFinite(nextHeight) ||
+    nextWidth <= 0 ||
+    nextHeight <= 0
+  ) {
+    return false;
+  }
+  const nextAspect = nextWidth / nextHeight;
+  if (!Number.isFinite(nextAspect) || nextAspect <= 0.1 || nextAspect > 5) {
+    return false;
+  }
+  if (!Number.isFinite(currentAspect) || currentAspect <= 0.1) {
+    return true;
+  }
+  return Math.abs(nextAspect - currentAspect) > tolerance;
+}
+
 // Cache global em memória de documentos PDF.js já abertos na sessão Web
 const pdfDocsCache: Record<string, any> = {};
+const pdfDocsLoadingPromises: Record<string, Promise<any> | undefined> = {};
 
 /**
  * Limpa instâncias de documentos PDF.js mantidas em cache na memória da aplicação,
@@ -75,10 +140,11 @@ export function clearPdfJsCache(bookId?: string, fileName?: string): void {
     keysToDelete.push(slugifyPdfName(fileName));
   }
   if (!bookId && !fileName) {
-    keysToDelete.push(...Object.keys(pdfDocsCache));
+    keysToDelete.push(...Object.keys(pdfDocsCache), ...Object.keys(pdfDocsLoadingPromises));
   }
 
-  for (const key of keysToDelete) {
+  for (const key of Array.from(new Set(keysToDelete))) {
+    delete pdfDocsLoadingPromises[key];
     if (pdfDocsCache[key]) {
       try {
         pdfDocsCache[key].destroy?.();
@@ -154,102 +220,130 @@ async function getOrLoadPdfJsDocument(
   bookId?: string,
   driveFileId?: string
 ): Promise<any> {
-  const pdfjsLib = await ensurePdfJsLoaded();
   const cacheKey = bookId || fileName;
   if (pdfDocsCache[cacheKey]) {
     return pdfDocsCache[cacheKey];
   }
-
-  // 1. Tenta carregar os bytes diretamente do armazenamento local offline
-  let bytes: Uint8Array | null = null;
-  const effectiveId = bookId || slugifyPdfName(fileName);
-  if (effectiveId) {
-    try {
-      bytes = await localPdfStorage.getPdfBytes(effectiveId);
-    } catch {}
-  }
-  if (!bytes) {
-    try {
-      bytes = await localPdfStorage.getPdfBytes(fileName);
-    } catch {}
+  const existingPromise = pdfDocsLoadingPromises[cacheKey];
+  if (existingPromise) {
+    return existingPromise;
   }
 
-  // 2. Se o usuário fez upload anteriormente e o arquivo está salvo na pasta oculta (appDataFolder) do seu Drive
-  if (!bytes && driveFileId && GoogleDriveService.getInstance().getAuthState().isAuthenticated) {
-    try {
-      bytes = await GoogleDriveService.getInstance().downloadPdfFromDrive(driveFileId);
-      if (bytes && bytes.length > 0) {
-        await localPdfStorage.savePdfOffline(effectiveId || fileName, fileName, bytes);
-      }
-    } catch (e) {
-      console.warn('[PdfViewer] Falha ao recuperar PDF do Drive protegido:', e);
+  const loadPromise = (async () => {
+    const pdfjsLib = await ensurePdfJsLoaded();
+    if (pdfDocsCache[cacheKey]) {
+      return pdfDocsCache[cacheKey];
     }
-  }
 
-  // 3. Se temos os bytes do arquivo enviado pelo usuário, renderiza direto na memória sem precisar de servidor
-  if (bytes && bytes.length > 0) {
-    const loadingTask = pdfjsLib.getDocument({
-      data: bytes,
-      disableAutoFetch: false,
-      disableStream: true,
-    });
-    const doc = await loadingTask.promise;
-    pdfDocsCache[cacheKey] = doc;
-    return doc;
-  }
+    const effectiveId = bookId || slugifyPdfName(fileName);
 
-  // Se temos um objectUrl local persistido (Blob no IndexedDB)
-  const localBlobUrl =
-    localPdfStorage.getPdfObjectUrlByFileNameSync(fileName) ||
-    (effectiveId ? localPdfStorage.getPdfObjectUrlSync(effectiveId) : null);
-  if (localBlobUrl) {
-    const loadingTask = pdfjsLib.getDocument({
-      url: localBlobUrl,
-      disableAutoFetch: false,
-      disableStream: true,
-    });
-    const doc = await loadingTask.promise;
-    pdfDocsCache[cacheKey] = doc;
-    return doc;
-  }
+    // 1. Prioriza objectUrl local (Blob no IndexedDB) para evitar duplicar PDFs de 60-85MB em RAM
+    let localBlobUrl =
+      localPdfStorage.getPdfObjectUrlByFileNameSync(fileName) ||
+      (effectiveId ? localPdfStorage.getPdfObjectUrlSync(effectiveId) : null);
 
-  // 4. Fallback: Se não houver bytes locais, tenta a URL direta (do servidor ativo)
-  const cleanUrl = getCleanPdfUrl(fileName);
-  if (cleanUrl) {
-    // Na Web (Desktop): Tenta baixar e salvar no IndexedDB
-    if (Platform.OS === 'web') {
+    if (!localBlobUrl && effectiveId) {
       try {
-        const res = await fetch(cleanUrl);
-        if (res.ok) {
-          const buf = await res.arrayBuffer();
-          if (buf && buf.byteLength > 100) {
-            bytes = new Uint8Array(buf);
-            await localPdfStorage.savePdfOffline(effectiveId || fileName, fileName, bytes);
-            const loadingTask = pdfjsLib.getDocument({
-              data: bytes,
-              disableAutoFetch: false,
-              disableStream: true,
-            });
-            const doc = await loadingTask.promise;
-            pdfDocsCache[cacheKey] = doc;
-            return doc;
-          }
-        }
+        localBlobUrl = await localPdfStorage.getPdfObjectUrl(effectiveId);
       } catch {}
     }
 
-    const loadingTask = pdfjsLib.getDocument({
-      url: cleanUrl,
-      disableAutoFetch: true,
-      disableStream: false,
-      rangeChunkSize: 65536 * 4,
-    });
-    const doc = await loadingTask.promise;
-    pdfDocsCache[cacheKey] = doc;
-    return doc;
-  }
+    if (localBlobUrl) {
+      try {
+        const loadingTask = pdfjsLib.getDocument({
+          url: localBlobUrl,
+          disableAutoFetch: false,
+          disableStream: true,
+        });
+        const doc = await loadingTask.promise;
+        pdfDocsCache[cacheKey] = doc;
+        return doc;
+      } catch {
+        // Fallback seguro para leitura em Uint8Array caso a URL de blob tenha sido revogada
+      }
+    }
 
-  throw new Error(`PDF não disponível localmente para ${fileName}`);
+    // 2. Carrega os bytes diretamente do armazenamento local offline
+    let bytes: Uint8Array | null = null;
+    if (effectiveId) {
+      try {
+        bytes = await localPdfStorage.getPdfBytes(effectiveId);
+      } catch {}
+    }
+    if (!bytes) {
+      try {
+        bytes = await localPdfStorage.getPdfBytes(fileName);
+      } catch {}
+    }
+
+    // 3. Se o usuário fez upload anteriormente e o arquivo está salvo na pasta oculta (appDataFolder) do Drive
+    if (!bytes && driveFileId && GoogleDriveService.getInstance().getAuthState().isAuthenticated) {
+      try {
+        bytes = await GoogleDriveService.getInstance().downloadPdfFromDrive(driveFileId);
+        if (bytes && bytes.length > 0) {
+          await localPdfStorage.savePdfOffline(effectiveId || fileName, fileName, bytes);
+        }
+      } catch (e) {
+        console.warn('[PdfViewer] Falha ao recuperar PDF do Drive protegido:', e);
+      }
+    }
+
+    // 4. Se temos os bytes do arquivo enviado pelo usuário, renderiza direto sem precisar de servidor
+    if (bytes && bytes.length > 0) {
+      const loadingTask = pdfjsLib.getDocument({
+        data: bytes,
+        disableAutoFetch: false,
+        disableStream: true,
+      });
+      const doc = await loadingTask.promise;
+      pdfDocsCache[cacheKey] = doc;
+      return doc;
+    }
+
+    // 5. Fallback: Se não houver bytes locais, tenta a URL direta (do servidor ativo)
+    const cleanUrl = getCleanPdfUrl(fileName);
+    if (cleanUrl) {
+      if (Platform.OS === 'web') {
+        try {
+          const res = await fetch(cleanUrl);
+          if (res.ok) {
+            const buf = await res.arrayBuffer();
+            if (buf && buf.byteLength > 100) {
+              bytes = new Uint8Array(buf);
+              await localPdfStorage.savePdfOffline(effectiveId || fileName, fileName, bytes);
+              const loadingTask = pdfjsLib.getDocument({
+                data: bytes,
+                disableAutoFetch: false,
+                disableStream: true,
+              });
+              const doc = await loadingTask.promise;
+              pdfDocsCache[cacheKey] = doc;
+              return doc;
+            }
+          }
+        } catch {}
+      }
+
+      const loadingTask = pdfjsLib.getDocument({
+        url: cleanUrl,
+        disableAutoFetch: true,
+        disableStream: false,
+        rangeChunkSize: 65536 * 4,
+      });
+      const doc = await loadingTask.promise;
+      pdfDocsCache[cacheKey] = doc;
+      return doc;
+    }
+
+    throw new Error(`PDF não disponível localmente para ${fileName}`);
+  })();
+
+  pdfDocsLoadingPromises[cacheKey] = loadPromise;
+  try {
+    return await loadPromise;
+  } finally {
+    delete pdfDocsLoadingPromises[cacheKey];
+  }
 }
 
 interface PdfScrollPageItemProps {
@@ -257,6 +351,7 @@ interface PdfScrollPageItemProps {
   bookTitle: string;
   bookId?: string;
   driveFileId?: string;
+  hasLocalPdf?: boolean;
   pageNumber: number;
   pageCount: number;
   pageWidth: number;
@@ -279,6 +374,7 @@ const PdfScrollPageItem: React.FC<PdfScrollPageItemProps> = React.memo(({
   bookTitle,
   bookId,
   driveFileId,
+  hasLocalPdf = false,
   pageNumber,
   pageCount,
   pageWidth,
@@ -302,31 +398,55 @@ const PdfScrollPageItem: React.FC<PdfScrollPageItemProps> = React.memo(({
   );
   const [retryKey, setRetryKey] = useState(0);
   const hasImageSource = Boolean(rawImageUrl);
-  const [loading, setLoading] = useState(() => (hasImageSource || Platform.OS === 'web'));
-  const [error, setError] = useState(() => (!hasImageSource && Platform.OS !== 'web'));
+  const preferClientPdfJs = shouldPreferClientPdfJsOnWeb({
+    platformOS: Platform.OS,
+    bookId,
+    bookFileName,
+    hasLocalPdf,
+    hasServerImageUrl: hasImageSource,
+  });
+
+  // Estados estritamente separados para modo (Imagem vs PDF.js) e erro, eliminando qualquer loop
+  const [useClientPdfJs, setUseClientPdfJs] = useState<boolean>(() => preferClientPdfJs);
+  const [imageError, setImageError] = useState<boolean>(
+    () => Platform.OS !== 'web' && !hasImageSource
+  );
+  const [pdfJsError, setPdfJsError] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(() =>
+    Platform.OS === 'web' ? true : hasImageSource
+  );
   const [webCanvasReady, setWebCanvasReady] = useState(false);
   const [scrollStrokes, setScrollStrokes] = useState<AnnotationStroke[]>([]);
   const itemCanvasRef = useRef<any>(null);
+  const webCanvasReadyRef = useRef<boolean>(false);
+  const onImageLoadedRef = useRef(onImageLoaded);
+  onImageLoadedRef.current = onImageLoaded;
+
+  useEffect(() => {
+    if (preferClientPdfJs && !useClientPdfJs) {
+      setUseClientPdfJs(true);
+    }
+  }, [preferClientPdfJs, useClientPdfJs]);
 
   // No Android APK / offline: se não há servidor gráfico configurado ou a URL da imagem é vazia,
   // finaliza imediatamente o loading para evitar trava infinita e exibe a folha de texto oficial.
   useEffect(() => {
     if (Platform.OS !== 'web' && (!isServerConfigured || !rawImageUrl)) {
       setLoading(false);
-      setError(true);
+      setImageError(true);
     }
   }, [isServerConfigured, rawImageUrl]);
 
   // Timeout de segurança no mobile para nunca travar a rolagem se a imagem demorar
   useEffect(() => {
-    if (loading && !error && Platform.OS !== 'web') {
+    if (loading && !imageError && Platform.OS !== 'web') {
       const timer = setTimeout(() => {
         setLoading(false);
-        setError(true);
+        setImageError(true);
       }, 5000);
       return () => clearTimeout(timer);
     }
-  }, [loading, error]);
+  }, [loading, imageError]);
 
   useEffect(() => {
     if (!bookId || pageNumber < 1) return;
@@ -345,46 +465,90 @@ const PdfScrollPageItem: React.FC<PdfScrollPageItemProps> = React.memo(({
   );
 
   // Na Web, renderiza diretamente o PDF do usuário via PDF.js <canvas> sem precisar de servidor
+  // e sem nunca alternar de volta para <Image> após conclusão.
   useEffect(() => {
-    if (Platform.OS !== 'web' || !bookFileName) return;
-    if (rawImageUrl && !error) return;
+    if (Platform.OS !== 'web' || !bookFileName || !useClientPdfJs) return;
     let cancelled = false;
     let renderTask: any = null;
 
     (async () => {
       try {
-        setLoading(true);
+        setPdfJsError(false);
+        if (!webCanvasReadyRef.current) {
+          setLoading(true);
+        }
         const pdfDoc = await getOrLoadPdfJsDocument(bookFileName, bookId, driveFileId);
         if (cancelled) return;
         const page = await pdfDoc.getPage(pageNumber);
         if (cancelled) return;
         const baseViewport = page.getViewport({ scale: 1 });
-        if (baseViewport.width && baseViewport.height && onImageLoaded) {
-          onImageLoaded(baseViewport.width, baseViewport.height);
+        if (baseViewport.width && baseViewport.height && onImageLoadedRef.current) {
+          onImageLoadedRef.current(baseViewport.width, baseViewport.height);
         }
         const canvas: HTMLCanvasElement | null = itemCanvasRef.current;
         if (!canvas) return;
         const scale = pageWidth / (baseViewport.width || pageWidth);
         const dpr = Math.min((typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1, 2);
         const viewport = page.getViewport({ scale: scale * dpr });
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
-        canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
-        const ctx = canvas.getContext('2d');
+        const targetW = Math.max(1, Math.floor(viewport.width));
+        const targetH = Math.max(1, Math.floor(viewport.height));
+
+        // Quando já existe um frame desenhado (ex: mudança de zoom), renderiza em offscreen antes de trocar
+        let renderCanvas: HTMLCanvasElement = canvas;
+        let usingOffscreen = false;
+        if (
+          webCanvasReadyRef.current &&
+          typeof document !== 'undefined' &&
+          typeof document.createElement === 'function'
+        ) {
+          const offscreen = document.createElement('canvas');
+          if (offscreen && typeof offscreen.getContext === 'function') {
+            const offCtx = offscreen.getContext('2d');
+            if (offCtx) {
+              offscreen.width = targetW;
+              offscreen.height = targetH;
+              renderCanvas = offscreen;
+              usingOffscreen = true;
+            }
+          }
+        }
+
+        if (!usingOffscreen) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+          canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
+          canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
+        }
+
+        const ctx = renderCanvas.getContext('2d');
         if (!ctx) return;
         renderTask = page.render({ canvasContext: ctx, viewport });
         await renderTask.promise;
-        if (!cancelled) {
-          setWebCanvasReady(true);
-          setLoading(false);
-          setError(false);
+        if (cancelled) return;
+
+        if (usingOffscreen) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+          canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
+          canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
+          const visibleCtx = canvas.getContext('2d');
+          if (visibleCtx) {
+            visibleCtx.drawImage(renderCanvas, 0, 0);
+          }
         }
-      } catch {
-        if (!cancelled) {
-          setLoading(false);
-          setError(true);
+
+        webCanvasReadyRef.current = true;
+        setWebCanvasReady(true);
+        setLoading(false);
+        setPdfJsError(false);
+      } catch (err: any) {
+        if (cancelled || err?.name === 'RenderingCancelledException') {
+          return;
         }
+        webCanvasReadyRef.current = false;
+        setWebCanvasReady(false);
+        setLoading(false);
+        setPdfJsError(true);
       }
     })();
 
@@ -396,9 +560,14 @@ const PdfScrollPageItem: React.FC<PdfScrollPageItemProps> = React.memo(({
         } catch {}
       }
     };
-  }, [error, rawImageUrl, bookFileName, pageNumber, pageWidth, retryKey]);
+  }, [useClientPdfJs, bookFileName, bookId, driveFileId, pageNumber, pageWidth, retryKey]);
 
-  const showFallbackTextSheet = (error || !rawImageUrl) && !webCanvasReady && !loading;
+  const showFallbackTextSheet =
+    Platform.OS === 'web'
+      ? useClientPdfJs
+        ? pdfJsError && !webCanvasReady && !loading
+        : (imageError || !rawImageUrl) && !webCanvasReady && !loading
+      : (imageError || !rawImageUrl) && !loading;
 
   return (
     <View style={[styles.scrollPageWrap, { height: containerHeight }]}>
@@ -424,7 +593,7 @@ const PdfScrollPageItem: React.FC<PdfScrollPageItemProps> = React.memo(({
       )}
 
       <View style={[styles.scrollPagePaper, { width: pageWidth, height: pageHeight }]}>
-        {Boolean(imageUrl) && !error ? (
+        {Boolean(imageUrl) && !imageError && !(Platform.OS === 'web' && useClientPdfJs) ? (
           <Image
             source={{ uri: imageUrl }}
             style={{ width: pageWidth, height: pageHeight }}
@@ -433,19 +602,23 @@ const PdfScrollPageItem: React.FC<PdfScrollPageItemProps> = React.memo(({
             onLoad={(e) => {
               setLoading(false);
               const src = e.nativeEvent?.source;
-              if (src?.width && src?.height && onImageLoaded) {
-                onImageLoaded(src.width, src.height);
+              if (src?.width && src?.height && onImageLoadedRef.current) {
+                onImageLoadedRef.current(src.width, src.height);
               }
             }}
             onError={() => {
-              setLoading(false);
-              setError(true);
+              setImageError(true);
+              if (Platform.OS === 'web') {
+                setUseClientPdfJs(true);
+              } else {
+                setLoading(false);
+              }
             }}
           />
         ) : null}
 
         {Platform.OS === 'web' &&
-          error &&
+          useClientPdfJs &&
           React.createElement('canvas', {
             ref: itemCanvasRef,
             style: {
@@ -455,7 +628,7 @@ const PdfScrollPageItem: React.FC<PdfScrollPageItemProps> = React.memo(({
             },
           })}
 
-        {loading && (!error || Platform.OS === 'web') && !webCanvasReady && (
+        {loading && !webCanvasReady && (Platform.OS === 'web' ? !pdfJsError : !imageError) && (
           <View style={styles.scrollPageLoadingOverlay}>
             <ActivityIndicator size="small" color={colors.primary} />
             <Text style={styles.scrollPageLoadingText}>Carregando página {pageNumber}...</Text>
@@ -522,13 +695,20 @@ const PdfScrollPageItem: React.FC<PdfScrollPageItemProps> = React.memo(({
                   </TouchableOpacity>
                 )}
 
-                {isServerConfigured && (
+                {(isServerConfigured || Platform.OS === 'web') && (
                   <TouchableOpacity
                     style={styles.scrollPageRetryBtn}
                     onPress={() => {
-                      setError(false);
-                      setLoading(true);
-                      setRetryKey((k) => k + 1);
+                      if (Platform.OS === 'web' && useClientPdfJs) {
+                        setPdfJsError(false);
+                        setLoading(true);
+                        setRetryKey((k) => k + 1);
+                      } else {
+                        setImageError(false);
+                        setPdfJsError(false);
+                        setLoading(true);
+                        setRetryKey((k) => k + 1);
+                      }
                     }}
                   >
                     <Ionicons name="reload-outline" size={13} color={colors.text} />
@@ -667,13 +847,29 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
   const [redoStack, setRedoStack] = useState<AnnotationStroke[][]>([]);
 
   // Estados de carregamento e dimensões da página
-  const [imageLoading, setImageLoading] = useState<boolean>(serverConfigured);
+  const preferClientPdfJsSinglePage = shouldPreferClientPdfJsOnWeb({
+    platformOS: Platform.OS,
+    bookId: book?.id,
+    bookFileName: book?.fileName,
+    hasLocalPdf: hasDirectPdf,
+    hasServerImageUrl: serverConfigured,
+  });
+  const [webSinglePageUsePdfJs, setWebSinglePageUsePdfJs] = useState<boolean>(
+    () => preferClientPdfJsSinglePage
+  );
+  const [singlePagePdfJsError, setSinglePagePdfJsError] = useState<boolean>(false);
+  const [imageLoading, setImageLoading] = useState<boolean>(
+    serverConfigured && !preferClientPdfJsSinglePage
+  );
   const [imageError, setImageError] = useState<boolean>(!serverConfigured);
   const [canvasReady, setCanvasReady] = useState<boolean>(false);
   const [canvasLoading, setCanvasLoading] = useState<boolean>(false);
   const [pageAspect, setPageAspect] = useState<number>(1211 / 1625);
+  const [webNativePdfBaseUrl, setWebNativePdfBaseUrl] = useState<string>('');
 
   const canvasRef = useRef<any>(null);
+  const canvasReadyRef = useRef<boolean>(false);
+  const hasCalibratedBookAspectRef = useRef<boolean>(false);
   const renderTaskRef = useRef<any>(null);
   const flatListRef = useRef<FlatList<number>>(null);
   const textFlatListRef = useRef<FlatList<number>>(null);
@@ -1171,15 +1367,74 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
     }
   }, [viewMode, useNativeReader]);
 
+  // Reseta estado visual de PDF.js/aspecto apenas ao trocar de livro ou fechar o modal
+  useEffect(() => {
+    hasCalibratedBookAspectRef.current = false;
+    canvasReadyRef.current = false;
+    setCanvasReady(false);
+    setSinglePagePdfJsError(false);
+    setWebSinglePageUsePdfJs(preferClientPdfJsSinglePage);
+  }, [visible, book?.id]);
+
+  useEffect(() => {
+    if (preferClientPdfJsSinglePage && !webSinglePageUsePdfJs) {
+      setWebSinglePageUsePdfJs(true);
+    }
+  }, [preferClientPdfJsSinglePage, webSinglePageUsePdfJs]);
+
+  // Resolve a URL base estável para o modo iframe na Web (evita remontar ao trocar página)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !visible || !book || viewMode !== 'pdf_native') {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const syncObjUrl =
+        localPdfStorage.getPdfObjectUrlSync(book.id) ||
+        localPdfStorage.getPdfObjectUrlByFileNameSync(book.fileName);
+      if (syncObjUrl) {
+        if (!cancelled) setWebNativePdfBaseUrl(syncObjUrl);
+        return;
+      }
+      try {
+        const asyncObjUrl = await localPdfStorage.getPdfObjectUrl(book.id);
+        if (!cancelled && asyncObjUrl) {
+          setWebNativePdfBaseUrl(asyncObjUrl);
+          return;
+        }
+      } catch {}
+      if (cancelled) return;
+      const rawServerUrl = getRawPdfUrl(book.fileName);
+      if (rawServerUrl && !rawServerUrl.includes('drive.google.com')) {
+        setWebNativePdfBaseUrl(rawServerUrl);
+        return;
+      }
+      if (book.driveFileId) {
+        setWebNativePdfBaseUrl(
+          `https://drive.google.com/file/d/${encodeURIComponent(book.driveFileId.trim())}/preview`
+        );
+        return;
+      }
+      setWebNativePdfBaseUrl('');
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, book?.id, book?.fileName, book?.driveFileId, viewMode]);
+
   useEffect(() => {
     setPageInputText(String(safeCurrentPage));
+    setSinglePagePdfJsError(false);
     if (useNativeReader) return;
+    if (Platform.OS === 'web' && webSinglePageUsePdfJs) {
+      setImageLoading(false);
+      return;
+    }
     const url = book ? getRenderedPdfPageUrl(book.fileName, safeCurrentPage, targetDpi) : '';
     const hasValidImageUrl = Boolean(url);
     setImageLoading(hasValidImageUrl);
     setImageError(!hasValidImageUrl);
-    setCanvasReady(false);
-  }, [safeCurrentPage, book?.id, useNativeReader]);
+  }, [safeCurrentPage, book?.id, useNativeReader, webSinglePageUsePdfJs]);
 
   // Navegação hierárquica do botão Voltar (Android APK / Hardware Back Press)
   const handleBackNavigation = useCallback(() => {
@@ -1281,9 +1536,17 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [visible, book, safeCurrentPage, goToPage, onClose, isMaximized, toggleMaximized]);
 
-  // Pré-carrega a próxima página somente quando houver URL válida de servidor gráfico
+  // Pré-carrega a próxima página somente quando houver URL válida de servidor gráfico sem PDF.js local
   useEffect(() => {
-    if (!visible || !book || viewMode !== 'pdf_page' || !isPdfServerConfigured()) return;
+    if (
+      !visible ||
+      !book ||
+      viewMode !== 'pdf_page' ||
+      (Platform.OS === 'web' && webSinglePageUsePdfJs) ||
+      !isPdfServerConfigured()
+    ) {
+      return;
+    }
     const nextPage = safeCurrentPage + 1;
     if (nextPage <= book.pageCount) {
       const nextUrl = getRenderedPdfPageUrl(book.fileName, nextPage, 150);
@@ -1291,11 +1554,17 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         Image.prefetch(nextUrl).catch(() => {});
       }
     }
-  }, [visible, book, safeCurrentPage, viewMode]);
+  }, [visible, book, safeCurrentPage, viewMode, webSinglePageUsePdfJs]);
 
-  // Renderização via PDF.js em <canvas> na Web para página única
+  // Renderização via PDF.js em <canvas> na Web para página única (preserva canvas entre páginas)
   useEffect(() => {
-    if (Platform.OS !== 'web' || !visible || !book || viewMode !== 'pdf_page') {
+    if (
+      Platform.OS !== 'web' ||
+      !visible ||
+      !book ||
+      viewMode !== 'pdf_page' ||
+      !webSinglePageUsePdfJs
+    ) {
       return;
     }
 
@@ -1303,7 +1572,10 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
 
     async function renderWithPdfJs() {
       try {
-        setCanvasLoading(true);
+        setSinglePagePdfJsError(false);
+        if (!canvasReadyRef.current) {
+          setCanvasLoading(true);
+        }
         if (!book) return;
         const pdfDoc = await getOrLoadPdfJsDocument(book.fileName, book.id, book.driveFileId);
         if (cancelled) return;
@@ -1312,8 +1584,14 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         if (cancelled) return;
 
         const baseViewport = page.getViewport({ scale: 1 });
-        if (baseViewport.width && baseViewport.height) {
-          setPageAspect(baseViewport.width / baseViewport.height);
+        if (baseViewport.width && baseViewport.height && !hasCalibratedBookAspectRef.current) {
+          setPageAspect((prev) => {
+            if (!shouldUpdatePageAspect(prev, baseViewport.width, baseViewport.height)) {
+              return prev;
+            }
+            hasCalibratedBookAspectRef.current = true;
+            return baseViewport.width / baseViewport.height;
+          });
         }
 
         const canvas: HTMLCanvasElement | null = canvasRef.current;
@@ -1325,17 +1603,40 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
           } catch {}
         }
 
-        const targetW = Math.min(Dimensions.get('window').width - 28, 920);
+        const targetW = Math.min(screenWidth - 28, 920);
         const baseScale = (targetW / (baseViewport.width || targetW)) * zoom;
         const dpr = Math.min((typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1, 2);
         const viewport = page.getViewport({ scale: baseScale * dpr });
+        const pixelW = Math.max(1, Math.floor(viewport.width));
+        const pixelH = Math.max(1, Math.floor(viewport.height));
 
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
-        canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
+        let renderCanvas: HTMLCanvasElement = canvas;
+        let usingOffscreen = false;
+        if (
+          canvasReadyRef.current &&
+          typeof document !== 'undefined' &&
+          typeof document.createElement === 'function'
+        ) {
+          const offscreen = document.createElement('canvas');
+          if (offscreen && typeof offscreen.getContext === 'function') {
+            const offCtx = offscreen.getContext('2d');
+            if (offCtx) {
+              offscreen.width = pixelW;
+              offscreen.height = pixelH;
+              renderCanvas = offscreen;
+              usingOffscreen = true;
+            }
+          }
+        }
 
-        const ctx = canvas.getContext('2d');
+        if (!usingOffscreen) {
+          canvas.width = pixelW;
+          canvas.height = pixelH;
+          canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
+          canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
+        }
+
+        const ctx = renderCanvas.getContext('2d');
         if (!ctx) return;
 
         const renderTask = page.render({
@@ -1345,14 +1646,31 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         renderTaskRef.current = renderTask;
 
         await renderTask.promise;
-        if (!cancelled) {
-          setCanvasReady(true);
-          setCanvasLoading(false);
+        if (cancelled) return;
+
+        if (usingOffscreen) {
+          canvas.width = pixelW;
+          canvas.height = pixelH;
+          canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
+          canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
+          const visibleCtx = canvas.getContext('2d');
+          if (visibleCtx) {
+            visibleCtx.drawImage(renderCanvas, 0, 0);
+          }
         }
-      } catch {
-        if (!cancelled) {
-          setCanvasLoading(false);
+
+        canvasReadyRef.current = true;
+        setCanvasReady(true);
+        setCanvasLoading(false);
+        setSinglePagePdfJsError(false);
+      } catch (err: any) {
+        if (cancelled || err?.name === 'RenderingCancelledException') {
+          return;
         }
+        canvasReadyRef.current = false;
+        setCanvasReady(false);
+        setCanvasLoading(false);
+        setSinglePagePdfJsError(true);
       }
     }
 
@@ -1366,7 +1684,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         } catch {}
       }
     };
-  }, [visible, book, safeCurrentPage, zoom, viewMode]);
+  }, [visible, book, safeCurrentPage, zoom, viewMode, webSinglePageUsePdfJs, screenWidth]);
 
   const activePageData = useMemo(() => {
     if (!book) return undefined;
@@ -1415,6 +1733,23 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
     });
   }, [book, deletePdfBook, onClose]);
 
+  const handleScrollPageImageLoaded = useCallback((w: number, h: number) => {
+    if (hasCalibratedBookAspectRef.current) return;
+    setPageAspect((prev) => {
+      if (!shouldUpdatePageAspect(prev, w, h)) return prev;
+      hasCalibratedBookAspectRef.current = true;
+      return w / h;
+    });
+  }, []);
+
+  const handleSelectPageForSingleView = useCallback(
+    (p: number) => {
+      goToPage(p, false);
+      setViewMode('text');
+    },
+    [goToPage]
+  );
+
   const renderScrollPageItem = useCallback(
     ({ item }: { item: number }) => {
       if (!book) return null;
@@ -1425,6 +1760,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
           bookTitle={book.title}
           bookId={book.id}
           driveFileId={book.driveFileId}
+          hasLocalPdf={hasDirectPdf}
           pageNumber={item}
           pageCount={book.pageCount}
           pageWidth={basePageWidth}
@@ -1438,20 +1774,14 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
           styles={styles}
           screenWidth={screenWidth}
           isMaximized={isMaximized}
-          onImageLoaded={(w, h) => {
-            if (w > 0 && h > 0) {
-              setPageAspect(w / h);
-            }
-          }}
-          onSelectPageForSingleView={(p) => {
-            goToPage(p, false);
-            setViewMode('text');
-          }}
+          onImageLoaded={handleScrollPageImageLoaded}
+          onSelectPageForSingleView={handleSelectPageForSingleView}
         />
       );
     },
     [
       book,
+      hasDirectPdf,
       basePageWidth,
       basePageHeight,
       itemTotalHeight,
@@ -1462,14 +1792,19 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
       screenWidth,
       isMaximized,
       getBookPage,
-      goToPage,
+      handleScrollPageImageLoaded,
+      handleSelectPageForSingleView,
     ]
   );
 
   if (!book) return null;
 
   const renderedImageUrl = getRenderedPdfPageUrl(book.fileName, safeCurrentPage, targetDpi);
-  const nativePdfIframeUrl = getRawPdfUrl(book.fileName, safeCurrentPage);
+  const nativePdfIframeUrl = webNativePdfBaseUrl
+    ? webNativePdfBaseUrl.includes('drive.google.com')
+      ? webNativePdfBaseUrl
+      : `${webNativePdfBaseUrl}#page=${safeCurrentPage}&view=FitH`
+    : '';
   const hasValidRenderedImageUrl = Boolean(renderedImageUrl && renderedImageUrl.startsWith('http'));
 
   return (
@@ -2109,8 +2444,10 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                   },
                 ]}
               >
-                {/* Camada 1: Imagem de Alta Resolução renderizada pelo servidor quando configurada */}
-                {hasValidRenderedImageUrl && !imageError && (
+                {/* Camada 1: Imagem de Alta Resolução renderizada pelo servidor quando configurada e sem PDF.js local */}
+                {hasValidRenderedImageUrl &&
+                  !imageError &&
+                  !(Platform.OS === 'web' && webSinglePageUsePdfJs) && (
                   <Image
                     source={{ uri: renderedImageUrl }}
                     style={{
@@ -2123,20 +2460,28 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                     onLoadStart={() => setImageLoading(true)}
                     onLoad={(e) => {
                       const src = e.nativeEvent?.source;
-                      if (src?.width && src?.height) {
-                        setPageAspect(src.width / src.height);
+                      if (src?.width && src?.height && !hasCalibratedBookAspectRef.current) {
+                        setPageAspect((prev) => {
+                          if (!shouldUpdatePageAspect(prev, src.width, src.height)) return prev;
+                          hasCalibratedBookAspectRef.current = true;
+                          return src.width / src.height;
+                        });
                       }
                       setImageLoading(false);
                     }}
                     onError={() => {
                       setImageLoading(false);
                       setImageError(true);
+                      if (Platform.OS === 'web') {
+                        setWebSinglePageUsePdfJs(true);
+                      }
                     }}
                   />
                 )}
 
                 {/* Camada 2 (Web): Canvas vetorial PDF.js direto do arquivo .pdf original */}
                 {Platform.OS === 'web' &&
+                  webSinglePageUsePdfJs &&
                   React.createElement('canvas', {
                     ref: canvasRef,
                     style: {
@@ -2157,7 +2502,9 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 )}
 
                 {/* Visualização da Página Integrada (no APK ou quando sem servidor de imagens ativo) */}
-                {(!hasValidRenderedImageUrl || imageError) && !canvasReady && !canvasLoading && (
+                {(Platform.OS === 'web' && webSinglePageUsePdfJs
+                  ? singlePagePdfJsError && !canvasReady && !canvasLoading
+                  : (!hasValidRenderedImageUrl || imageError) && !canvasReady && !canvasLoading) && (
                   <View style={styles.fallbackNotice}>
                     <View style={styles.fallbackTextCard}>
                       <View style={styles.fallbackTextHeader}>
@@ -2239,17 +2586,54 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
           {/* MODO 3: PDF NATIVO / COMPLETO (WEB IFRAME OU LEITOR IN-APP NO CELULAR) */}
           {viewMode === 'pdf_native' && Platform.OS === 'web' && (
             <View style={styles.iframeContainer}>
-              {React.createElement('iframe', {
-                key: `${book.fileName}_p${safeCurrentPage}`,
-                src: nativePdfIframeUrl,
-                title: `${book.title} - Página ${safeCurrentPage}`,
-                style: {
-                  width: '100%',
-                  height: '100%',
-                  border: 'none',
-                  backgroundColor: '#18181B',
-                },
-              })}
+              {nativePdfIframeUrl ? (
+                React.createElement('iframe', {
+                  key: `pdf_native_iframe_${book.id}`,
+                  src: nativePdfIframeUrl,
+                  title: `${book.title} - Leitor do Navegador`,
+                  style: {
+                    width: '100%',
+                    height: '100%',
+                    border: 'none',
+                    backgroundColor: '#18181B',
+                  },
+                })
+              ) : (
+                <View style={styles.fallbackNotice}>
+                  <View style={styles.fallbackTextCard}>
+                    <View style={styles.fallbackTextHeader}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
+                        <Ionicons name="browsers-outline" size={16} color={colors.primary} />
+                        <Text style={styles.fallbackTextSection} numberOfLines={1}>
+                          {book.title}
+                        </Text>
+                      </View>
+                      <Text style={styles.textModePageBadge}>
+                        Pág. {safeCurrentPage} / {effectiveTotalPages}
+                      </Text>
+                    </View>
+                    <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 20 }}>
+                      Este PDF ainda não está carregado como arquivo local no navegador para o leitor embutido. Use a Leitura Direta PDF ou o Texto Oficial offline.
+                    </Text>
+                    <View style={[styles.fallbackBtnsRow, { flexWrap: 'wrap', gap: 8, marginTop: 8 }]}>
+                      <TouchableOpacity
+                        style={styles.retryBtn}
+                        onPress={() => setViewMode('pdf_scroll')}
+                      >
+                        <Ionicons name="document-outline" size={14} color={colors.text} />
+                        <Text style={styles.retryBtnText}>Leitura Direta PDF</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.retryBtn}
+                        onPress={() => setViewMode('text')}
+                      >
+                        <Ionicons name="reader-outline" size={14} color={colors.text} />
+                        <Text style={styles.retryBtnText}>Texto Oficial</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              )}
             </View>
           )}
 

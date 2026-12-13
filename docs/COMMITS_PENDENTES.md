@@ -6,11 +6,31 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-*Nenhum commit pendente no momento.*
+*(Nenhum commit pendente no momento — Lotes 9 a 13 consolidados na release v1.8.0-beta.5.)*
 
 ---
 
 ## 📜 Histórico de Commits Recentes
+
+### ✅ Lote 13 — G.L.I.T.C.H.: Respostas Curtas & Diálogo Curto entre 2 Personas (`SOL-MEL-001` / `v1.8.0-beta.5`):
+- **Título**: `feat(ai,oracle): adiciona toggle de respostas curtas e dialogo curto entre 2 personas no roleplay livre (Lote 13)`
+- **Resumo**: Adiciona `shortResponses` (`SHORT_RESPONSE_MAX_TOKENS = 550` em Gemini, Groq, OpenRouter e Ollama `/api/chat` + `/v1/chat/completions`), `secondaryRelicPersona`, `AiDialogueTurn`, `resolveSecondaryRelicPersona`, `parseDualPersonaDialogue` em 1 única requisição, fallback offline via `specificTargets` em `AiOfflineEngine.ts`, sanitização de `[FALA: ...]` em `AiClient.ts` e `GlitchVoiceService.ts`, toggle `"⚡ Curtas"` e seletor `"2ª:"` exclusivo do Roleplay Livre em `oracle.tsx`, e turnos coloridos em `AiChatMessageItem.tsx`.
+
+### ✅ Lote 12 — Progressão NEX 35%/INT, Compressão de Avatar no Android & Consentimento LGPD (`SOL-ERR-005` + `SOL-MEL-005` + `SOL-MEL-003` / `v1.8.0-beta.5`):
+- **Título**: `feat(levelup,avatar,support,lgpd): adiciona pericia por INT, compressao de avatar Android (96KB) e consentimento LGPD persistente (Lote 12)`
+- **Resumo**: Mantém regra canônica de Grau de Treinamento (NEX 35%/70%) com aviso explicativo/cota e concede escolha de `+1` perícia treinada ao subir INT nos marcos 20/50/80/95% em `LevelUpModal.tsx`; instala `expo-image-manipulator` (`~58.0.16`), eleva `MAX_AVATAR_BYTES` para `96KB` (`256×256` JPEG) com `compressNativeAvatarUri` em `agentAvatar.ts`; persiste consentimento LGPD versionado e revogável em `SupportService.ts`/`SupportCenterView.tsx` com limpeza em `OfflineDataRepository.clearAllLocalData()` e alinhamento em `legalDocs.ts`, `docs/PRIVACY.md` e `public/privacy/index.html`.
+
+### ✅ Lote 11 — Armaria, Categorias Canônicas, Navegação Web & Armadura dos Couraças (`SOL-ERR-006` + `SOL-ERR-001` + `SOL-MEL-002` / `v1.8.0-beta.5`):
+- **Título**: `fix(armory,rules,web,protections): corrige popstate na ficha, categorias de armas/Remendao e integra Armadura dos Couracas (Lote 11)`
+- **Resumo**: Cria `webHistoryGuard.ts` evitando fechamento involuntário por `popstate` em `characters.tsx` e `master.tsx` na Web; aplica `+2/+1` de maldições em armas (`weapons.ts`), exclui armas/proteções de *Remendão* (`inventoryItems.ts`), alinha `PrintSheetModal.tsx`, sincroniza Inventário ↔ Armaria (`WeaponEditorModal.tsx` + `characters.tsx`) com badge `Cat.` e chips de agentes vinculados em `weapons.tsx`; extrai `item__arquivos_secretos_03__armaduras_dos_couracas` (*AS #03* p. 115) em `parse_entities.py` (`DEFAULT_PACK_VERSION = 2026.12.13-v1`) e integra suporte completo/gated em `protections.ts`, `proficiencies.ts` e `ProtectionModal.tsx`.
+
+### ✅ Lote 10 — Presença/ID Único por Dispositivo, Troca de Agente e Ferramentas do Mestre no VTT (`SOL-ERR-004` + `SOL-MEL-004` + `SOL-MEL-006` / `v1.8.0-beta.5`):
+- **Título**: `feat(vtt,sync): corrige presenca/id unico por dispositivo, troca de agente e ferramentas do mestre (Lote 10)`
+- **Resumo**: Substitui `user_local_1` por UUID único persistente em `userIdentity.ts` e `OfflineDataRepository.ts` com proteção contra regressão no `SmartMergeEngine.ts`; corrige `processPresenceSync`/`join`/`leave` no `SupabaseTableConnector.ts`, expõe `tableConnectionMode`/`tableFallbackNotice` no `VirtualTableManager.ts` e `AppContext.tsx`; adiciona modal `"Trocar Agente"` (incluindo modo Espectador), controles de combate (com banner `vtt-hidden-turn-banner`), sussurros direcionados, pistas e menu `"Ferramentas do Mestre"` em `table.tsx`.
+
+### ✅ Lote 9 — Estabilização do Leitor de PDF Web/PC (`SOL-ERR-002` / `v1.8.0-beta.5`):
+- **Título**: `fix(pdf,web): elimina loop de flicker no leitor pdf web/pc e estabiliza modos scroll, pagina e iframe (SOL-ERR-002)`
+- **Resumo**: Evita requisições 404 para `/api/pdf-page` em hosts estáticos/PWA sem servidor explícito (`pdfUrl.ts`), prioriza `PDF.js` local/IndexedDB em `PdfViewerModal.tsx`, separa estados de erro e modo de renderização, deduplica leitura em voo, usa buffer offscreen e estabiliza chave de `<iframe>` em `pdf_native`, mantendo `NativePdfReader.native.tsx` intacto.
 
 ### ✅ 1. Preparação da Release v1.8.0-beta.4 (versionCode 19):
 ```bash

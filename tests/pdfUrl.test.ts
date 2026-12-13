@@ -36,6 +36,32 @@ describe('Utilitários de URLs e Páginas PDF (pdfUrl.ts)', () => {
       const configured = isPdfServerConfigured();
       assert.strictEqual(typeof configured, 'boolean');
     });
+
+    it('na Web em build estático/PWA (__DEV__ = false), deve retornar false e evitar /api/pdf-page sem servidor explícito', async () => {
+      const prevDev = (globalThis as any).__DEV__;
+      await setCustomPdfServerUrl('');
+      (globalThis as any).__DEV__ = false;
+      try {
+        assert.strictEqual(isPdfServerConfigured(), false);
+        assert.strictEqual(getServerBaseUrl(), '');
+        assert.strictEqual(getRenderedPdfPageUrl('Livro base.pdf', 1, 150), '');
+      } finally {
+        (globalThis as any).__DEV__ = prevDev;
+      }
+    });
+
+    it('mesmo com __DEV__ = false, deve retornar true quando customPdfServerUrl for configurado', async () => {
+      const prevDev = (globalThis as any).__DEV__;
+      await setCustomPdfServerUrl('http://192.168.1.50:8081');
+      (globalThis as any).__DEV__ = false;
+      try {
+        assert.strictEqual(isPdfServerConfigured(), true);
+        assert.strictEqual(getServerBaseUrl(), 'http://192.168.1.50:8081');
+      } finally {
+        await setCustomPdfServerUrl('');
+        (globalThis as any).__DEV__ = prevDev;
+      }
+    });
   });
 
   describe('normalizeServerUrl', () => {

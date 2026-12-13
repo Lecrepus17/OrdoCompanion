@@ -196,6 +196,29 @@ function resolveDevServerHostUrl(): string {
 }
 
 /**
+ * Verifica se o app Web está rodando em um servidor de desenvolvimento Metro local
+ * (onde os middlewares `/api/pdf-page` e `/pdfs/` do `metro.config.js` existem).
+ * Em builds estáticos / PWA hospedados ou instalados no PC (`__DEV__ === false`),
+ * retorna `false` para evitar requisições 404 em loop para `/api/pdf-page`.
+ */
+function isLocalWebDevServerOrigin(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location?.origin) {
+    return false;
+  }
+  const isDevRuntime = typeof __DEV__ !== 'undefined' && Boolean(__DEV__);
+  if (!isDevRuntime) {
+    return false;
+  }
+  const hostname = (window.location.hostname || '').toLowerCase();
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '[::1]' ||
+    hostname === '::1'
+  );
+}
+
+/**
  * Verifica se existe um servidor de renderização gráfica de páginas (/api/pdf-page) configurado.
  * Retorna false quando rodando em APK nativo sem IP de servidor local definido,
  * permitindo que a interface utilize o leitor nativo de páginas integrado sem erros de rede.
@@ -211,9 +234,7 @@ export function isPdfServerConfigured(): boolean {
   }
 
   if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.location?.origin) {
-      return true;
-    }
+    return isLocalWebDevServerOrigin();
   }
 
   if (resolveDevServerHostUrl()) {
@@ -238,7 +259,7 @@ export function getServerBaseUrl(): string {
   }
 
   if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.location?.origin) {
+    if (isLocalWebDevServerOrigin() && typeof window !== 'undefined' && window.location?.origin) {
       return window.location.origin;
     }
     return '';
