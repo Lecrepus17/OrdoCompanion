@@ -883,4 +883,150 @@ describe('LevelUpModal - Exibição Completa de Habilidades Desbloqueadas e Apri
     assert.ok(saved.abilities?.some((ab) => ab.name.includes('Empenho')));
     assert.ok(saved.abilities?.some((ab) => ab.name.includes('Escolhido pelo Outro Lado')));
   });
+
+  test('SOL-ERR-005: Combatente NEX 30%->35% mantém regra canônica (apenas treinadas), exibe explicação/alerta de cota e tolera skills undefined', async () => {
+    const sampleCombatente30: CharacterSheet = {
+      id: 'char_30_training',
+      name: 'Agente Thiago',
+      player: 'Sperotto',
+      originId: 'origin__livro_base__atleta',
+      classId: combatenteClass?.id || 'class__livro_base__combatente',
+      trackId: aniquiladorTrack?.id || '',
+      rank: 'Operador',
+      affinity: 'Nenhum',
+      nex: 30, // Subindo para 35% (Grau de Treinamento: cota 2 + INT 1 = 3)
+      attributes: { AGI: 2, FOR: 3, INT: 1, PRE: 1, VIG: 2 },
+      pvCurrent: 35,
+      pvMax: 35,
+      sanCurrent: 20,
+      sanMax: 20,
+      peCurrent: 15,
+      peMax: 15,
+      defenseBonus: 12,
+      skills: {
+        Atletismo: { degree: 5, bonus: 0 },
+        Luta: { degree: 0, bonus: 0 },
+      },
+      attacks: [],
+      abilities: [],
+      inventory: [],
+      entityIds: [],
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const { getByText, getByTestId, queryByTestId } = await renderWithProviders(
+      <LevelUpModal
+        visible={true}
+        character={sampleCombatente30}
+        classEntity={combatenteClass}
+        trackEntity={aniquiladorTrack}
+        allTracksList={allTracks}
+        allPowersList={allPowers}
+        allRitualsList={allRituals}
+        onClose={() => {}}
+        onApplyLevelUp={() => {}}
+      />
+    );
+
+    assert.ok(getByText(/Grau de Treinamento: Veterano \(\+10\)/i));
+    assert.ok(getByText(/Regra canônica \(Livro Base\): Grau de Treinamento promove apenas perícias em que o agente já é Treinado/i));
+    assert.ok(getByTestId('levelup-training-shortfall-notice'));
+    assert.ok(getByText(/Apenas 1 de 3 perícias elegíveis encontradas na ficha/i));
+    assert.ok(getByText(/Confira a aba Perícias da ficha/i));
+
+    // Apenas Atletismo (+5) é elegível; perícias destreinadas (+0) como Luta/Fortitude NÃO podem aparecer
+    assert.ok(getByTestId('levelup-training-skill-Atletismo'));
+    assert.strictEqual(queryByTestId('levelup-training-skill-Luta'), null);
+    assert.strictEqual(queryByTestId('levelup-training-skill-Fortitude'), null);
+
+    // Tolerância defensiva caso character.skills venha undefined
+    await cleanup();
+    const uiUndefinedSkills = await renderWithProviders(
+      <LevelUpModal
+        visible={true}
+        character={{ ...sampleCombatente30, id: 'char_30_undef', skills: undefined as any }}
+        classEntity={combatenteClass}
+        trackEntity={aniquiladorTrack}
+        allTracksList={allTracks}
+        allPowersList={allPowers}
+        allRitualsList={allRituals}
+        onClose={() => {}}
+        onApplyLevelUp={() => {}}
+      />
+    );
+    assert.ok(uiUndefinedSkills.getByTestId('levelup-training-shortfall-notice'));
+    assert.ok(uiUndefinedSkills.getByText(/Apenas 0 de 3 perícias elegíveis encontradas na ficha/i));
+  });
+
+  test('SOL-ERR-005: aumentar INT em NEX 20% exibe seletor de +1 perícia treinada, aplica na ficha e limpa ao trocar atributo', async () => {
+    let appliedSheet: CharacterSheet | null = null;
+    const sampleChar15: CharacterSheet = {
+      id: 'char_15_int',
+      name: 'Agente Liz',
+      player: 'Pedro',
+      originId: 'origin__livro_base__academico',
+      classId: especialistaClass?.id || 'class__livro_base__especialista',
+      trackId: '',
+      rank: 'Recruta',
+      affinity: 'Nenhum',
+      nex: 15, // Subindo para 20% (marco de Aumento de Atributo)
+      attributes: { AGI: 2, FOR: 1, INT: 2, PRE: 2, VIG: 1 },
+      pvCurrent: 22,
+      pvMax: 22,
+      sanCurrent: 24,
+      sanMax: 24,
+      peCurrent: 16,
+      peMax: 16,
+      defenseBonus: 12,
+      skills: {
+        Pontaria: { degree: 5, bonus: 0 },
+      },
+      attacks: [],
+      abilities: [],
+      inventory: [],
+      entityIds: [],
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(
+      <LevelUpModal
+        visible={true}
+        character={sampleChar15}
+        classEntity={especialistaClass}
+        allTracksList={allTracks}
+        allPowersList={allPowers}
+        allRitualsList={allRituals}
+        onClose={() => {}}
+        onApplyLevelUp={(updated) => {
+          appliedSheet = updated;
+        }}
+      />
+    );
+
+    assert.strictEqual(queryByTestId('levelup-int-extra-skill-section'), null);
+
+    // Seleciona INT -> exibe seção e escolhe Investigação
+    await fireClick(getByTestId('levelup-attr-INT'));
+    assert.ok(getByTestId('levelup-int-extra-skill-section'));
+    await fireClick(getByTestId('levelup-int-extra-skill-Investigação'));
+
+    // Troca para FOR -> oculta seção e limpa seleção extra
+    await fireClick(getByTestId('levelup-attr-FOR'));
+    assert.strictEqual(queryByTestId('levelup-int-extra-skill-section'), null);
+
+    // Volta para INT -> seção reaparece e seleciona Investigação novamente antes de confirmar
+    await fireClick(getByTestId('levelup-attr-INT'));
+    assert.ok(getByTestId('levelup-int-extra-skill-section'));
+    await fireClick(getByTestId('levelup-int-extra-skill-Investigação'));
+
+    await fireClick(getByTestId('levelup-confirm-btn'));
+    assert.ok(appliedSheet, 'Deve chamar onApplyLevelUp');
+    const saved = appliedSheet as CharacterSheet;
+    assert.strictEqual(saved.nex, 20);
+    assert.strictEqual(saved.attributes.INT, 3);
+    assert.strictEqual(saved.skills?.Investigação?.degree, 5);
+    assert.strictEqual(saved.skills?.Pontaria?.degree, 5);
+  });
 });

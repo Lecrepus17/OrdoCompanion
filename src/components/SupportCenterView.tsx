@@ -103,6 +103,7 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [showDiagnosticsPreview, setShowDiagnosticsPreview] = useState(false);
   const [privacyConsentAccepted, setPrivacyConsentAccepted] = useState(false);
+  const [consentSavedLocally, setConsentSavedLocally] = useState(false);
   const [privacyModalVisible, setPrivacyModalVisible] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -136,6 +137,27 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
+
+  useEffect(() => {
+    let isMounted = true;
+    supportService
+      .getPrivacyConsent()
+      .then((accepted) => {
+        if (!isMounted) return;
+        setPrivacyConsentAccepted(accepted);
+        setConsentSavedLocally(accepted);
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleTogglePrivacyConsent = useCallback(async (accepted: boolean) => {
+    setPrivacyConsentAccepted(accepted);
+    setConsentSavedLocally(accepted);
+    await supportService.setPrivacyConsent(accepted);
+  }, []);
 
   const diagnostics = useMemo(() => {
     return supportService.collectDiagnostics({
@@ -236,6 +258,9 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
       );
       return;
     }
+
+    await supportService.setPrivacyConsent(true);
+    setConsentSavedLocally(true);
 
     setIsSubmitting(true);
     try {
@@ -904,13 +929,21 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
             <Switch
               testID="support-privacy-consent-switch"
               value={privacyConsentAccepted}
-              onValueChange={setPrivacyConsentAccepted}
+              onValueChange={handleTogglePrivacyConsent}
               trackColor={{ false: colors.border, true: colors.primary }}
               thumbColor={privacyConsentAccepted ? '#FFF' : colors.textSecondary}
               accessibilityRole="switch"
               accessibilityLabel="Concordo com o envio deste relato ao suporte no Discord conforme a Política de Privacidade"
             />
           </View>
+          {privacyConsentAccepted && consentSavedLocally && (
+            <Text
+              testID="support-privacy-consent-saved-note"
+              style={[styles.diagnosticsSub, { color: '#10B981', marginTop: 6 }]}
+            >
+              Aceite salvo neste aparelho para a Política vigente — desative o botão acima para revogar a qualquer momento.
+            </Text>
+          )}
           <TouchableOpacity
             testID="support-open-privacy-btn"
             style={styles.diagnosticsToggleBtn}

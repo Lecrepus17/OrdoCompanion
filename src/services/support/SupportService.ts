@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { Linking, Platform } from 'react-native';
+import { LEGAL_DOCS_UPDATED_AT } from '../../data/legalDocs';
 import {
   computeClientTicketSignature,
   deobfuscateSecret,
@@ -21,9 +22,16 @@ import {
 } from './types';
 
 export const SUPPORT_TICKETS_STORAGE_KEY = '@ordo_support_tickets_history';
+export const SUPPORT_PRIVACY_CONSENT_KEY = '@ordo_support_privacy_consent_v1';
 export const SUPPORT_CUSTOM_WEBHOOK_KEY = '@ordo_support_custom_webhook_url';
 export const SUPPORT_CUSTOM_BUGS_WEBHOOK_KEY = '@ordo_support_custom_bugs_webhook_url';
 export const SUPPORT_CUSTOM_SUGGESTIONS_WEBHOOK_KEY = '@ordo_support_custom_suggestions_webhook_url';
+
+export interface SupportPrivacyConsentRecord {
+  accepted: boolean;
+  policyVersion: string;
+  updatedAt: string;
+}
 
 const GROUP_WEBHOOK_STORAGE_KEYS: Record<SupportRequestGroup, string> = {
   errors: SUPPORT_CUSTOM_BUGS_WEBHOOK_KEY,
@@ -890,6 +898,77 @@ export class SupportService {
   public async clearTicketHistory(): Promise<void> {
     try {
       await AsyncStorage.removeItem(SUPPORT_TICKETS_STORAGE_KEY);
+    } catch {}
+  }
+
+  /**
+   * Lê o registro salvo de consentimento LGPD para envio na Central de Suporte.
+   */
+  public async getPrivacyConsentRecord(): Promise<SupportPrivacyConsentRecord | null> {
+    try {
+      const raw = await AsyncStorage.getItem(SUPPORT_PRIVACY_CONSENT_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        typeof parsed.accepted !== 'boolean' ||
+        typeof parsed.policyVersion !== 'string'
+      ) {
+        return null;
+      }
+      return {
+        accepted: parsed.accepted,
+        policyVersion: parsed.policyVersion,
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Retorna true apenas quando o aceite salvo corresponde à versão vigente da Política de Privacidade.
+   */
+  public async getPrivacyConsent(
+    expectedVersion: string = LEGAL_DOCS_UPDATED_AT
+  ): Promise<boolean> {
+    const record = await this.getPrivacyConsentRecord();
+    return Boolean(
+      record &&
+        record.accepted === true &&
+        record.policyVersion === expectedVersion
+    );
+  }
+
+  /**
+   * Salva ou revoga o consentimento LGPD para a Central de Suporte no armazenamento local.
+   * Ao revogar (accepted === false), remove imediatamente a chave do AsyncStorage.
+   */
+  public async setPrivacyConsent(
+    accepted: boolean,
+    policyVersion: string = LEGAL_DOCS_UPDATED_AT
+  ): Promise<void> {
+    try {
+      if (!accepted) {
+        await AsyncStorage.removeItem(SUPPORT_PRIVACY_CONSENT_KEY);
+        return;
+      }
+      const record: SupportPrivacyConsentRecord = {
+        accepted: true,
+        policyVersion,
+        updatedAt: new Date().toISOString(),
+      };
+      await AsyncStorage.setItem(SUPPORT_PRIVACY_CONSENT_KEY, JSON.stringify(record));
+    } catch {}
+  }
+
+  /**
+   * Remove o registro local de consentimento LGPD da Central de Suporte.
+   */
+  public async clearPrivacyConsent(): Promise<void> {
+    try {
+      await AsyncStorage.removeItem(SUPPORT_PRIVACY_CONSENT_KEY);
     } catch {}
   }
 }

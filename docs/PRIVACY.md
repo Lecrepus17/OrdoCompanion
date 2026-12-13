@@ -1,6 +1,6 @@
 # Política de Privacidade — Ordo Companion
 
-**Última atualização:** 08 de dezembro de 2026  
+**Última atualização:** 13 de dezembro de 2026  
 **Aplicativo:** Ordo Companion (Android, Web e Desktop PWA)  
 **Controlador e Encarregado (DPO — Art. 41 da LGPD):** Desenvolvedor independente do Ordo Companion — `pedro.eduardo1777@gmail.com`  
 **URL Pública:** `https://ordo-companion.expo.app/privacy`
@@ -66,7 +66,7 @@ O uso e a transferência de informações recebidas das APIs do Google pelo **Or
 * **Mesa Virtual (VTT) via Supabase Realtime:** Quando você cria ou entra voluntariamente em uma sala de mesa virtual (`ORD-XXXX`), os dados da sessão daquela sala (nome do personagem, PV/PE/SAN/PD da mesa, rolagens e iniciativas) são transmitidos em tempo real entre os participantes conectados à mesma sala utilizando a infraestrutura do Supabase, sem persistência permanente em banco de dados pelo aplicativo.
 * **Assistente G.L.I.T.C.H. (IA):** O aplicativo oferece modo **100% Offline** local ou execução local via **Ollama** (sem envio de dados à internet). Caso você opte por um provedor externo (como Google Gemini, Groq ou OpenRouter), apenas a sua pergunta, o histórico recente da conversa e o resumo contextual da ficha vinculada são enviados diretamente ao provedor escolhido.
 * **Central de Suporte / Reporte de Erros (`support-webhook`):**
-  * O envio pelo formulário do aplicativo exige **confirmação explícita de ciência e consentimento** antes da transmissão.
+  * O envio pelo formulário do aplicativo exige **confirmação explícita de ciência e consentimento** antes da transmissão; após o primeiro aceite, a preferência é memorizada localmente por versão desta Política e pode ser **revogada a qualquer momento** diretamente no interruptor do formulário (ou ao apagar os dados locais).
   * Os relatos enviados são encaminhados via proxy seguro (`support-webhook` no Supabase) para os canais oficiais de suporte no **Discord** (`#erros` / `#melhorias`). **Atenção:** o campo **"Contato para Retorno"** é totalmente **opcional** (e nunca é preenchido automaticamente com seu e-mail sem sua ação); evite inserir dados sensíveis nos campos livres, pois canais de suporte no Discord podem ser visualizados pela equipe/comunidade de apoio.
   * Para proteção anti-spam, a Edge Function `support-webhook` mantém o **endereço IP de origem exclusivamente em memória transitória** para controle de limite de taxa (*rate limit*: máximo de 5 chamados a cada 10 minutos por IP), sem gravar o IP em banco de dados ou logs permanentes.
 

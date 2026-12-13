@@ -5,8 +5,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 import {
   SUPPORT_CUSTOM_WEBHOOK_KEY,
+  SUPPORT_PRIVACY_CONSENT_KEY,
   SupportService,
 } from '../src/services/support/SupportService';
+import { LEGAL_DOCS_UPDATED_AT } from '../src/data/legalDocs';
 import { SupportCategory, SupportTicketPayload } from '../src/services/support/types';
 import {
   computeClientTicketSignature,
@@ -813,5 +815,27 @@ test('Cobertura completa de envios, erros HTTP, reenvio local e integração Edg
       resetIpRateLimitHistory();
       await service.clearTicketHistory();
     }
+  });
+
+  await t.test('SOL-MEL-003: consentimento LGPD versionado persiste, invalida em nova versão e permite revogação', async () => {
+    const service = new SupportService();
+    await service.clearPrivacyConsent();
+
+    assert.equal(await service.getPrivacyConsent(), false);
+
+    await service.setPrivacyConsent(true);
+    assert.equal(await service.getPrivacyConsent(), true);
+    const record = await service.getPrivacyConsentRecord();
+    assert.ok(record);
+    assert.equal(record.accepted, true);
+    assert.equal(record.policyVersion, LEGAL_DOCS_UPDATED_AT);
+
+    // Se a Política mudar de versão, exige novo aceite
+    assert.equal(await service.getPrivacyConsent('99 de dezembro de 2099'), false);
+
+    // Revogação remove imediatamente a chave do AsyncStorage
+    await service.setPrivacyConsent(false);
+    assert.equal(await service.getPrivacyConsent(), false);
+    assert.equal(await AsyncStorage.getItem(SUPPORT_PRIVACY_CONSENT_KEY), null);
   });
 });

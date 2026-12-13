@@ -22,7 +22,10 @@ import { AiConfigModal } from '../src/components/AiConfigModal';
 import { ThemeSelectorModal } from '../src/components/ThemeSelectorModal';
 import { DEFAULT_AI_CONFIG } from '../src/types/ai';
 import { DEFAULT_USER_PROFILE } from '../src/types/compendium';
-import { supportService } from '../src/services/support/SupportService';
+import {
+  SUPPORT_PRIVACY_CONSENT_KEY,
+  supportService,
+} from '../src/services/support/SupportService';
 
 describe('Lote 1 — Adequação LGPD (SOL-ERR-001) & Acessibilidade WCAG (SOL-ERR-003)', () => {
   const rootDir = process.cwd();
@@ -147,6 +150,7 @@ describe('Lote 1 — Adequação LGPD (SOL-ERR-001) & Acessibilidade WCAG (SOL-E
     });
     await AsyncStorage.setItem('@ordo_ai_chat_history_v1', JSON.stringify([{ id: '1', content: 'Oi' }]));
     await AsyncStorage.setItem('@ordo_support_tickets_history', JSON.stringify([{ id: 't1' }]));
+    await supportService.setPrivacyConsent(true);
 
     await defaultRepository.clearAllLocalData();
 
@@ -154,6 +158,7 @@ describe('Lote 1 — Adequação LGPD (SOL-ERR-001) & Acessibilidade WCAG (SOL-E
     assert.equal(profileAfter.playerName, '');
     assert.equal(await AsyncStorage.getItem('@ordo_ai_chat_history_v1'), null);
     assert.equal(await AsyncStorage.getItem('@ordo_support_tickets_history'), null);
+    assert.equal(await AsyncStorage.getItem(SUPPORT_PRIVACY_CONSENT_KEY), null);
     assert.ok(defaultRepository.getAllEntities().length > 0, 'Compêndio base continua funcional após limpeza');
   });
 
@@ -217,7 +222,7 @@ describe('Lote 1 — Adequação LGPD (SOL-ERR-001) & Acessibilidade WCAG (SOL-E
       return { ok: true, status: 200, json: async () => ({ ok: true }) } as any;
     }) as any;
 
-    const { getByTestId, queryByTestId } = await renderWithProviders(<SupportScreen />);
+    const { getByTestId, queryByTestId, unmount } = await renderWithProviders(<SupportScreen />);
 
     // Contato de retorno não deve ser pré-preenchido automaticamente
     const contactInput = getByTestId('support-contact-return-input') as HTMLInputElement;
@@ -252,6 +257,32 @@ describe('Lote 1 — Adequação LGPD (SOL-ERR-001) & Acessibilidade WCAG (SOL-E
     await fireClick(getByTestId('support-submit-direct-btn'));
     assert.equal(fetchCalled, true);
     assert.ok(getByTestId('support-protocol-banner'));
+
+    // SOL-MEL-003: ao remontar, o aceite segue lembrado e revogável
+    await act(async () => {
+      unmount();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    fetchCalled = false;
+    const remounted = await renderWithProviders(<SupportScreen />);
+    const remountedSwitch = remounted.getByTestId('support-privacy-consent-switch');
+    const remountedCheckbox = (
+      remountedSwitch.tagName === 'INPUT'
+        ? remountedSwitch
+        : remountedSwitch.querySelector('input[type="checkbox"]')
+    ) as HTMLInputElement;
+    assert.equal(remountedCheckbox.checked, true);
+    assert.ok(remounted.getByTestId('support-privacy-consent-saved-note'));
+
+    // Desmarca para revogar e garante bloqueio de envio
+    await act(async () => {
+      remountedCheckbox.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    await changeInputText(remounted.getByTestId('support-title-input') as HTMLInputElement, 'Após revogação');
+    await changeInputText(remounted.getByTestId('support-description-input') as HTMLTextAreaElement, 'Deve bloquear');
+    await fireClick(remounted.getByTestId('support-submit-direct-btn'));
+    assert.equal(fetchCalled, false);
   });
 
   it('AiConfigModal deve exibir aviso de transferência externa LGPD apenas em provedores remotos e ocultá-lo no modo offline', async () => {

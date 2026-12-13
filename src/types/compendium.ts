@@ -620,7 +620,7 @@ export interface CharacterSheet {
   sceneAmmoByAttackId?: Record<string, SceneAmmoTracker>;
   interludeExerciseBonusCount?: number; // Bônus +1d6/+1d8 de Exercitar-se acumulados (máx. VIG)
   interludeReadBonusCount?: number; // Bônus +1d6 de Ler acumulados (máx. INT)
-  avatarUri?: string; // Data URI (JPEG/PNG/WebP) estritamente <= 40KB
+  avatarUri?: string; // Data URI (JPEG/PNG/WebP) estritamente <= 96KB
   sessionLogs?: SessionLogEntry[];
   notes: string;
   updatedAt: string;

@@ -3,8 +3,11 @@ import test, { describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { setMobilePlatform, resetMockStorage } from './setup';
 import {
+  AVATAR_DIRECT_PASSTHROUGH_BYTES,
+  compressNativeAvatarUri,
   estimateDataUriBytes,
   MAX_AVATAR_BYTES,
+  MAX_AVATAR_KB,
   pickAgentAvatar,
   validateAvatarDataUri,
 } from '../src/utils/agentAvatar';
@@ -28,8 +31,11 @@ import { CharacterSheet, DEFAULT_USER_PROFILE } from '../src/types/compendium';
 const TINY_VALID_AVATAR =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
-// Data URI > 40KB
-const OVERSIZED_AVATAR = `data:image/jpeg;base64,${'A'.repeat(60_000)}`;
+// Data URI médio (~60KB — antes barrado em 40KB, agora aceito dentro do teto de 96KB)
+const MEDIUM_VALID_AVATAR = `data:image/jpeg;base64,${'A'.repeat(80_000)}`;
+
+// Data URI > 96KB (~105KB)
+const OVERSIZED_AVATAR = `data:image/jpeg;base64,${'A'.repeat(140_000)}`;
 
 function makeSampleSheet(overrides: Partial<CharacterSheet> = {}): CharacterSheet {
   return {
@@ -58,7 +64,7 @@ function makeSampleSheet(overrides: Partial<CharacterSheet> = {}): CharacterShee
   };
 }
 
-describe('SOL-MEL-008: Avatar do Agente (<=40KB) e Diário de Sessões', () => {
+describe('SOL-MEL-008 / SOL-MEL-005: Avatar do Agente (<=96KB + compressão Android) e Diário de Sessões', () => {
   beforeEach(() => {
     resetMockStorage();
     LocalSimTableConnector.resetLocalRooms();
@@ -71,19 +77,183 @@ describe('SOL-MEL-008: Avatar do Agente (<=40KB) e Diário de Sessões', () => {
     setMobilePlatform('web');
   });
 
-  test('Validação estrita de Data URI e teto de 40KB (MAX_AVATAR_BYTES)', () => {
+  test('Validação estrita de Data URI e teto de 96KB (MAX_AVATAR_BYTES)', () => {
+    assert.equal(MAX_AVATAR_KB, 96);
+
     const valid = validateAvatarDataUri(TINY_VALID_AVATAR);
     assert.equal(valid.valid, true);
     assert.ok(valid.bytes > 0 && valid.bytes <= MAX_AVATAR_BYTES);
 
+    const medium = validateAvatarDataUri(MEDIUM_VALID_AVATAR);
+    assert.equal(medium.valid, true);
+    assert.ok(medium.bytes > 40 * 1024 && medium.bytes <= MAX_AVATAR_BYTES);
+
     const tooBig = validateAvatarDataUri(OVERSIZED_AVATAR);
     assert.equal(tooBig.valid, false);
     assert.ok(tooBig.bytes > MAX_AVATAR_BYTES);
-    assert.match(tooBig.reason || '', /40KB/i);
+    assert.match(tooBig.reason || '', /96KB/i);
 
     const badMime = validateAvatarDataUri('data:image/svg+xml;base64,PHN2Zz4=');
     assert.equal(badMime.valid, false);
     assert.equal(estimateDataUriBytes(''), 0);
+  });
+
+  test('SOL-MEL-005: compressNativeAvatarUri reduz progressivamente via manipulateAsync e limpa arquivo temporário', async () => {
+    const calls: Array<{ dim: number; compress: number }> = [];
+    const deletedPaths: string[] = [];
+    let attempt = 0;
+
+    const fakeManipulator = {
+      SaveFormat: { JPEG: 'jpeg' },
+      manipulateAsync: async (_uri: string, actions: any[], options: any) => {
+        attempt += 1;
+        calls.push({
+          dim: actions?.[0]?.resize?.width || 0,
+          compress: options?.compress || 0,
+        });
+        // Primeira tentativa excede 96KB (~105KB); segunda tentativa cabe (~60KB)
+        const base64 = attempt === 1 ? 'A'.repeat(140_000) : 'B'.repeat(80_000);
+        return {
+          uri: `file:///cache/temp_${attempt}.jpg`,
+          width: 256,
+          height: 256,
+          base64,
+        };
+      },
+    };
+    const fakeFs = {
+      deleteAsync: async (path: string) => {
+        deletedPaths.push(path);
+      },
+    };
+
+    const res = await compressNativeAvatarUri('file:///picked/photo_2mb.png', {
+      manipulator: fakeManipulator,
+      fileSystem: fakeFs,
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].dim, 256);
+    assert.ok((res.bytes || 0) <= MAX_AVATAR_BYTES);
+    assert.ok((res.dataUri || '').startsWith('data:image/jpeg;base64,'));
+    assert.deepEqual(deletedPaths, ['file:///cache/temp_1.jpg', 'file:///cache/temp_2.jpg']);
+  });
+
+  test('SOL-MEL-005: compressNativeAvatarUri suporta API OOP ImageManipulator.manipulate e libera memória nativa', async () => {
+    let contextReleased = 0;
+    let imageReleased = 0;
+    let resizedWidth = 0;
+
+    const fakeManipulator = {
+      SaveFormat: { JPEG: 'jpeg' },
+      ImageManipulator: {
+        manipulate: () => {
+          const ctx = {
+            resize: (size: { width?: number }) => {
+              resizedWidth = size.width || 0;
+              return ctx;
+            },
+            renderAsync: async () => ({
+              saveAsync: async () => ({
+                uri: 'file:///cache/oop_out.jpg',
+                base64: 'C'.repeat(40_000),
+              }),
+              release: () => {
+                imageReleased += 1;
+              },
+            }),
+            release: () => {
+              contextReleased += 1;
+            },
+          };
+          return ctx;
+        },
+      },
+    };
+
+    const res = await compressNativeAvatarUri('file:///picked/photo_oop.jpg', {
+      manipulator: fakeManipulator,
+      fileSystem: { deleteAsync: async () => {} },
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(resizedWidth, 256);
+    assert.equal(contextReleased, 1);
+    assert.equal(imageReleased, 1);
+  });
+
+  test('SOL-MEL-005: compressNativeAvatarUri falha com segurança quando compressor falha', async () => {
+    const res = await compressNativeAvatarUri('file:///picked/corrupt.jpg', {
+      manipulator: {
+        SaveFormat: { JPEG: 'jpeg' },
+        manipulateAsync: async () => {
+          throw new Error('decode error');
+        },
+      },
+      fileSystem: {},
+    });
+
+    assert.equal(res.ok, false);
+    assert.match(res.reason || '', /comprimir/i);
+  });
+
+  test('SOL-MEL-005 (revisão): passthrough direto limitado a 40KB e foto vertical extrema é reajustada por altura na API OOP', async () => {
+    assert.equal(AVATAR_DIRECT_PASSTHROUGH_BYTES, 40 * 1024);
+
+    const resizeCalls: Array<{ width?: number; height?: number }> = [];
+    let contextReleased = 0;
+    let imageReleased = 0;
+    let renderCount = 0;
+
+    const fakeManipulator = {
+      SaveFormat: { JPEG: 'jpeg' },
+      ImageManipulator: {
+        manipulate: () => {
+          const ctx = {
+            resize: (size: { width?: number; height?: number }) => {
+              resizeCalls.push(size);
+              return ctx;
+            },
+            renderAsync: async () => {
+              renderCount += 1;
+              if (renderCount === 1) {
+                return {
+                  width: 256,
+                  height: 600,
+                  saveAsync: async () => ({ uri: 'file:///cache/should_not_use.jpg', base64: 'A'.repeat(1000) }),
+                  release: () => {
+                    imageReleased += 1;
+                  },
+                };
+              }
+              return {
+                width: 110,
+                height: 256,
+                saveAsync: async () => ({ uri: 'file:///cache/tall_fixed.jpg', base64: 'B'.repeat(20_000) }),
+                release: () => {
+                  imageReleased += 1;
+                },
+              };
+            },
+            release: () => {
+              contextReleased += 1;
+            },
+          };
+          return ctx;
+        },
+      },
+    };
+
+    const res = await compressNativeAvatarUri('file:///picked/tall_screenshot.png', {
+      manipulator: fakeManipulator,
+      fileSystem: { deleteAsync: async () => {} },
+    });
+
+    assert.equal(res.ok, true);
+    assert.deepEqual(resizeCalls, [{ width: 256 }, { height: 256 }]);
+    assert.equal(contextReleased, 2);
+    assert.equal(imageReleased, 2);
   });
 
   test('pickAgentAvatar no Android/Hermes usa DocumentPicker sem acessar DOM e retorna cancelado com segurança', async () => {
@@ -100,7 +270,7 @@ describe('SOL-MEL-008: Avatar do Agente (<=40KB) e Diário de Sessões', () => {
     assert.ok(decoded);
     assert.equal(decoded?.avatarUri, undefined);
 
-    // JSON colado manualmente com avatar > 40KB é sanitizado
+    // JSON colado manualmente com avatar > 96KB é sanitizado
     const rawOversizedJson = JSON.stringify(makeSampleSheet({ avatarUri: OVERSIZED_AVATAR }));
     const parsedJson = parseAgentShareCode(rawOversizedJson);
     assert.ok(parsedJson);

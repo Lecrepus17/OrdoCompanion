@@ -528,6 +528,39 @@ Module.prototype.require = function (id: string) {
       getDocumentAsync: async () => ({ canceled: true, assets: null }),
     };
   }
+  if (id === 'expo-image-manipulator') {
+    const SaveFormat = { JPEG: 'jpeg', PNG: 'png', WEBP: 'webp' };
+    const tinyJpegB64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
+    return {
+      SaveFormat,
+      manipulateAsync: async () => ({
+        uri: 'file:///mock-cache/manipulated_avatar.jpg',
+        width: 256,
+        height: 256,
+        base64: tinyJpegB64,
+      }),
+      ImageManipulator: {
+        manipulate: () => {
+          const ctx = {
+            resize: () => ctx,
+            renderAsync: async () => ({
+              width: 256,
+              height: 256,
+              saveAsync: async () => ({
+                uri: 'file:///mock-cache/manipulated_avatar.jpg',
+                width: 256,
+                height: 256,
+                base64: tinyJpegB64,
+              }),
+              release: () => {},
+            }),
+            release: () => {},
+          };
+          return ctx;
+        },
+      },
+    };
+  }
   if (id === 'expo-sharing') {
     return {
       isAvailableAsync: async () => true,

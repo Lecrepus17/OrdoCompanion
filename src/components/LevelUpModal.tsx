@@ -123,6 +123,7 @@ export default function LevelUpModal({
   const [selectedAttrToBoost, setSelectedAttrToBoost] = useState<keyof CharacterAttributes | null>(
     null
   );
+  const [attrIntExtraSkill, setAttrIntExtraSkill] = useState<string | null>(null);
 
   // Estados de escolhas do usuário
   const [applyToCurrent, setApplyToCurrent] = useState(true);
@@ -313,6 +314,7 @@ export default function LevelUpModal({
     setSurvivorMode(getSurvivorStage(character) >= 5 ? 'special_training' : 'stage');
     setSurvivorEspertoSkill(null);
     setSurvivorIntExtraSkill(null);
+    setAttrIntExtraSkill(null);
     setEntendidoSkills([]);
     setCicatrizadoElement(null);
     setSpecialTargetClass('Combatente');
@@ -349,6 +351,7 @@ export default function LevelUpModal({
       selectedRitualIds.length > 0 ||
       survivorEspertoSkill !== null ||
       survivorIntExtraSkill !== null ||
+      attrIntExtraSkill !== null ||
       entendidoSkills.length > 0 ||
       specialFreeSkills.length > 0 ||
       specialPeritoSkills.length > 0 ||
@@ -387,6 +390,7 @@ export default function LevelUpModal({
     selectedRitualIds,
     survivorEspertoSkill,
     survivorIntExtraSkill,
+    attrIntExtraSkill,
     entendidoSkills,
     specialFreeSkills,
     specialPeritoSkills,
@@ -1204,7 +1208,15 @@ export default function LevelUpModal({
       : basePdCurrent;
 
     // Perícias atualizadas (apenas quando o patamar concede grau de treinamento e o NEX avança)
-    const updatedSkills = { ...character.skills };
+    let updatedSkills: Record<string, CharacterSkillEntry> = { ...(character.skills || {}) };
+    if (
+      milestone.needsAttributeIncrease &&
+      !doNotIncreaseNex &&
+      selectedAttrToBoost === 'INT' &&
+      attrIntExtraSkill
+    ) {
+      updatedSkills = applyCanonicalSkillGrant(updatedSkills, attrIntExtraSkill);
+    }
     if (milestone.needsSkillTrainingIncrease && !doNotIncreaseNex) {
       selectedSkillPromotions.forEach((skName) => {
         const existing = updatedSkills[skName] || { degree: 0, bonus: 0 };
@@ -3738,7 +3750,7 @@ export default function LevelUpModal({
             </View>
           )}
 
-          {/* 4. AUMENTO DE ATRIBUTO (+1) (NEX 20, 50, 80%) */}
+          {/* 4. AUMENTO DE ATRIBUTO (+1) (NEX 20, 50, 80, 95%) */}
           {!doNotIncreaseNex && milestone.needsAttributeIncrease && (
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
@@ -3746,7 +3758,7 @@ export default function LevelUpModal({
                 <Text style={styles.sectionTitle}>Aumento de Atributo (+1)</Text>
               </View>
               <Text style={styles.sectionSubtitle}>
-                Escolha um atributo para aumentar em +1 (limite máximo de 5).
+                Escolha um atributo para aumentar em +1 (limite máximo de 5). Ao aumentar Intelecto (INT), você também aprende +1 perícia treinada.
               </Text>
 
               <View style={styles.attrBoostGrid}>
@@ -3763,8 +3775,13 @@ export default function LevelUpModal({
                         isSel && styles.attrBoostCardActive,
                         isMaxed && { opacity: 0.5 },
                       ]}
-                      onPress={() => !isMaxed && setSelectedAttrToBoost(attr)}
+                      onPress={() => {
+                        if (isMaxed) return;
+                        setSelectedAttrToBoost(attr);
+                        if (attr !== 'INT') setAttrIntExtraSkill(null);
+                      }}
                       disabled={isMaxed}
+                      testID={`levelup-attr-${attr}`}
                     >
                       <Text style={[styles.attrBoostCode, isSel && { color: colors.primary }]}>
                         {attr}
@@ -3776,84 +3793,152 @@ export default function LevelUpModal({
                   );
                 })}
               </View>
+
+              {selectedAttrToBoost === 'INT' && (
+                <View style={{ marginTop: 12 }} testID="levelup-int-extra-skill-section">
+                  <Text style={[styles.sectionSubtitle, { marginBottom: 6 }]}>
+                    Intelecto aumentado (+1): escolha 1 nova perícia treinada (Livro Base p. 19):
+                  </Text>
+                  <View style={styles.skillsGrid}>
+                    {OFFICIAL_SKILLS_LIST.map((sk) => {
+                      const isSel = attrIntExtraSkill === sk.name;
+                      const deg = character.skills?.[sk.name]?.degree || 0;
+                      return (
+                        <TouchableOpacity
+                          key={sk.name}
+                          style={[styles.skillItem, isSel && styles.skillItemActive]}
+                          onPress={() => setAttrIntExtraSkill(isSel ? null : sk.name)}
+                          testID={`levelup-int-extra-skill-${sk.name}`}
+                        >
+                          <Ionicons
+                            name={isSel ? 'checkbox' : 'square-outline'}
+                            size={18}
+                            color={isSel ? colors.primary : colors.textSecondary}
+                          />
+                          <Text
+                            style={[
+                              styles.skillItemName,
+                              { flex: 1 },
+                              isSel && { color: colors.primary, fontWeight: '700' },
+                            ]}
+                          >
+                            {sk.name} {deg >= 5 ? '(Já treinada • +2)' : ''}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
             </View>
           )}
 
           {/* 5. GRAU DE TREINAMENTO (VETERANO +10 OU EXPERT +15) */}
-          {!doNotIncreaseNex && milestone.needsSkillTrainingIncrease && (
-            <View style={styles.sectionCard}>
-              <View style={styles.sectionHeaderRow}>
-                <Ionicons name="ribbon-outline" size={20} color={colors.accent} />
-                <Text style={styles.sectionTitle}>
-                  Grau de Treinamento: {milestone.skillTrainingTargetDegree === 15 ? 'Expert (+15)' : 'Veterano (+10)'}
+          {!doNotIncreaseNex && milestone.needsSkillTrainingIncrease && (() => {
+            const quota = milestone.skillTrainingQuota || 2;
+            const targetDeg = milestone.skillTrainingTargetDegree || 10;
+            const eligibleSkills = OFFICIAL_SKILLS_LIST.filter((sk) => {
+              const currentDeg = character.skills?.[sk.name]?.degree || 0;
+              return targetDeg === 10
+                ? currentDeg === 5
+                : currentDeg === 5 || currentDeg === 10;
+            });
+
+            return (
+              <View style={styles.sectionCard}>
+                <View style={styles.sectionHeaderRow}>
+                  <Ionicons name="ribbon-outline" size={20} color={colors.accent} />
+                  <Text style={styles.sectionTitle}>
+                    Grau de Treinamento: {targetDeg === 15 ? 'Expert (+15)' : 'Veterano (+10)'}
+                  </Text>
+                </View>
+                <Text style={styles.sectionSubtitle}>
+                  Promova até {quota} perícias treinadas para o próximo grau (+5). ({selectedSkillPromotions.length} / {quota} selecionadas)
                 </Text>
-              </View>
-              <Text style={styles.sectionSubtitle}>
-                Promova até {milestone.skillTrainingQuota || 2} perícias treinadas para o próximo grau (+5).
-                ({selectedSkillPromotions.length} / {milestone.skillTrainingQuota || 2} selecionadas)
-              </Text>
+                <Text style={[styles.sectionSubtitle, { marginTop: 4, fontSize: 12 }]}>
+                  Regra canônica (Livro Base): Grau de Treinamento promove apenas perícias em que o agente já é Treinado (+5 ➔ +10 em NEX 35%; +5/+10 ➔ +10/+15 em NEX 70%). Perícias destreinadas (+0) não são elegíveis.
+                </Text>
 
-              <View style={styles.skillsGrid}>
-                {(() => {
-                  const targetDeg = milestone.skillTrainingTargetDegree || 10;
-                  const eligibleSkills = OFFICIAL_SKILLS_LIST.filter((sk) => {
-                    const currentDeg = character.skills[sk.name]?.degree || 0;
-                    return targetDeg === 10
-                      ? currentDeg === 5
-                      : currentDeg === 5 || currentDeg === 10;
-                  });
-                  if (eligibleSkills.length === 0) {
-                    return (
-                      <Text style={styles.sectionSubtitle}>
-                        Nenhuma perícia elegível (Treinada) encontrada na ficha para promover neste patamar.
+                {eligibleSkills.length < quota && (
+                  <View
+                    testID="levelup-training-shortfall-notice"
+                    style={{
+                      marginTop: 8,
+                      padding: 10,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: '#F59E0B',
+                      backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                      flexDirection: 'row',
+                      alignItems: 'flex-start',
+                      gap: 8,
+                    }}
+                  >
+                    <Ionicons name="information-circle-outline" size={18} color="#F59E0B" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#F59E0B', fontSize: 12, fontWeight: '700' }}>
+                        Apenas {eligibleSkills.length} de {quota} perícias elegíveis encontradas na ficha.
                       </Text>
-                    );
-                  }
-                  return eligibleSkills.map((sk) => {
-                    const currentDeg = character.skills[sk.name]?.degree || 0;
-                    const nextDeg = Math.min(15, currentDeg + 5);
-                    const isSel = selectedSkillPromotions.includes(sk.name);
-                    const openSkillInfo = () =>
-                      openSkillPreview(sk, {
-                        primaryAction: {
-                          label: isSel ? 'Promoção Selecionada' : `Promover ${sk.name}`,
-                          isSelected: isSel,
-                          onPress: () => toggleSkillPromotion(sk.name),
-                        },
-                      });
+                      <Text style={[styles.sectionSubtitle, { marginTop: 2, fontSize: 12 }]}>
+                        Confira a aba Perícias da ficha caso alguma perícia inicial da sua classe ou origem ainda esteja marcada como Destreinada (+0).
+                      </Text>
+                    </View>
+                  </View>
+                )}
 
-                    return (
-                      <TouchableOpacity
-                        key={sk.name}
-                        style={[styles.skillItem, isSel && styles.skillItemActive]}
-                        onPress={() => toggleSkillPromotion(sk.name)}
-                        onLongPress={openSkillInfo}
-                        delayLongPress={DEFAULT_LONG_PRESS_DELAY}
-                      >
-                        <Ionicons
-                          name={isSel ? 'checkbox' : 'square-outline'}
-                          size={18}
-                          color={isSel ? colors.primary : colors.textSecondary}
-                        />
-                        <Text style={[styles.skillItemName, { flex: 1 }, isSel && { color: colors.primary, fontWeight: '700' }]}>
-                          {sk.name} (+{currentDeg} ➔ +{nextDeg})
-                        </Text>
+                <View style={styles.skillsGrid}>
+                  {eligibleSkills.length === 0 ? (
+                    <Text style={styles.sectionSubtitle}>
+                      Nenhuma perícia elegível (Treinada) encontrada na ficha para promover neste patamar.
+                    </Text>
+                  ) : (
+                    eligibleSkills.map((sk) => {
+                      const currentDeg = character.skills?.[sk.name]?.degree || 0;
+                      const nextDeg = Math.min(15, currentDeg + 5);
+                      const isSel = selectedSkillPromotions.includes(sk.name);
+                      const openSkillInfo = () =>
+                        openSkillPreview(sk, {
+                          primaryAction: {
+                            label: isSel ? 'Promoção Selecionada' : `Promover ${sk.name}`,
+                            isSelected: isSel,
+                            onPress: () => toggleSkillPromotion(sk.name),
+                          },
+                        });
+
+                      return (
                         <TouchableOpacity
-                          onPress={(e) => {
-                            e.stopPropagation?.();
-                            openSkillInfo();
-                          }}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          key={sk.name}
+                          style={[styles.skillItem, isSel && styles.skillItemActive]}
+                          onPress={() => toggleSkillPromotion(sk.name)}
+                          onLongPress={openSkillInfo}
+                          delayLongPress={DEFAULT_LONG_PRESS_DELAY}
+                          testID={`levelup-training-skill-${sk.name}`}
                         >
-                          <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+                          <Ionicons
+                            name={isSel ? 'checkbox' : 'square-outline'}
+                            size={18}
+                            color={isSel ? colors.primary : colors.textSecondary}
+                          />
+                          <Text style={[styles.skillItemName, { flex: 1 }, isSel && { color: colors.primary, fontWeight: '700' }]}>
+                            {sk.name} (+{currentDeg} ➔ +{nextDeg})
+                          </Text>
+                          <TouchableOpacity
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              openSkillInfo();
+                            }}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          >
+                            <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+                          </TouchableOpacity>
                         </TouchableOpacity>
-                      </TouchableOpacity>
-                    );
-                  });
-                })()}
+                      );
+                    })
+                  )}
+                </View>
               </View>
-            </View>
-          )}
+            );
+          })()}
 
           {/* 6. AFINIDADE PARANORMAL (NEX 50%) */}
           {!doNotIncreaseNex && milestone.needsAffinityChoice && (

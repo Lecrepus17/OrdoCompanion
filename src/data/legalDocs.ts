@@ -6,7 +6,7 @@ export interface LegalSection {
   bullets?: string[];
 }
 
-export const LEGAL_DOCS_UPDATED_AT = '08 de dezembro de 2026';
+export const LEGAL_DOCS_UPDATED_AT = '13 de dezembro de 2026';
 
 export const LEGAL_URLS = {
   privacy: 'https://ordo-companion.expo.app/privacy',
@@ -65,7 +65,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
       'Microfone (RECORD_AUDIO): Opcional e ativado somente ao tocar no botão de microfone do G.L.I.T.C.H. A transcrição utiliza o serviço nativo do sistema operacional (ex.: Google Speech Services no Android); o Ordo Companion não grava nem armazena arquivos de áudio.',
       'IA G.L.I.T.C.H.: Oferece Modo 100% Offline local e suporte a Ollama local. Ao escolher provedor externo (Gemini/Groq/OpenRouter), a pergunta e o resumo contextual da ficha ativa são enviados ao provedor selecionado.',
       'Mesa Virtual (VTT): Transmite apelido, snapshot do agente, rolagens e cenas apenas para os participantes conectados à mesma sala (ORD-XXXX) via Supabase Realtime, sem gravação permanente pelo app.',
-      'Central de Suporte (Discord): Exige confirmação explícita antes do envio. O campo "Contato para Retorno" é opcional (nunca preenchido automaticamente sem sua ação). Evite incluir dados pessoais sensíveis nos campos livres, pois canais de suporte podem ser visíveis à moderação/comunidade. O proxy support-webhook mantém o IP apenas em memória transitória por 10 minutos para evitar spam (rate limit de 5 envios/10 min), sem gravá-lo em banco de dados.',
+      'Central de Suporte (Discord): Exige confirmação explícita antes do envio, memorizada localmente por versão da Política e revogável a qualquer momento no próprio formulário (ou via exclusão de dados locais). O campo "Contato para Retorno" é opcional (nunca preenchido automaticamente sem sua ação). Evite incluir dados pessoais sensíveis nos campos livres, pois canais de suporte podem ser visíveis à moderação/comunidade. O proxy support-webhook mantém o IP apenas em memória transitória por 10 minutos para evitar spam (rate limit de 5 envios/10 min), sem gravá-lo em banco de dados.',
     ],
   },
   {

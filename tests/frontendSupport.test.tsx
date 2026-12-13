@@ -27,6 +27,7 @@ describe('Frontend - Central de Suporte & Relato de Erros (support.tsx & Support
     supportService.updateConfig({ ...originalConfig, rateLimitCooldownMs: 0 });
     supportService.resetRateLimit();
     await supportService.clearTicketHistory();
+    await supportService.clearPrivacyConsent();
     await cleanup();
   });
 
@@ -395,5 +396,35 @@ describe('Frontend - Central de Suporte & Relato de Erros (support.tsx & Support
     // Botão X do cabeçalho fecha o modal normalmente
     await fireClick(getByTestId('profile-header-close-btn'));
     assert.equal(closedCount, 1);
+  });
+
+  it('SOL-MEL-003: deve lembrar consentimento LGPD ao reabrir a Central de Suporte e permitir revogação imediata', async () => {
+    const firstRender = await renderWithProviders(<SupportScreen />);
+    await enablePrivacyConsent(firstRender.getByTestId);
+    assert.ok(firstRender.getByTestId('support-privacy-consent-saved-note'));
+
+    await act(async () => {
+      firstRender.unmount();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+
+    const secondRender = await renderWithProviders(<SupportScreen />);
+    const consentSwitch = secondRender.getByTestId('support-privacy-consent-switch');
+    const consentCheckbox = (
+      consentSwitch.tagName === 'INPUT'
+        ? consentSwitch
+        : consentSwitch.querySelector('input[type="checkbox"]')
+    ) as HTMLInputElement;
+    assert.equal(consentCheckbox.checked, true);
+    assert.ok(secondRender.getByTestId('support-privacy-consent-saved-note'));
+
+    // Revoga clicando no switch novamente
+    await act(async () => {
+      consentCheckbox.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    assert.equal(consentCheckbox.checked, false);
+    assert.equal(secondRender.queryByTestId('support-privacy-consent-saved-note'), null);
+    assert.equal(await supportService.getPrivacyConsent(), false);
   });
 });
