@@ -12,6 +12,17 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ 1. Preparação da Release v1.8.0-beta.5 (versionCode 20):
+```bash
+git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(release): prepara versao v1.8.0-beta.5 (versionCode 20)" \
+  -m "- Atualiza versao em package.json, app.json e version.json para 1.8.0-beta.5" \
+  -m "- Incrementa android.versionCode para 20 em app.json" \
+  -m "- Gera docs/RELEASE_NOTES.md e arquiva notas da v1.8.0-beta.5 em docs/HISTORICO_RELEASES.md" \
+  -m "- Reseta docs/ATUALIZACOES_PENDENTES.md para o proximo ciclo e atualiza docs/COMMITS_PENDENTES.md"
+git tag v1.8.0-beta.5
+```
+
 ### ✅ Lote 13 — G.L.I.T.C.H.: Respostas Curtas & Diálogo Curto entre 2 Personas (`SOL-MEL-001` / `v1.8.0-beta.5`):
 - **Título**: `feat(ai,oracle): adiciona toggle de respostas curtas e dialogo curto entre 2 personas no roleplay livre (Lote 13)`
 - **Resumo**: Adiciona `shortResponses` (`SHORT_RESPONSE_MAX_TOKENS = 550` em Gemini, Groq, OpenRouter e Ollama `/api/chat` + `/v1/chat/completions`), `secondaryRelicPersona`, `AiDialogueTurn`, `resolveSecondaryRelicPersona`, `parseDualPersonaDialogue` em 1 única requisição, fallback offline via `specificTargets` em `AiOfflineEngine.ts`, sanitização de `[FALA: ...]` em `AiClient.ts` e `GlitchVoiceService.ts`, toggle `"⚡ Curtas"` e seletor `"2ª:"` exclusivo do Roleplay Livre em `oracle.tsx`, e turnos coloridos em `AiChatMessageItem.tsx`.

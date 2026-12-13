@@ -1,15 +1,18 @@
 {
-  "version": "1.8.0-beta.4",
+  "version": "1.8.0-beta.5",
   "minVersion": "1.0.0-beta.1",
-  "releaseName": "Ordo Companion v1.8.0-beta.4",
+  "releaseName": "Ordo Companion v1.8.0-beta.5",
   "releaseDate": "2026-12-13",
-  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.8.0-beta.4",
-  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.8.0-beta.4/OrdoCompanion.apk",
+  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.8.0-beta.5",
+  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.8.0-beta.5/OrdoCompanion.apk",
   "webUrl": "https://ordo-companion.expo.app",
   "changelog": [
-    "Compêndio Completo & Texto Oficial Restaurados: corrigida a sincronização automática e manual dos packs curados (todos os 11 livros / 1.768 entidades), tanto após backup do Google Drive quanto na liberação via Senha Mestre ou em PDFs importados antes da atualização.",
-    "Proteção às Habilidades dos Agentes: agentes com poderes, rituais, origens ou trilhas de suplementos cujo pack ainda não foi sincronizado no aparelho não perdem mais os cards na ficha — eles passam a aparecer com aviso claro e atalho direto para sincronizar o pack.",
-    "Contadores e Alertas Claros: a tela do Compêndio, os filtros avançados e o gerenciador de PDFs exibem com precisão quantas entidades estão instaladas vs. pendentes, com botão único \"Sincronizar Packs Pendentes\"."
+    "Leitor de PDFs Estável no PC e Web (PWA)",
+    "Mesa Virtual (VTT) — Presença Corrigida, Troca de Agente e Ferramentas do Mestre",
+    "Armaria, Categorias Canônicas & Navegação Web na Ficha (`SOL-ERR-006`)",
+    "Armadura dos Couraças (*Arquivos Secretos #03*) no Compêndio e Assistente de Proteções (`SOL-ERR-001` + `SOL-MEL-002`)",
+    "Progressão NEX 35%/INT, Retrato do Agente com Compressão no Android & Consentimento LGPD (`SOL-ERR-005` + `SOL-MEL-005` + `SOL-MEL-003`)",
+    "G.L.I.T.C.H. — Respostas Curtas & Diálogo Curto entre 2 Personas (`SOL-MEL-001`)"
   ],
   "forceUpdate": false
 }
