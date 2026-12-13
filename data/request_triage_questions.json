@@ -73,6 +73,11 @@
       "id": "data-pipeline-architect",
       "label": "📚 Arquiteto de Compêndio & Dados",
       "focus": "Integridade dos 10 livros/1.367+ entidades e busca sem acentos (quando envolver compêndio/PDFs)."
+    },
+    {
+      "id": "supabase-ops-guardian",
+      "label": "🗄️ Guardião de Operações Supabase",
+      "focus": "Migrações SQL (db push), Edge Functions (curated-book-pack e support-webhook), bucket privado de packs curados, provas SHA-256, Secrets e Realtime VTT executados automaticamente via CLI autenticada."
     }
   ]
 }

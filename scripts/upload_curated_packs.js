@@ -13,10 +13,55 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DEFAULT_PACKS_DIR = path.join(ROOT_DIR, 'data', 'packs');
 const BUCKET_NAME = 'curated-book-packs';
+
+function extractProjectRefFromSupabaseUrl(supabaseUrl) {
+  if (!supabaseUrl || typeof supabaseUrl !== 'string') return null;
+  const match = supabaseUrl.trim().match(/^https?:\/\/([a-z0-9-]+)\.supabase\.co(?:\/|$)/i);
+  return match ? match[1] : null;
+}
+
+function parseServiceRoleKeyFromCliOutput(rawOutput) {
+  if (!rawOutput || typeof rawOutput !== 'string') return '';
+  const arrStart = rawOutput.indexOf('[');
+  const objStart = rawOutput.indexOf('{');
+  if (arrStart < 0 && objStart < 0) return '';
+  const jsonStart = arrStart >= 0 && (objStart < 0 || arrStart < objStart) ? arrStart : objStart;
+  try {
+    const parsed = JSON.parse(rawOutput.slice(jsonStart));
+    const list = Array.isArray(parsed) ? parsed : parsed?.api_keys || parsed?.keys || [];
+    for (const entry of list) {
+      if (!entry || typeof entry !== 'object') continue;
+      const isServiceRole =
+        entry.name === 'service_role' || entry.id === 'service_role' || entry.type === 'secret';
+      const key = typeof entry.api_key === 'string' ? entry.api_key.trim() : '';
+      if (isServiceRole && key && !key.includes('...') && !key.includes('·')) {
+        return key;
+      }
+    }
+  } catch {}
+  return '';
+}
+
+function resolveServiceRoleKeyFromSupabaseCli(projectRef) {
+  if (!projectRef) return '';
+  const res = spawnSync(
+    'npx',
+    ['supabase', 'projects', 'api-keys', '--project-ref', projectRef, '-o', 'json'],
+    {
+      cwd: ROOT_DIR,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      shell: process.platform === 'win32',
+    }
+  );
+  if (res.status !== 0) return '';
+  return parseServiceRoleKeyFromCliOutput(res.stdout || '');
+}
 
 function readEnvFile(envPath) {
   const vars = {};
@@ -151,7 +196,16 @@ async function runCli() {
 
   const dotEnv = readEnvFile(path.join(ROOT_DIR, '.env'));
   const supabaseUrl = (process.env.SUPABASE_URL || dotEnv.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL || dotEnv.EXPO_PUBLIC_SUPABASE_URL || '').trim();
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || dotEnv.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  let serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || dotEnv.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+
+  if (!dryRun && supabaseUrl && !serviceRoleKey) {
+    const projectRef = extractProjectRefFromSupabaseUrl(supabaseUrl);
+    const cliKey = resolveServiceRoleKeyFromSupabaseCli(projectRef);
+    if (cliKey) {
+      serviceRoleKey = cliKey;
+      console.log('🔑 [Packs Upload] Chave service_role resolvida em memória via Supabase CLI autenticada.');
+    }
+  }
 
   const { manifest, filesToUpload, proofsRegistry } = loadAndValidatePacksDir(DEFAULT_PACKS_DIR);
   const proofRows = buildProofRowsFromRegistry(proofsRegistry);
@@ -219,4 +273,7 @@ module.exports = {
   loadAndValidatePacksDir,
   buildProofRowsFromRegistry,
   uploadToSupabaseStorage,
+  extractProjectRefFromSupabaseUrl,
+  parseServiceRoleKeyFromCliOutput,
+  resolveServiceRoleKeyFromSupabaseCli,
 };

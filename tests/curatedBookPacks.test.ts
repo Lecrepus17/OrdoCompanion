@@ -918,4 +918,69 @@ describe('Lote 6 (SOL-ERR-004): Governança Autoral, Prova de Posse do PDF & Pac
       'Sobrevivendo ao Horror',
     ]);
   });
+
+  test('11. supabase-ops-guardian: registra skill centralizada, roteamento obrigatório e resolução CLI em upload_curated_packs.js', () => {
+    const rootDir = path.resolve(__dirname, '..');
+    const supabaseSkillPath = path.join(
+      rootDir,
+      '.agents',
+      'skills',
+      'supabase-ops-audit',
+      'SKILL.md'
+    );
+    assert.ok(fs.existsSync(supabaseSkillPath), 'Skill supabase-ops-audit deve existir');
+
+    const supabaseSkill = fs.readFileSync(supabaseSkillPath, 'utf8');
+    for (const token of [
+      'name: supabase-ops-audit',
+      'avkzalgedowqyjejmtql',
+      'db push',
+      '--no-verify-jwt',
+      '--sync-proofs',
+      'curated-book-pack',
+      'support-webhook',
+    ]) {
+      assert.ok(supabaseSkill.includes(token), `Skill supabase-ops-audit deve conter "${token}"`);
+    }
+
+    const gemini = fs.readFileSync(path.join(rootDir, 'GEMINI.md'), 'utf8');
+    assert.ok(gemini.includes('supabase-ops-guardian'));
+    assert.ok(gemini.includes('supabase-ops-audit'));
+
+    const triageJson = JSON.parse(
+      fs.readFileSync(path.join(rootDir, 'data', 'request_triage_questions.json'), 'utf8')
+    );
+    const specialistIds = (triageJson.specialists || []).map((s: any) => s.id);
+    assert.ok(specialistIds.includes('supabase-ops-guardian'));
+
+    for (const relPath of [
+      '.agents/skills/request-triage/SKILL.md',
+      '.agents/skills/screenshot-bug-triage/SKILL.md',
+      '.agents/skills/update-recorder/SKILL.md',
+    ]) {
+      const content = fs.readFileSync(path.join(rootDir, relPath), 'utf8');
+      assert.ok(
+        content.includes('supabase-ops-guardian') || content.includes('supabase-ops-audit'),
+        `${relPath} deve referenciar supabase-ops-guardian`
+      );
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const uploadScript = require('../scripts/upload_curated_packs.js');
+    assert.strictEqual(
+      uploadScript.extractProjectRefFromSupabaseUrl('https://avkzalgedowqyjejmtql.supabase.co'),
+      'avkzalgedowqyjejmtql'
+    );
+    assert.strictEqual(uploadScript.extractProjectRefFromSupabaseUrl('https://example.com'), null);
+
+    const parsedCli = uploadScript.parseServiceRoleKeyFromCliOutput(
+      'Warning: test\n[{"name":"anon","api_key":"anon_123"},{"name":"service_role","api_key":"eyJ.valid.service.role"},{"id":"secret_masked","type":"secret","api_key":"sb_secret_..."}]'
+    );
+    assert.strictEqual(parsedCli, 'eyJ.valid.service.role');
+
+    const maskedOnlyCli = uploadScript.parseServiceRoleKeyFromCliOutput(
+      '[{"id":"default","type":"secret","api_key":"sb_secret_YE_0X·"}]'
+    );
+    assert.strictEqual(maskedOnlyCli, '');
+  });
 });

@@ -86,6 +86,13 @@ Sempre que o usuário pedir para preparar ou subir uma nova versão, o agente **
 * Execute `npm run test:all` (`typecheck` + todos os testes unitários/frontend + `test:db`).
 * Nenhuma release pode avançar se houver erro de tipagem ou teste quebrado.
 
+### Passo 1.5: Sincronização Automática com Supabase (`supabase-ops-guardian`)
+* Sempre que o ciclo incluir alterações em `supabase/migrations/`, `supabase/functions/`, `scripts/parse_entities.py`, `scripts/build_curated_packs.py` ou `data/packs/`, **acione automaticamente** o especialista `supabase-ops-guardian` (skill `supabase-ops-audit`) para executar via Supabase CLI autenticada na máquina:
+  1. `npx supabase db push --remote=avkzalgedowqyjejmtql --yes` caso haja migrações pendentes;
+  2. `npx supabase functions deploy <slug> --no-verify-jwt --remote=avkzalgedowqyjejmtql --yes` caso haja funções modificadas;
+  3. `node scripts/upload_curated_packs.js --sync-proofs` quando `DEFAULT_PACK_VERSION` ou os packs curados tiverem sido reconstruídos;
+  4. Verificação ponta a ponta (tabelas, manifesto remoto, Edge Functions e Realtime) antes de publicar a release.
+
 ### Passo 2: Executar o Script Automatizado de Release (`npm run release`)
 * Execute:
   ```bash

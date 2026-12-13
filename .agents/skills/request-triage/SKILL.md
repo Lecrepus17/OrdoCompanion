@@ -88,6 +88,7 @@ Apresente o relatório claramente dividido em **2 blocos independentes** (`## �
   * 📱 **`mobile-ui-expert`**: Impacto em UX/UI tática, tema claro/escuro, modais, largura `360px`/paisagem e telas Desktop/Tablet.
   * 🤖 **`android-apk-guardian`**: Riscos no APK Android (Hermes, `BackHandler`, `expo-sharing`, `expo-file-system`, teclado).
   * 💻 **`web-desktop-guardian`**: Impacto no Web App & Desktop PWA (`manifest.json`, `sw.js`, download/upload `.json`, IndexedDB/`PDF.js`, ergonomia mouse/teclado e build `build:pc`).
+  * 🗄️ **`supabase-ops-guardian`**: *(obrigatório sempre que envolver Supabase)* Impacto em migrações SQL, Edge Functions (`curated-book-pack` / `support-webhook`), packs curados, Secrets ou Realtime VTT, com execução automática via Supabase CLI autenticada.
   * 🔄 **`sync-offline-guardian`** / 🔮 **`glitch-prompt-engineer`** / 📚 **`data-pipeline-architect`**: *(incluir sempre que tocar sync/dados, IA G.L.I.T.C.H. ou compêndio/PDFs)*.
 ```
 
