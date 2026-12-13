@@ -291,5 +291,14 @@ describe('Features 5, 6, 7, 8, 9: G.L.I.T.C.H. Resilience, Voice, AI Key Sanitiz
         GlitchVoiceService.stopSpeaking();
       });
     });
+
+    it('5.4 cleanTextForTts converte marcadores [FALA: ...] para leitura falada natural sem underscores', () => {
+      const cleaned = cleanTextForTts('[FALA: deus_da_morte]\nTique taque.', {
+        militaryTone: false,
+      });
+      assert.ok(!cleaned.includes('[FALA'));
+      assert.ok(!cleaned.includes('deus_da_morte'));
+      assert.strictEqual(cleaned, 'O Deus da Morte: Tique taque.');
+    });
   });
 });

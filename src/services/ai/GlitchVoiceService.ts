@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { RELIC_PERSONAS } from '../../types/ai';
 
 export interface GlitchTtsOptions {
   lang?: string;
@@ -36,7 +37,13 @@ export function cleanTextForTts(
 
   let cleaned = rawText;
 
-  // 1. Remove tags internas do sistema: [Livro: ...], [Aba: ...], [Rolar: ...], etc.
+  // 1. Converte marcadores [FALA: persona] e remove tags internas do sistema: [Livro: ...], [Aba: ...], etc.
+  cleaned = cleaned.replace(/\[FALA:\s*([^\]]+)\]\s*/gi, (_, rawSpeaker) => {
+    const key = String(rawSpeaker || '').trim().toLowerCase().replace(/\s+/g, '_');
+    const meta = (RELIC_PERSONAS as Record<string, { name?: string }>)[key];
+    const spokenName = meta?.name || String(rawSpeaker || '').replace(/_/g, ' ').trim();
+    return spokenName ? `${spokenName}: ` : '';
+  });
   cleaned = cleaned.replace(/\[(?:Livro|Aba|Regra|Ritual|VD|Origem|Poder|Monstro|Ação|Rolar)[^\]]*\]/gi, '');
   cleaned = cleaned.replace(/\[\/?(?:STATUS|ALERT|SYSTEM|CONTEXT|CODE|FORMULA)[^\]]*\]/gi, '');
 

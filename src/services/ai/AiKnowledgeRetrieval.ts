@@ -1,5 +1,11 @@
 import { CharacterSheet, CompendiumEntity } from '../../types/compendium';
-import { AiCitation, AiConfig, ConcreteRelicPersona, isRoleplayCapablePersona } from '../../types/ai';
+import {
+  AiCitation,
+  AiConfig,
+  ConcreteRelicPersona,
+  isRoleplayCapablePersona,
+  RELIC_PERSONAS,
+} from '../../types/ai';
 import { defaultRepository, normalizeText } from '../../repositories/OfflineDataRepository';
 import { MANUAL_SECTIONS, ManualSection, searchManual } from '../../data/manualData';
 import { getPeRoundLimit } from '../../utils/progression';
@@ -12,6 +18,24 @@ export interface RetrievedKnowledge {
   matchedManualSections: ManualSection[];
   resolvedPersona: ConcreteRelicPersona;
   roleplayModeActive?: boolean;
+  resolvedSecondaryPersona?: ConcreteRelicPersona | null;
+  shortResponsesActive?: boolean;
+  dualDialogueActive?: boolean;
+}
+
+/**
+ * Resolve a segunda persona para diálogo curto (somente em Roleplay Livre ativo e distinta da 1ª persona).
+ */
+export function resolveSecondaryRelicPersona(
+  config: AiConfig,
+  primaryPersona: ConcreteRelicPersona,
+  roleplayModeActive: boolean
+): ConcreteRelicPersona | null {
+  if (!roleplayModeActive || !isRoleplayCapablePersona(primaryPersona)) return null;
+  const secondary = config.secondaryRelicPersona;
+  if (!secondary || !isRoleplayCapablePersona(secondary)) return null;
+  if (secondary === primaryPersona) return null;
+  return secondary;
 }
 
 /**
@@ -71,6 +95,13 @@ export function retrieveAiKnowledge(
 ): RetrievedKnowledge {
   const resolvedPersona = resolveRelicPersona(config);
   const roleplayModeActive = Boolean(config.roleplayMode && isRoleplayCapablePersona(resolvedPersona));
+  const shortResponsesActive = Boolean(config.shortResponses);
+  const resolvedSecondaryPersona = resolveSecondaryRelicPersona(
+    config,
+    resolvedPersona,
+    roleplayModeActive
+  );
+  const dualDialogueActive = Boolean(roleplayModeActive && resolvedSecondaryPersona);
   const keywords = extractKeywords(query);
   const allEntities = defaultRepository.getAllEntities();
 
@@ -309,6 +340,28 @@ export function retrieveAiKnowledge(
 7. Responda em Português do Brasil com excelente clareza em Markdown.\n\n`;
   }
 
+  if (dualDialogueActive && resolvedSecondaryPersona) {
+    const primaryMeta = RELIC_PERSONAS[resolvedPersona];
+    const secondaryMeta = RELIC_PERSONAS[resolvedSecondaryPersona];
+    systemPrompt += `SEGUNDA PERSONA EM CENA (${secondaryMeta.name.toUpperCase()}):
+${buildPersonaSystemPrompt(resolvedSecondaryPersona, { roleplayMode: true })}
+
+MODO DIÁLOGO CURTO ENTRE 2 PERSONAS (1 ÚNICA RESPOSTA):
+- Gere uma cena curta em que ${primaryMeta.name} e ${secondaryMeta.name} dialogam entre si reagindo à mensagem do usuário e às provocações um do outro.
+- Escreva de 2 a 4 falas alternadas e curtas (1 a 3 frases objetivas por fala, sem monólogos longos).
+- Use EXATAMENTE estes marcadores de turno no início de cada fala:
+[FALA: ${resolvedPersona}]
+<fala curta de ${primaryMeta.name}>
+
+[FALA: ${resolvedSecondaryPersona}]
+<fala curta de ${secondaryMeta.name}>\n\n`;
+  }
+
+  if (shortResponsesActive) {
+    systemPrompt += `DIRETRIZ DE RESPOSTAS CURTAS:
+- Seja direto e conciso: limite a resposta a 1–2 parágrafos curtos (ou 2–4 falas breves no modo diálogo), sem perder a precisão canônica ou o tom da persona.\n\n`;
+  }
+
   // 5. Injeção de Contexto do Agente Ativo (se houver)
   if (activeAgent) {
     const agentNex = activeAgent.nex ?? 5;
@@ -384,5 +437,8 @@ ${ent.damage ? `Dano/Efeito: ${ent.damage}` : ''}
     matchedManualSections,
     resolvedPersona,
     roleplayModeActive,
+    resolvedSecondaryPersona,
+    shortResponsesActive,
+    dualDialogueActive,
   };
 }

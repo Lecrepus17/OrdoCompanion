@@ -164,6 +164,10 @@ export function AiChatMessageItem({
   })();
 
   const relicInfo = RELIC_PERSONAS[personaKey] || RELIC_PERSONAS.none;
+  const secondaryInfo =
+    !isUser && message.secondaryRelicPersona && RELIC_PERSONAS[message.secondaryRelicPersona]
+      ? RELIC_PERSONAS[message.secondaryRelicPersona]
+      : null;
   const accentColor = personaKey === 'none' ? colors.primary : relicInfo.color;
   const accentBg = personaKey === 'none' ? colors.primarySoft : relicInfo.accentBg;
 
@@ -323,6 +327,47 @@ export function AiChatMessageItem({
         >
           {cleaned}
         </Text>
+      );
+    }
+
+    if (!isUser && Array.isArray(message.dialogueTurns) && message.dialogueTurns.length > 0) {
+      return (
+        <View style={{ gap: 8 }} testID="dialogue-turns-container">
+          {message.dialogueTurns.map((turn, idx) => {
+            const turnMeta = RELIC_PERSONAS[turn.speakerPersona] || relicInfo;
+            const turnColor = turn.speakerPersona === 'none' ? colors.primary : turnMeta.color;
+            const turnBg = turn.speakerPersona === 'none' ? colors.surfaceElevated : turnMeta.accentBg;
+            const turnText = cleanInternalTags(turn.content);
+
+            return (
+              <View
+                key={`turn_${idx}_${turn.speakerPersona}`}
+                testID={`dialogue-turn-${idx}`}
+                style={[
+                  styles.dialogueTurnCard,
+                  {
+                    backgroundColor: turnBg,
+                    borderLeftColor: turnColor,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View style={styles.dialogueTurnHeader}>
+                  <Text style={{ fontSize: 12 }}>{turnMeta.emoji}</Text>
+                  <Text
+                    style={[styles.dialogueTurnSpeaker, { color: turnColor }]}
+                    numberOfLines={1}
+                  >
+                    {turn.speakerName || turnMeta.name}
+                  </Text>
+                </View>
+                <Text style={[styles.paragraphText, { color: colors.text }]} selectable>
+                  {renderInlineSpans(turnText, { color: colors.text, fontSize: 13 }, `dt_${idx}`, turnColor)}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
       );
     }
 
@@ -594,7 +639,9 @@ export function AiChatMessageItem({
                 ]}
                 numberOfLines={1}
               >
-                {relicInfo.name.toUpperCase()}
+                {secondaryInfo
+                  ? `${relicInfo.name.toUpperCase()} × ${secondaryInfo.name.toUpperCase()}`
+                  : relicInfo.name.toUpperCase()}
               </Text>
 
               {/* Tag de Papel da Relíquia */}
@@ -614,7 +661,7 @@ export function AiChatMessageItem({
                   ]}
                   numberOfLines={1}
                 >
-                  {relicInfo.roleTag}
+                  {secondaryInfo ? 'DIÁLOGO' : relicInfo.roleTag}
                 </Text>
               </View>
             </View>
@@ -1210,5 +1257,23 @@ const styles = StyleSheet.create({
   timestampText: {
     fontSize: 9.5,
     fontWeight: '600',
+  },
+  dialogueTurnCard: {
+    borderRadius: 10,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 4,
+  },
+  dialogueTurnHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  dialogueTurnSpeaker: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    flexShrink: 1,
   },
 });

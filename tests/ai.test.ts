@@ -10,11 +10,16 @@ import {
 import {
   cleanInternalTags,
   cleanLatex,
+  DEFAULT_RESPONSE_MAX_TOKENS,
   getEffectiveApiKey,
   hasDefaultApiKey,
   isUsingDefaultApiKey,
   mapBookTitleToId,
   parseCitationsAndActions,
+  parseDualPersonaDialogue,
+  resolveEffectiveMaxTokens,
+  sendAiChatMessage,
+  SHORT_RESPONSE_MAX_TOKENS,
   testAiConnection,
 } from '../src/services/ai/AiClient';
 import { generateOfflineResponse } from '../src/services/ai/AiOfflineEngine';
@@ -535,5 +540,168 @@ describe('G.L.I.T.C.H. - Motor Offline de Relíquias (AiOfflineEngine.ts)', () =
     assert.ok(knowledge.systemPrompt.includes('Sobrevivente — Estágio 2'));
     assert.ok(knowledge.systemPrompt.includes('Limite de PE por Turno: 1'));
     assert.ok(knowledge.systemPrompt.includes('Investigação (+8)'));
+  });
+});
+
+describe('SOL-MEL-001: Respostas Curtas (max_tokens) e Diálogo Curto entre 2 Personas em 1 Requisição', () => {
+  test('DEFAULT_AI_CONFIG inicia com shortResponses=false e secondaryRelicPersona=null e resolveEffectiveMaxTokens alterna 2048/550', () => {
+    assert.equal(DEFAULT_AI_CONFIG.shortResponses, false);
+    assert.equal(DEFAULT_AI_CONFIG.secondaryRelicPersona, null);
+    assert.equal(SHORT_RESPONSE_MAX_TOKENS, 550);
+    assert.equal(DEFAULT_RESPONSE_MAX_TOKENS, 2048);
+
+    assert.equal(resolveEffectiveMaxTokens(DEFAULT_AI_CONFIG), 2048);
+    assert.equal(resolveEffectiveMaxTokens({ ...DEFAULT_AI_CONFIG, shortResponses: true }), 550);
+  });
+
+  test('retrieveAiKnowledge só ativa diálogo entre 2 personas quando roleplayMode=true e personas forem distintas e capazes de roleplay', () => {
+    const dualActive = retrieveAiKnowledge('Falem sobre o equilíbrio.', {
+      ...DEFAULT_AI_CONFIG,
+      relicPersona: 'anfitriao',
+      secondaryRelicPersona: 'magistrada',
+      roleplayMode: true,
+      shortResponses: true,
+    });
+    assert.equal(dualActive.dualDialogueActive, true);
+    assert.equal(dualActive.resolvedSecondaryPersona, 'magistrada');
+    assert.equal(dualActive.shortResponsesActive, true);
+    assert.ok(dualActive.systemPrompt.includes('[FALA: anfitriao]'));
+    assert.ok(dualActive.systemPrompt.includes('[FALA: magistrada]'));
+    assert.ok(dualActive.systemPrompt.includes('DIRETRIZ DE RESPOSTAS CURTAS'));
+
+    // Com roleplayMode=false, não ativa diálogo dual
+    const dualDisabled = retrieveAiKnowledge('Falem sobre o equilíbrio.', {
+      ...DEFAULT_AI_CONFIG,
+      relicPersona: 'anfitriao',
+      secondaryRelicPersona: 'magistrada',
+      roleplayMode: false,
+    });
+    assert.equal(dualDisabled.dualDialogueActive, false);
+    assert.equal(dualDisabled.resolvedSecondaryPersona, null);
+
+    // Mesma persona como primária e secundária não ativa diálogo
+    const samePersona = retrieveAiKnowledge('Oi', {
+      ...DEFAULT_AI_CONFIG,
+      relicPersona: 'anfitriao',
+      secondaryRelicPersona: 'anfitriao',
+      roleplayMode: true,
+    });
+    assert.equal(samePersona.dualDialogueActive, false);
+    assert.equal(samePersona.resolvedSecondaryPersona, null);
+  });
+
+  test('parseDualPersonaDialogue faz parse de [FALA: ...] e de **Nome:**, e retorna undefined se houver < 2 falas válidas', () => {
+    const tagFormatted = `[FALA: anfitriao]
+Luzes no palco! A Máscara continua séria demais.
+
+[FALA: magistrada]
+Seu ruído é passageiro, Anfitrião. O Equilíbrio permanece.`;
+    const turns = parseDualPersonaDialogue(tagFormatted, 'anfitriao', 'magistrada');
+    assert.ok(turns);
+    assert.equal(turns.length, 2);
+    assert.equal(turns[0].speakerPersona, 'anfitriao');
+    assert.equal(turns[1].speakerPersona, 'magistrada');
+
+    const colonFormatted = `**O Anfitrião:** Que chatice, Magistrada!
+**A Magistrada:** Silêncio no tribunal.`;
+    const colonTurns = parseDualPersonaDialogue(colonFormatted, 'anfitriao', 'magistrada');
+    assert.ok(colonTurns);
+    assert.equal(colonTurns.length, 2);
+    assert.equal(colonTurns[0].speakerPersona, 'anfitriao');
+    assert.equal(colonTurns[1].speakerPersona, 'magistrada');
+
+    const invalid = parseDualPersonaDialogue('Apenas um texto corrido sem falas.', 'anfitriao', 'magistrada');
+    assert.equal(invalid, undefined);
+  });
+
+  test('sendAiChatMessage em modo offline com 2 personas em Roleplay Livre usa specificTargets e gera dialogueTurns', async () => {
+    const msg = await sendAiChatMessage({
+      query: 'Conversem sobre o palco e o equilíbrio!',
+      config: {
+        ...DEFAULT_AI_CONFIG,
+        provider: 'offline',
+        relicPersona: 'anfitriao',
+        secondaryRelicPersona: 'magistrada',
+        roleplayMode: true,
+        shortResponses: true,
+      },
+      chatHistory: [],
+    });
+
+    assert.equal(msg.relicPersona, 'anfitriao');
+    assert.equal(msg.secondaryRelicPersona, 'magistrada');
+    assert.ok(Array.isArray(msg.dialogueTurns) && msg.dialogueTurns.length === 2);
+    assert.equal(msg.dialogueTurns![0].speakerPersona, 'anfitriao');
+    assert.equal(msg.dialogueTurns![1].speakerPersona, 'magistrada');
+    assert.ok(msg.dialogueTurns![0].content.length > 10);
+    assert.ok(msg.dialogueTurns![1].content.length > 10);
+  });
+
+  test('sendAiChatMessage em provedor OpenAI-compatível (OpenRouter/Ollama) envia max_tokens=550 (ou num_predict=550) e faz 1 única requisição para diálogo dual', async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: Array<{ url: string; body: any }> = [];
+
+    try {
+      globalThis.fetch = (async (url: any, init: any) => {
+        const parsedBody = JSON.parse(String(init?.body || '{}'));
+        calls.push({ url: String(url), body: parsedBody });
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            choices: [
+              {
+                message: {
+                  content: `[FALA: anfitriao]\nZAP! Olha só quem apareceu!\n\n[FALA: deus_da_morte]\nTique... taque... seu brilho já está acabando.`,
+                },
+              },
+            ],
+          }),
+        } as any;
+      }) as any;
+
+      const openRouterMsg = await sendAiChatMessage({
+        query: 'Discutam sobre o tempo!',
+        config: {
+          ...DEFAULT_AI_CONFIG,
+          provider: 'openrouter',
+          apiKey: 'or-test-key',
+          relicPersona: 'anfitriao',
+          secondaryRelicPersona: 'deus_da_morte',
+          roleplayMode: true,
+          shortResponses: true,
+        },
+        chatHistory: [],
+      });
+
+      assert.equal(calls.length, 1, 'Diálogo dual deve ocorrer em exatamente 1 requisição');
+      assert.equal(calls[0].body.max_tokens, 550);
+      assert.equal(openRouterMsg.secondaryRelicPersona, 'deus_da_morte');
+      assert.equal(openRouterMsg.dialogueTurns?.length, 2);
+
+      // Ollama /api/chat usa options.num_predict=550
+      await sendAiChatMessage({
+        query: 'Fale rápido',
+        config: {
+          ...DEFAULT_AI_CONFIG,
+          provider: 'ollama',
+          endpoint: 'http://localhost:11434/api/chat',
+          relicPersona: 'none',
+          shortResponses: true,
+        },
+        chatHistory: [],
+      });
+      assert.equal(calls.length, 2);
+      assert.equal(calls[1].body.options?.num_predict, 550);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('cleanInternalTags converte marcadores [FALA: ...] em rótulos legíveis para cópia e fallback visual', () => {
+    const cleaned = cleanInternalTags('[FALA: anfitriao]\nOlá!\n\n[FALA: deus_da_morte]\nTempo.');
+    assert.ok(!cleaned.includes('[FALA:'), 'Não deve restar tag [FALA:] crua');
+    assert.ok(cleaned.includes('**O Anfitrião:** Olá!'));
+    assert.ok(cleaned.includes('**O Deus da Morte:** Tempo.'));
   });
 });

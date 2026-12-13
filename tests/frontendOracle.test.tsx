@@ -621,4 +621,69 @@ $$\\text{Dano Final Brutal: } 9d8+6$$ [Aba: dice]`,
     await fireClick(scrollBtn!);
     assert.equal(Boolean(queryByTestId('oracle-scroll-to-bottom-btn')), false);
   });
+
+  test('SOL-MEL-001: OracleScreen exibe toggle Respostas Curtas, oculta 2ª persona fora do Roleplay Livre e exibe diálogo estruturado em modo offline', async () => {
+    await AsyncStorage.setItem(
+      AI_STORAGE_KEYS.CONFIG,
+      JSON.stringify({
+        ...DEFAULT_AI_CONFIG,
+        provider: 'offline',
+        relicPersona: 'anfitriao',
+        roleplayMode: false,
+        shortResponses: false,
+      })
+    );
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<OracleScreen />);
+
+    // Toggle "Curtas" sempre acessível na barra superior sem quebrar layout
+    const shortToggle = getByTestId('short-responses-toggle');
+    assert.ok(shortToggle.textContent?.includes('Curtas'));
+    await fireClick(shortToggle);
+    const savedAfterShort = JSON.parse(
+      (await AsyncStorage.getItem(AI_STORAGE_KEYS.CONFIG)) || '{}'
+    );
+    assert.equal(savedAfterShort.shortResponses, true);
+
+    // Seletor de 2ª persona fica oculto enquanto Roleplay Livre está desligado
+    assert.equal(queryByTestId('secondary-persona-selector'), null);
+
+    // Ativa Roleplay Livre -> revela seletor de 2ª persona
+    await fireClick(getByTestId('roleplay-mode-toggle'));
+    assert.ok(getByTestId('secondary-persona-selector'));
+
+    // Seleciona A Magistrada como 2ª persona
+    await fireClick(getByTestId('secondary-persona-magistrada'));
+    const savedAfterSecondary = JSON.parse(
+      (await AsyncStorage.getItem(AI_STORAGE_KEYS.CONFIG)) || '{}'
+    );
+    assert.equal(savedAfterSecondary.secondaryRelicPersona, 'magistrada');
+
+    // Renderiza AiChatMessageItem com diálogo estruturado entre 2 personas
+    const dualRender = await renderWithProviders(
+      <AiChatMessageItem
+        message={{
+          id: 'msg_dual_ui_1',
+          role: 'assistant',
+          content: '**⚡ O Anfitrião:** Que chatice!\n\n**👁️ A Magistrada:** Ordem é necessária.',
+          timestamp: '14:00',
+          relicPersona: 'anfitriao',
+          secondaryRelicPersona: 'magistrada',
+          dialogueTurns: [
+            { speakerPersona: 'anfitriao', speakerName: 'O Anfitrião', content: 'Que chatice!' },
+            { speakerPersona: 'magistrada', speakerName: 'A Magistrada', content: 'Ordem é necessária.' },
+          ],
+        }}
+        onOpenBook={() => {}}
+        onOpenEntity={() => {}}
+        onRollDice={() => {}}
+        onNavigateTab={() => {}}
+      />
+    );
+
+    assert.ok(dualRender.getByTestId('dialogue-turns-container'));
+    assert.ok(dualRender.getByTestId('dialogue-turn-0'));
+    assert.ok(dualRender.getByTestId('dialogue-turn-1'));
+    assert.ok(dualRender.getByText(/DIÁLOGO/i));
+  });
 });

@@ -1,10 +1,145 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
-import { AiCitation, AiConfig, AiMessage, AiProvider, AiSuggestedAction } from '../../types/ai';
+import {
+  AiCitation,
+  AiConfig,
+  AiDialogueTurn,
+  AiMessage,
+  AiProvider,
+  AiSuggestedAction,
+  ConcreteRelicPersona,
+  RELIC_PERSONAS,
+} from '../../types/ai';
 import { RetrievedKnowledge, retrieveAiKnowledge } from './AiKnowledgeRetrieval';
 import { generateOfflineResponse } from './AiOfflineEngine';
 import { CharacterSheet } from '../../types/compendium';
 import { deobfuscateSecret, resolveEnvSecret } from '../../utils/secretObfuscator';
+import { normalizeText } from '../../repositories/OfflineDataRepository';
+
+export const SHORT_RESPONSE_MAX_TOKENS = 550;
+export const DEFAULT_RESPONSE_MAX_TOKENS = 2048;
+
+export function resolveEffectiveMaxTokens(
+  config: AiConfig,
+  knowledge?: RetrievedKnowledge
+): number {
+  return config.shortResponses || knowledge?.shortResponsesActive
+    ? SHORT_RESPONSE_MAX_TOKENS
+    : DEFAULT_RESPONSE_MAX_TOKENS;
+}
+
+function buildSpeakerAliases(persona: ConcreteRelicPersona): string[] {
+  const meta = RELIC_PERSONAS[persona];
+  const normName = normalizeText(meta?.name || persona);
+  const stripped = normName.replace(/^(o|a|senhor)\s+/, '').trim();
+  const aliases = [persona.toLowerCase(), normName, stripped];
+  if (persona === 'deus_da_morte') aliases.push('deus da morte');
+  if (persona === 'anfitriao') aliases.push('anfitriao');
+  if (persona === 'verissimo') aliases.push('verissimo');
+  if (persona === 'cervero') aliases.push('arthur', 'cervero');
+  return Array.from(new Set(aliases.filter(Boolean)));
+}
+
+function matchSpeakerLabel(
+  rawLabel: string,
+  primaryPersona: ConcreteRelicPersona,
+  secondaryPersona: ConcreteRelicPersona
+): ConcreteRelicPersona | null {
+  const normLabel = normalizeText(rawLabel).replace(/\s+/g, '_');
+  const normWords = normalizeText(rawLabel);
+
+  const primaryAliases = buildSpeakerAliases(primaryPersona);
+  const secondaryAliases = buildSpeakerAliases(secondaryPersona);
+
+  if (
+    primaryAliases.some(
+      (a) => normLabel === a || normWords === a || normWords.includes(a)
+    )
+  ) {
+    return primaryPersona;
+  }
+  if (
+    secondaryAliases.some(
+      (a) => normLabel === a || normWords === a || normWords.includes(a)
+    )
+  ) {
+    return secondaryPersona;
+  }
+  return null;
+}
+
+/**
+ * Faz parse determinístico e seguro de diálogos curtos entre 2 personas.
+ * Retorna undefined caso não extraia ao menos 2 falas válidas (mantendo fallback ao texto integral).
+ */
+export function parseDualPersonaDialogue(
+  rawText: string,
+  primaryPersona: ConcreteRelicPersona,
+  secondaryPersona?: ConcreteRelicPersona | null
+): AiDialogueTurn[] | undefined {
+  if (!secondaryPersona || secondaryPersona === primaryPersona) return undefined;
+  if (!rawText || typeof rawText !== 'string' || !rawText.trim()) return undefined;
+
+  const lines = rawText.split(/\r?\n/);
+  const turns: AiDialogueTurn[] = [];
+  let activeSpeaker: ConcreteRelicPersona | null = null;
+  let buffer: string[] = [];
+
+  const flushTurn = () => {
+    if (!activeSpeaker) return;
+    const text = buffer.join('\n').trim();
+    if (text) {
+      turns.push({
+        speakerPersona: activeSpeaker,
+        speakerName: RELIC_PERSONAS[activeSpeaker]?.name || activeSpeaker,
+        content: text,
+      });
+    }
+    buffer = [];
+  };
+
+  for (const line of lines) {
+    const tagMatch = line.match(/^\s*\[FALA:\s*([^\]]+)\]\s*(.*)$/i);
+    if (tagMatch) {
+      const matched = matchSpeakerLabel(tagMatch[1], primaryPersona, secondaryPersona);
+      if (matched) {
+        flushTurn();
+        activeSpeaker = matched;
+        if (tagMatch[2] && tagMatch[2].trim()) {
+          buffer.push(tagMatch[2].trim());
+        }
+        continue;
+      }
+    }
+
+    const headerMatch = line.match(
+      /^\s*(?:\*{1,2})?([^:\n*]{2,42})(?:\*{1,2})?:\s*(.*)$/
+    );
+    if (headerMatch) {
+      const candidate = headerMatch[1].replace(/^[^\p{L}\p{N}]+/gu, '').trim();
+      const matched = candidate
+        ? matchSpeakerLabel(candidate, primaryPersona, secondaryPersona)
+        : null;
+      if (matched) {
+        flushTurn();
+        activeSpeaker = matched;
+        if (headerMatch[2] && headerMatch[2].trim()) {
+          buffer.push(headerMatch[2].trim());
+        }
+        continue;
+      }
+    }
+
+    if (activeSpeaker) {
+      buffer.push(line);
+    }
+  }
+
+  flushTurn();
+
+  const cleaned = turns.slice(0, 6);
+  return cleaned.length >= 2 ? cleaned : undefined;
+}
 
 export interface SendMessageOptions {
   query: string;
@@ -238,6 +373,24 @@ export function cleanLatex(text: string): string {
     .replace(/[ \t]{2,}/g, ' ');
 }
 
+function resolvePersonaDisplayName(rawLabel: string): string {
+  const rawTrim = (rawLabel || '').trim();
+  if (!rawTrim) return '';
+  const normKey = normalizeText(rawTrim).replace(/\s+/g, '_');
+  const direct = (RELIC_PERSONAS as Record<string, { name?: string }>)[normKey];
+  if (direct?.name) return direct.name;
+
+  const normWords = normalizeText(rawTrim);
+  for (const meta of Object.values(RELIC_PERSONAS)) {
+    const metaNorm = normalizeText(meta.name);
+    const metaStripped = metaNorm.replace(/^(o|a|senhor)\s+/, '').trim();
+    if (normWords === metaNorm || (metaStripped && normWords === metaStripped)) {
+      return meta.name;
+    }
+  }
+  return rawTrim.replace(/_/g, ' ').trim();
+}
+
 /**
  * Higieniza o texto bruto gerado pela IA removendo LaTeX e convertendo tags internas.
  */
@@ -249,12 +402,18 @@ export function cleanInternalTags(raw: string): string {
   text = text.replace(/([:=+×\-]\s*[^.\n]+?)\s+\[Aba:\s*[^\]]+\]/g, '$1');
   text = text.replace(/([:=+×\-]\s*[^.\n]+?)\s+(?:Rolador de Dados|Compêndio|Armaria|Fichas de Agentes)/g, '$1');
 
-  // 3. Substitui tags de Entidade e Rolagem mantendo o texto interno
+  // 3. Converte marcadores de diálogo [FALA: persona] em rótulos legíveis
+  text = text.replace(/\[FALA:\s*([^\]]+)\]\s*/gi, (_, rawSpeaker) => {
+    const displayName = resolvePersonaDisplayName(String(rawSpeaker || ''));
+    return displayName ? `**${displayName}:** ` : '';
+  });
+
+  // 4. Substitui tags de Entidade e Rolagem mantendo o texto interno
   text = text
     .replace(/\[Entidade:\s*([^\]]+)\]/g, '$1')
     .replace(/\[Rolar:\s*([^\]]+)\]/g, '$1');
 
-  // 4. Substitui tags de Aba no meio de frases pelo nome amigável
+  // 5. Substitui tags de Aba no meio de frases pelo nome amigável
   text = text.replace(/\[Aba:\s*([^\]]+)\]/g, (_, tab) => {
     return TAB_PRETTY_NAMES[tab.trim().toLowerCase()] || tab;
   });
@@ -415,6 +574,9 @@ export async function sendAiChatMessage({
       citations: parsed.citations,
       suggestedActions: parsed.actions,
       relicPersona: knowledge.resolvedPersona,
+      secondaryRelicPersona:
+        offlineMsg.secondaryRelicPersona ?? (knowledge.resolvedSecondaryPersona || undefined),
+      dialogueTurns: offlineMsg.dialogueTurns,
     };
   }
 
@@ -437,6 +599,9 @@ export async function sendAiChatMessage({
       citations: parsed.citations,
       suggestedActions: parsed.actions,
       relicPersona: knowledge.resolvedPersona,
+      secondaryRelicPersona:
+        offlineMsg.secondaryRelicPersona ?? (knowledge.resolvedSecondaryPersona || undefined),
+      dialogueTurns: offlineMsg.dialogueTurns,
     };
   }
 
@@ -473,6 +638,9 @@ export async function sendAiChatMessage({
         citations: parsed.citations,
         suggestedActions: parsed.actions,
         relicPersona: knowledge.resolvedPersona,
+        secondaryRelicPersona:
+          fallback.secondaryRelicPersona ?? (knowledge.resolvedSecondaryPersona || undefined),
+        dialogueTurns: fallback.dialogueTurns,
       };
     }
 
@@ -534,6 +702,8 @@ async function callGeminiApi(
     ? Math.max(config.temperature ?? 0.4, 0.75)
     : (config.temperature ?? 0.4);
 
+  const maxTokens = resolveEffectiveMaxTokens(config, knowledge);
+
   const payload = {
     system_instruction: {
       parts: [{ text: knowledge.systemPrompt }],
@@ -541,7 +711,7 @@ async function callGeminiApi(
     contents,
     generationConfig: {
       temperature: effectiveTemperature,
-      maxOutputTokens: 2048,
+      maxOutputTokens: maxTokens,
     },
   };
 
@@ -595,6 +765,11 @@ async function callGeminiApi(
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Nenhuma resposta gerada.';
       const retrievedCitations = knowledge.roleplayModeActive ? [] : knowledge.citations;
       const { citations, actions } = parseCitationsAndActions(rawText, retrievedCitations);
+      const dialogueTurns = parseDualPersonaDialogue(
+        rawText,
+        knowledge.resolvedPersona,
+        knowledge.resolvedSecondaryPersona
+      );
 
       return {
         id: `msg_gemini_${Date.now()}`,
@@ -604,6 +779,8 @@ async function callGeminiApi(
         citations,
         suggestedActions: actions,
         relicPersona: knowledge.resolvedPersona,
+        secondaryRelicPersona: knowledge.resolvedSecondaryPersona || undefined,
+        dialogueTurns,
       };
     } catch (err: any) {
       lastError = err;
@@ -654,6 +831,8 @@ async function callGroqApi(
     ? Math.max(config.temperature ?? 0.4, 0.75)
     : (config.temperature ?? 0.4);
 
+  const maxTokens = resolveEffectiveMaxTokens(config, knowledge);
+
   for (const currentModel of modelsToTry) {
     try {
       const response = await fetch(url, {
@@ -666,7 +845,7 @@ async function callGroqApi(
           model: currentModel,
           messages,
           temperature: effectiveTemperature,
-          max_tokens: 2048,
+          max_tokens: maxTokens,
         }),
       });
 
@@ -707,6 +886,11 @@ async function callGroqApi(
       const rawText = data?.choices?.[0]?.message?.content || 'Nenhuma resposta gerada.';
       const retrievedCitations = knowledge.roleplayModeActive ? [] : knowledge.citations;
       const { citations, actions } = parseCitationsAndActions(rawText, retrievedCitations);
+      const dialogueTurns = parseDualPersonaDialogue(
+        rawText,
+        knowledge.resolvedPersona,
+        knowledge.resolvedSecondaryPersona
+      );
 
       return {
         id: `msg_groq_${Date.now()}`,
@@ -716,6 +900,8 @@ async function callGroqApi(
         citations,
         suggestedActions: actions,
         relicPersona: knowledge.resolvedPersona,
+        secondaryRelicPersona: knowledge.resolvedSecondaryPersona || undefined,
+        dialogueTurns,
       };
     } catch (err: any) {
       lastError = err;
@@ -763,6 +949,7 @@ async function callOpenAiCompatibleApi(
     : (config.temperature ?? 0.4);
 
   const isNativeOllamaApi = url.endsWith('/api/chat');
+  const maxTokens = resolveEffectiveMaxTokens(config, knowledge);
   const payload: Record<string, any> = {
     model: modelName,
     messages,
@@ -770,6 +957,11 @@ async function callOpenAiCompatibleApi(
   };
   if (isNativeOllamaApi) {
     payload.stream = false;
+    payload.options = {
+      num_predict: maxTokens,
+    };
+  } else {
+    payload.max_tokens = maxTokens;
   }
 
   const response = await fetch(url, {
@@ -794,6 +986,11 @@ async function callOpenAiCompatibleApi(
     'Sem resposta.';
   const retrievedCitations = knowledge.roleplayModeActive ? [] : knowledge.citations;
   const { citations, actions } = parseCitationsAndActions(rawText, retrievedCitations);
+  const dialogueTurns = parseDualPersonaDialogue(
+    rawText,
+    knowledge.resolvedPersona,
+    knowledge.resolvedSecondaryPersona
+  );
 
   return {
     id: `msg_compat_${Date.now()}`,
@@ -803,6 +1000,8 @@ async function callOpenAiCompatibleApi(
     citations,
     suggestedActions: actions,
     relicPersona: knowledge.resolvedPersona,
+    secondaryRelicPersona: knowledge.resolvedSecondaryPersona || undefined,
+    dialogueTurns,
   };
 }
 

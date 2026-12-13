@@ -1,5 +1,11 @@
 import { RetrievedKnowledge } from './AiKnowledgeRetrieval';
-import { AiMessage, ConcreteRelicPersona, isRoleplayCapablePersona } from '../../types/ai';
+import {
+  AiDialogueTurn,
+  AiMessage,
+  ConcreteRelicPersona,
+  isRoleplayCapablePersona,
+  RELIC_PERSONAS,
+} from '../../types/ai';
 import { normalizeText } from '../../repositories/OfflineDataRepository';
 
 type RoleplayIntent = 'casual' | 'relations' | 'pact' | 'conflict' | 'philosophy' | 'default';
@@ -285,29 +291,112 @@ function classifyRoleplayIntent(normalizedQuery: string): RoleplayIntent {
   return 'default';
 }
 
+function matchSpecificTargetReply(
+  script: RoleplayPersonaScript,
+  normalizedQuery: string,
+  otherPersona?: RoleplayPersonaKey
+): string {
+  if (script.specificTargets) {
+    const matchedQueryTarget = script.specificTargets.find((target) =>
+      target.match.some((kw) => normalizedQuery.includes(kw))
+    );
+    if (matchedQueryTarget) {
+      return matchedQueryTarget.reply;
+    }
+
+    if (otherPersona) {
+      const otherMeta = RELIC_PERSONAS[otherPersona];
+      const otherHints = [
+        normalizeText(otherMeta?.name || otherPersona),
+        normalizeText(otherMeta?.element || ''),
+        normalizeText(otherPersona.replace(/_/g, ' ')),
+      ].filter(Boolean);
+      const matchedOtherTarget = script.specificTargets.find((target) =>
+        target.match.some((kw) => otherHints.some((hint) => hint.includes(kw) || kw.includes(hint)))
+      );
+      if (matchedOtherTarget) {
+        return matchedOtherTarget.reply;
+      }
+    }
+  }
+
+  const intent = classifyRoleplayIntent(normalizedQuery);
+  return script.intents[intent];
+}
+
+function trimToShortReply(text: string): string {
+  const clean = (text || '').trim();
+  if (!clean) return '';
+  const paragraphs = clean.split(/\n{2,}/).filter((p) => p.trim().length > 0);
+  const firstPara = paragraphs[0] || clean;
+  const sentences = firstPara.split(/(?<=[.!?])\s+/).filter(Boolean);
+  if (sentences.length <= 2) return firstPara;
+  return sentences.slice(0, 2).join(' ');
+}
+
+function generateOfflineDualRoleplayResponse(
+  userQuery: string,
+  primaryPersona: RoleplayPersonaKey,
+  secondaryPersona: RoleplayPersonaKey,
+  shortResponses: boolean
+): AiMessage {
+  const normalized = normalizeText(userQuery);
+  const script1 = ROLEPLAY_SCRIPTS[primaryPersona];
+  const script2 = ROLEPLAY_SCRIPTS[secondaryPersona];
+  const meta1 = RELIC_PERSONAS[primaryPersona];
+  const meta2 = RELIC_PERSONAS[secondaryPersona];
+
+  const rawReply1 = matchSpecificTargetReply(script1, normalized, secondaryPersona);
+  const rawReply2 = matchSpecificTargetReply(script2, normalized, primaryPersona);
+
+  const reply1 = shortResponses ? trimToShortReply(rawReply1) : rawReply1;
+  const reply2 = shortResponses ? trimToShortReply(rawReply2) : rawReply2;
+
+  const turns: AiDialogueTurn[] = [
+    {
+      speakerPersona: primaryPersona,
+      speakerName: meta1.name,
+      content: reply1,
+    },
+    {
+      speakerPersona: secondaryPersona,
+      speakerName: meta2.name,
+      content: reply2,
+    },
+  ];
+
+  const content = [
+    `**${meta1.emoji} ${meta1.name}:** ${reply1}`,
+    `**${meta2.emoji} ${meta2.name}:** ${reply2}`,
+    `*(Diálogo Offline em Roleplay Livre — conecte uma chave de IA nas configurações ⚙️ para diálogos dinâmicos ainda mais ricos).*`,
+  ].join('\n\n');
+
+  return {
+    id: `msg_offline_dual_${Date.now()}`,
+    role: 'assistant',
+    content,
+    timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+    citations: [],
+    relicPersona: primaryPersona,
+    secondaryRelicPersona: secondaryPersona,
+    dialogueTurns: turns,
+  };
+}
+
 function generateOfflineRoleplayResponse(
   userQuery: string,
-  persona: RoleplayPersonaKey
+  persona: RoleplayPersonaKey,
+  shortResponses = false
 ): AiMessage {
   const script = ROLEPLAY_SCRIPTS[persona];
   const normalized = normalizeText(userQuery);
 
-  let body = '';
-  if (script.specificTargets) {
-    const matchedTarget = script.specificTargets.find((target) =>
-      target.match.some((kw) => normalized.includes(kw))
-    );
-    if (matchedTarget) {
-      body = matchedTarget.reply;
-    }
-  }
+  const body = matchSpecificTargetReply(script, normalized);
+  const finalBody = shortResponses ? trimToShortReply(body) : body;
 
-  if (!body) {
-    const intent = classifyRoleplayIntent(normalized);
-    body = script.intents[intent];
-  }
-
-  const content = `${script.opener}\n\n${body}\n\n*(Modo Roleplay Livre Offline ativo — para diálogos livres ainda mais profundos com IA em nuvem, conecte uma chave gratuita nas configurações ⚙️).*`;
+  const content = shortResponses
+    ? `${finalBody}\n\n*(Modo Roleplay Livre Offline • Resposta Curta).*`
+    : `${script.opener}\n\n${finalBody}\n\n*(Modo Roleplay Livre Offline ativo — para diálogos livres ainda mais profundos com IA em nuvem, conecte uma chave gratuita nas configurações ⚙️).*`;
 
   return {
     id: `msg_offline_rp_${Date.now()}`,
@@ -338,7 +427,25 @@ export function generateOfflineResponse(
 
   const isRoleplayActive = Boolean(roleplayMode ?? knowledge.roleplayModeActive);
   if (isRoleplayActive && isRoleplayCapablePersona(persona)) {
-    return generateOfflineRoleplayResponse(userQuery, persona as RoleplayPersonaKey);
+    const secondary = knowledge.resolvedSecondaryPersona;
+    if (
+      knowledge.dualDialogueActive &&
+      secondary &&
+      isRoleplayCapablePersona(secondary) &&
+      secondary !== persona
+    ) {
+      return generateOfflineDualRoleplayResponse(
+        userQuery,
+        persona as RoleplayPersonaKey,
+        secondary as RoleplayPersonaKey,
+        Boolean(knowledge.shortResponsesActive)
+      );
+    }
+    return generateOfflineRoleplayResponse(
+      userQuery,
+      persona as RoleplayPersonaKey,
+      Boolean(knowledge.shortResponsesActive)
+    );
   }
 
   const parts: string[] = [];

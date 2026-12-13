@@ -179,6 +179,13 @@ export function AiConfigModal({
       voiceLanguage: config.voiceLanguage || 'pt-BR',
       voicePitch: config.voicePitch ?? 1.0,
       voiceRate: config.voiceRate ?? 1.0,
+      shortResponses: Boolean(config.shortResponses),
+      secondaryRelicPersona:
+        roleplayMode &&
+        isRoleplayCapablePersona(relicPersona) &&
+        config.secondaryRelicPersona !== relicPersona
+          ? (config.secondaryRelicPersona ?? null)
+          : null,
     });
     onClose();
   };

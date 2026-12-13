@@ -24,6 +24,31 @@ export type AiPersonaId = ParanormalRelic;
 export type ConcreteRelicPersona = Exclude<ParanormalRelic, 'random'>;
 export type ConcretePersonaId = ConcreteRelicPersona;
 
+export type RoleplayPersonaId =
+  | 'anfitriao'
+  | 'magistrada'
+  | 'deus_da_morte'
+  | 'diabo'
+  | 'verissimo'
+  | 'cervero'
+  | 'kian';
+
+export const ROLEPLAY_PERSONA_IDS: RoleplayPersonaId[] = [
+  'anfitriao',
+  'magistrada',
+  'deus_da_morte',
+  'diabo',
+  'verissimo',
+  'cervero',
+  'kian',
+];
+
+export interface AiDialogueTurn {
+  speakerPersona: ConcreteRelicPersona;
+  speakerName: string;
+  content: string;
+}
+
 export interface RelicPersonaMetadata {
   id: ParanormalRelic;
   category: AiPersonaCategory;
@@ -447,6 +472,8 @@ export interface AiMessage {
   suggestedActions?: AiSuggestedAction[];
   isError?: boolean;
   relicPersona?: ConcreteRelicPersona;
+  secondaryRelicPersona?: ConcreteRelicPersona;
+  dialogueTurns?: AiDialogueTurn[];
 }
 
 export interface AiConfig {
@@ -480,6 +507,10 @@ export interface AiConfig {
   voicePitch?: number;
   /** Velocidade (rate) da voz (0.5 a 1.5) */
   voiceRate?: number;
+  /** Limita respostas a formato curto e objetivo (max_tokens ~550) */
+  shortResponses?: boolean;
+  /** Segunda persona opcional para diálogos curtos em Roleplay Livre */
+  secondaryRelicPersona?: ConcreteRelicPersona | null;
 }
 
 export const DEFAULT_AI_CONFIG: AiConfig = {
@@ -498,6 +529,8 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   voiceLanguage: 'pt-BR',
   voicePitch: 1.0,
   voiceRate: 1.0,
+  shortResponses: false,
+  secondaryRelicPersona: null,
 };
 
 export const MAX_CONVERSATIONS = 8;

@@ -23,12 +23,14 @@ import {
   AiConfig,
   AiConversationsStore,
   AiMessage,
+  ConcreteRelicPersona,
   DEFAULT_AI_CONFIG,
   isRoleplayCapablePersona,
   MAX_CONVERSATIONS,
   MAX_MESSAGES_PER_CONVERSATION,
   ParanormalRelic,
   RELIC_PERSONAS,
+  ROLEPLAY_PERSONA_IDS,
 } from '../../types/ai';
 import {
   addConversation,
@@ -268,10 +270,13 @@ export default function OracleScreen() {
   }, []);
 
   const selectRelicPersona = (persona: ParanormalRelic) => {
-    const updated = {
+    const clearSecondary =
+      !isRoleplayCapablePersona(persona) || config.secondaryRelicPersona === persona;
+    const updated: AiConfig = {
       ...config,
       relicPersona: persona,
       anfitriaoMode: persona === 'anfitriao',
+      ...(clearSecondary ? { secondaryRelicPersona: null } : {}),
     };
     saveConfig(updated);
   };
@@ -580,19 +585,47 @@ export default function OracleScreen() {
 
   const canUseRoleplay = isRoleplayCapablePersona(activeRelic);
   const isRoleplayActive = Boolean(config.roleplayMode && canUseRoleplay);
+  const isShortResponses = Boolean(config.shortResponses);
+  const secondaryRelic: ConcreteRelicPersona | null =
+    isRoleplayActive &&
+    config.secondaryRelicPersona &&
+    isRoleplayCapablePersona(config.secondaryRelicPersona) &&
+    config.secondaryRelicPersona !== activeRelic
+      ? config.secondaryRelicPersona
+      : null;
+  const secondaryRelicMeta = secondaryRelic ? RELIC_PERSONAS[secondaryRelic] : null;
 
   const toggleRoleplayMode = () => {
+    const nextRoleplay = !config.roleplayMode;
     saveConfig({
       ...config,
-      roleplayMode: !config.roleplayMode,
+      roleplayMode: nextRoleplay,
+      ...(!nextRoleplay ? { secondaryRelicPersona: null } : {}),
     });
   };
 
-  const inputPlaceholder =
-    (isRoleplayActive && currentRelicMeta.roleplayPlaceholder) ||
-    currentRelicMeta.placeholder ||
-    'Pergunte sobre regras, livros ou o aplicativo...';
-  const typingText = isRoleplayActive
+  const toggleShortResponses = () => {
+    saveConfig({
+      ...config,
+      shortResponses: !config.shortResponses,
+    });
+  };
+
+  const selectSecondaryPersona = (persona: ConcreteRelicPersona | null) => {
+    saveConfig({
+      ...config,
+      secondaryRelicPersona: persona,
+    });
+  };
+
+  const inputPlaceholder = secondaryRelicMeta
+    ? `Cena com ${currentRelicMeta.name} e ${secondaryRelicMeta.name}...`
+    : (isRoleplayActive && currentRelicMeta.roleplayPlaceholder) ||
+      currentRelicMeta.placeholder ||
+      'Pergunte sobre regras, livros ou o aplicativo...';
+  const typingText = secondaryRelicMeta
+    ? `${currentRelicMeta.name} e ${secondaryRelicMeta.name} em diálogo...`
+    : isRoleplayActive
     ? `${currentRelicMeta.name} entrando na cena...`
     : currentRelicMeta.typingText || 'G.L.I.T.C.H. analisando compêndio e manuais...';
   const welcomeContent = {
@@ -851,6 +884,32 @@ export default function OracleScreen() {
                 </TouchableOpacity>
               );
             })}
+            <TouchableOpacity
+              testID="short-responses-toggle"
+              onPress={toggleShortResponses}
+              activeOpacity={0.8}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: isShortResponses }}
+              accessibilityLabel="Alternar respostas curtas"
+              style={[
+                styles.personaFilterPill,
+                {
+                  backgroundColor: isShortResponses ? 'rgba(245, 158, 11, 0.16)' : colors.surfaceElevated,
+                  borderColor: isShortResponses ? '#F59E0B' : colors.border,
+                },
+              ]}
+            >
+              <Text style={{ fontSize: 11 }}>⚡</Text>
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: isShortResponses ? '800' : '600',
+                  color: isShortResponses ? '#F59E0B' : colors.textSecondary,
+                }}
+              >
+                Curtas
+              </Text>
+            </TouchableOpacity>
           </ScrollView>
         </View>
 
@@ -955,6 +1014,73 @@ export default function OracleScreen() {
                 </Text>
               </View>
             </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Seletor opcional de 2ª Persona para diálogo curto (visível apenas em Roleplay Livre) */}
+        {isRoleplayActive && (
+          <View style={styles.secondaryPersonaRow} testID="secondary-persona-selector">
+            <Text style={[styles.secondaryPersonaLabel, { color: colors.textMuted }]}>2ª:</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6, alignItems: 'center' }}
+            >
+              <TouchableOpacity
+                testID="secondary-persona-none"
+                onPress={() => selectSecondaryPersona(null)}
+                activeOpacity={0.8}
+                style={[
+                  styles.secondaryPersonaChip,
+                  {
+                    backgroundColor: !secondaryRelic ? colors.primarySoft : colors.surfaceElevated,
+                    borderColor: !secondaryRelic ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: !secondaryRelic ? '800' : '600',
+                    color: !secondaryRelic ? colors.primary : colors.textSecondary,
+                  }}
+                >
+                  Solo
+                </Text>
+              </TouchableOpacity>
+
+              {ROLEPLAY_PERSONA_IDS.filter((opt) => opt !== activeRelic).map((opt) => {
+                const meta = RELIC_PERSONAS[opt];
+                const isSecSelected = secondaryRelic === opt;
+                return (
+                  <TouchableOpacity
+                    key={opt}
+                    testID={`secondary-persona-${opt}`}
+                    onPress={() => selectSecondaryPersona(isSecSelected ? null : opt)}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.secondaryPersonaChip,
+                      {
+                        backgroundColor: isSecSelected ? meta.accentBg : colors.surfaceElevated,
+                        borderColor: isSecSelected ? meta.color : colors.border,
+                      },
+                    ]}
+                    accessibilityLabel={`Selecionar ${meta.name} como segunda persona`}
+                  >
+                    <Text style={{ fontSize: 11 }}>{meta.emoji}</Text>
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: isSecSelected ? '800' : '600',
+                        color: isSecSelected ? meta.color : colors.textSecondary,
+                      }}
+                    >
+                      {meta.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           </View>
         )}
 
@@ -1524,6 +1650,26 @@ const styles = StyleSheet.create({
   roleplayToggleActionText: {
     fontSize: 10,
     fontWeight: '800',
+  },
+  secondaryPersonaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 5,
+  },
+  secondaryPersonaLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+  },
+  secondaryPersonaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
   },
   agentSelectorRow: {
     flexDirection: 'row',
