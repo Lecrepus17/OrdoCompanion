@@ -11,6 +11,7 @@ import {
 } from '../../types/compendium';
 import { DriveStoredPdfRef, MergeResult, UserDataBackupPayload } from './types';
 import { mergeSessionLogs } from '../../utils/sessionJournal';
+import { generateUniqueUserId, isLegacySharedUserId } from '../../utils/userIdentity';
 
 declare module './types' {
   interface UserDataBackupPayload {
@@ -424,9 +425,29 @@ export class SmartMergeEngine {
     }
     const mergedSavedLists = Array.from(listMap.values());
 
-    // 7. Perfil do Jogador
+    // 7. Perfil do Jogador (protege UUID único do dispositivo contra regressão de backups antigos)
     const nowIso = new Date().toISOString();
     let mergedProfile: UserProfile;
+
+    const localIdValid = !isLegacySharedUserId(local.userProfile?.id);
+    const remoteIdValid = !isLegacySharedUserId(remote.userProfile?.id);
+    let resolvedProfileId: string;
+
+    if (localIdValid) {
+      resolvedProfileId = local.userProfile!.id;
+      if (remote.userProfile && !remoteIdValid) {
+        hasRemoteChangesToUpload = true;
+      }
+    } else if (remoteIdValid) {
+      resolvedProfileId = remote.userProfile!.id;
+      if (local.userProfile) {
+        hasLocalChangesToApply = true;
+      }
+    } else {
+      resolvedProfileId = generateUniqueUserId();
+      if (local.userProfile) hasLocalChangesToApply = true;
+      if (remote.userProfile) hasRemoteChangesToUpload = true;
+    }
 
     if (local.userProfile && remote.userProfile) {
       const locTime = parseDate(local.userProfile.updatedAt);
@@ -435,6 +456,7 @@ export class SmartMergeEngine {
 
       mergedProfile = {
         ...base,
+        id: resolvedProfileId,
         cloudSyncEnabled: true,
         lastSyncAt: nowIso,
       };
@@ -444,6 +466,7 @@ export class SmartMergeEngine {
     } else if (local.userProfile) {
       mergedProfile = {
         ...local.userProfile,
+        id: resolvedProfileId,
         cloudSyncEnabled: true,
         lastSyncAt: nowIso,
       };
@@ -451,13 +474,14 @@ export class SmartMergeEngine {
     } else if (remote.userProfile) {
       mergedProfile = {
         ...remote.userProfile,
+        id: resolvedProfileId,
         cloudSyncEnabled: true,
         lastSyncAt: nowIso,
       };
       hasLocalChangesToApply = true;
     } else {
       mergedProfile = {
-        id: 'user_merged',
+        id: resolvedProfileId,
         playerName: '',
         cloudSyncEnabled: true,
         lastSyncAt: nowIso,

@@ -16,6 +16,7 @@ import { CharacterSheet } from '../src/types/compendium';
 import { LocalSimTableConnector } from '../src/services/virtualTable/LocalSimTableConnector';
 import { SupabaseTableConnector } from '../src/services/virtualTable/SupabaseTableConnector';
 import { VirtualTableManager } from '../src/services/virtualTable/VirtualTableManager';
+import { generateUniqueUserId, isLegacySharedUserId } from '../src/utils/userIdentity';
 
 test('Mesa Virtual - Utilitários e Modelos (src/types/virtualTable.ts)', async (t) => {
   await t.test('generateRoomCode gera código forte no padrão ORD-XXXXXXXX (8 chars padrão, 6–8 configurável)', () => {
@@ -454,5 +455,194 @@ test('Mesa Virtual - Segurança Multi-Cliente (PIN, Trava, Expulsão e masterId)
     });
     assert.equal(validHandout, true);
     assert.equal(conn.getRoomStateSnapshot()?.handouts?.length, 1);
+  });
+
+  await t.test('Lote 10 (SOL-ERR-004): generateUniqueUserId, processPresenceSync e processPresenceLeave evitam colisão e marcam ausentes offline', async () => {
+    assert.equal(isLegacySharedUserId('user_local_1'), true);
+    assert.equal(isLegacySharedUserId('user_merged'), true);
+    assert.equal(isLegacySharedUserId('master_local'), true);
+    assert.equal(isLegacySharedUserId(''), true);
+
+    const id1 = generateUniqueUserId();
+    const id2 = generateUniqueUserId();
+    assert.match(id1, /^usr_/);
+    assert.match(id2, /^usr_/);
+    assert.notEqual(id1, id2);
+    assert.equal(isLegacySharedUserId(id1), false);
+
+    const conn = new SupabaseTableConnector({ url: '', anonKey: '' });
+    await conn.connect(
+      'ORD-PRESENCE',
+      {
+        userId: id1,
+        userName: 'Mestre',
+        role: 'master',
+        isOnline: true,
+        lastPing: Date.now(),
+      },
+      { masterId: id1, masterName: 'Mestre' }
+    );
+
+    // Sync com múltiplos participantes (inclusive múltiplas entradas na mesma chave)
+    conn.processPresenceSync({
+      shared_key: [
+        {
+          participant: {
+            userId: 'usr_player_a',
+            userName: 'Jogador A',
+            role: 'player',
+            isOnline: true,
+            lastPing: Date.now(),
+          },
+        },
+        {
+          participant: {
+            userId: 'usr_player_b',
+            userName: 'Jogador B',
+            role: 'player',
+            isOnline: true,
+            lastPing: Date.now(),
+          },
+        },
+      ],
+    });
+
+    let snap = conn.getRoomStateSnapshot();
+    assert.equal(snap?.participants['usr_player_a']?.isOnline, true);
+    assert.equal(snap?.participants['usr_player_b']?.isOnline, true);
+
+    // Jogador B ausente do próximo sync passa a isOnline: false
+    conn.processPresenceSync({
+      usr_player_a: [
+        {
+          participant: {
+            userId: 'usr_player_a',
+            userName: 'Jogador A',
+            role: 'player',
+            isOnline: true,
+            lastPing: Date.now(),
+          },
+        },
+      ],
+    });
+    snap = conn.getRoomStateSnapshot();
+    assert.equal(snap?.participants['usr_player_a']?.isOnline, true);
+    assert.equal(snap?.participants['usr_player_b']?.isOnline, false);
+    assert.equal(snap?.participants[id1]?.isOnline, true);
+
+    // Leave só marca offline se não restar outra presença ativa do mesmo usuário
+    conn.processPresenceLeave(
+      'usr_player_a',
+      [{ participant: { userId: 'usr_player_a', userName: 'Jogador A', role: 'player', isOnline: true, lastPing: Date.now() } }],
+      { usr_player_a: [{ participant: { userId: 'usr_player_a', userName: 'Jogador A', role: 'player', isOnline: true, lastPing: Date.now() } }] }
+    );
+    assert.equal(conn.getRoomStateSnapshot()?.participants['usr_player_a']?.isOnline, true);
+
+    conn.processPresenceLeave(
+      'usr_player_a',
+      [{ participant: { userId: 'usr_player_a', userName: 'Jogador A', role: 'player', isOnline: true, lastPing: Date.now() } }],
+      {}
+    );
+    assert.equal(conn.getRoomStateSnapshot()?.participants['usr_player_a']?.isOnline, false);
+  });
+
+  await t.test('Lote 10 (SOL-MEL-004 & SOL-MEL-006): updateAgent imutável/espectador, controle de combate e cena/pistas no VirtualTableManager', async () => {
+    LocalSimTableConnector.resetLocalRooms();
+    const manager = VirtualTableManager.getInstance();
+    await manager.leaveTable();
+
+    const createRes = await manager.createTable({
+      title: 'Operação Lote 10',
+      masterId: 'usr_master_10',
+      masterName: 'Mestre Lote 10',
+      useLocalSim: true,
+    });
+    assert.equal(createRes.success, true);
+    assert.equal(manager.getConnectionMode(), 'local_sim');
+
+    const agent1: CharacterSheet = {
+      id: 'char_l10_1',
+      name: 'Joui Jouki',
+      player: 'Luba',
+      nex: 40,
+      rank: 'Operador',
+      originId: '',
+      classId: 'Combatente',
+      trackId: '',
+      affinity: 'Nenhum',
+      attributes: { AGI: 3, FOR: 2, INT: 1, PRE: 2, VIG: 2 },
+      pvCurrent: 42,
+      pvMax: 42,
+      peCurrent: 16,
+      peMax: 16,
+      sanCurrent: 24,
+      sanMax: 24,
+      defenseBonus: 0,
+      skills: {},
+      entityIds: [],
+      notes: '',
+      avatarUri: 'data:image/jpeg;base64,AAAA',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const beforeParticipant = manager.getCurrentParticipant();
+    await manager.updateAgent(agent1);
+    const afterParticipant = manager.getCurrentParticipant();
+    assert.notEqual(beforeParticipant, afterParticipant, 'updateAgent deve clonar currentParticipant de forma imutável');
+    assert.equal(afterParticipant?.role, 'master', 'Mestre deve manter papel master ao vincular ficha');
+    assert.equal(afterParticipant?.agent?.name, 'Joui Jouki');
+    assert.equal(manager.getRoomState()?.participantAvatars?.['char_l10_1'], 'data:image/jpeg;base64,AAAA');
+
+    // Modo espectador (null) limpa o agente sem quebrar
+    await manager.updateAgent(null);
+    assert.equal(manager.getCurrentParticipant()?.agent, undefined);
+    assert.equal(manager.getCurrentParticipant()?.role, 'master');
+
+    // Controles de combate (SOL-MEL-006)
+    await manager.addMonsterToInitiative({
+      id: 'mon_l10',
+      name: 'Degolificada',
+      initiative: 18,
+      pvCurrent: 80,
+      pvMax: 80,
+      isHidden: false,
+    });
+    const entry = manager.getRoomState()?.combat.entries.find((e) => e.refId === 'mon_l10');
+    assert.ok(entry);
+
+    await manager.updateCombatEntry(entry.id, { pvCurrent: 65 });
+    assert.equal(manager.getRoomState()?.combat.entries.find((e) => e.id === entry.id)?.pvCurrent, 65);
+
+    await manager.updateCombatEntry(entry.id, { pvCurrent: -10 });
+    const defeated = manager.getRoomState()?.combat.entries.find((e) => e.id === entry.id);
+    assert.equal(defeated?.pvCurrent, 0);
+    assert.equal(defeated?.isDefeated, true);
+
+    await manager.toggleCombatEntryHidden(entry.id);
+    assert.equal(manager.getRoomState()?.combat.entries.find((e) => e.id === entry.id)?.isHidden, true);
+
+    await manager.removeCombatEntry(entry.id);
+    assert.equal(manager.getRoomState()?.combat.entries.length, 0);
+    assert.equal(manager.getRoomState()?.combat.isActive, false);
+
+    // Cena & pistas (revelar/ocultar e limpar)
+    await manager.broadcastScene({
+      id: 'sc_l10',
+      title: 'Subsolo da Ordo',
+      summary: 'Corredor escuro',
+      clues: [{ id: 'c_1', text: 'Chave enferrujada', isFound: false }],
+      broadcastedAt: new Date().toISOString(),
+    });
+    assert.equal(manager.getRoomState()?.activeScene?.clues[0].isFound, false);
+
+    await manager.toggleSceneClueFound('c_1');
+    assert.equal(manager.getRoomState()?.activeScene?.clues[0].isFound, true);
+
+    await manager.clearActiveScene();
+    assert.equal(manager.getRoomState()?.activeScene, undefined);
+
+    await manager.leaveTable();
+    assert.equal(manager.getConnectionMode(), 'disconnected');
+    LocalSimTableConnector.resetLocalRooms();
   });
 });

@@ -196,4 +196,178 @@ describe('Frontend - Lote 5: Central do Mestre (SOL-MEL-005) & Mesa Virtual VTT 
     assert.ok(getByText('Bilhete da Ordem'));
     assert.ok(getByText('Encontrem-me na doca 4 à meia-noite.'));
   });
+
+  test('TableScreen Lote 10: badge de modo, troca de agente, controles de combate, sussurro direcionado, pistas e ferramentas do Mestre', async () => {
+    const agentB = {
+      ...sampleCampaign.agents[0].characterSheet!,
+      id: 'char_l10_b',
+      name: 'Elizabeth Webber',
+      classId: 'Especialista',
+      nex: 35,
+    };
+    await defaultRepository.saveCharacters([
+      sampleCampaign.agents[0].characterSheet!,
+      agentB,
+    ]);
+
+    const res = await virtualTableManager.createTable({
+      title: 'Sessão Completa Lote 10',
+      masterId: 'master_lote10',
+      masterName: 'Mestre Lote 10',
+      campaignId: sampleCampaign.id,
+      useLocalSim: true,
+    });
+    assert.equal(res.success, true);
+
+    // Conecta um jogador simulado na mesma sala local para testar sussurro direcionado
+    const playerConn = new LocalSimTableConnector();
+    await playerConn.connect(res.roomId, {
+      userId: 'player_l10_1',
+      userName: 'Thiago',
+      role: 'player',
+      isOnline: true,
+      lastPing: Date.now(),
+    });
+
+    await virtualTableManager.addMonsterToInitiative({
+      id: 'mon_l10_1',
+      name: 'Carniçal Preto',
+      initiative: 15,
+      pvCurrent: 50,
+      pvMax: 50,
+      isHidden: false,
+    });
+    await virtualTableManager.broadcastScene({
+      id: 'scene_l10_1',
+      title: 'Arquivo Subterrâneo',
+      summary: 'Estantes metálicas enferrujadas.',
+      clues: [{ id: 'clue_l10_1', text: 'Mapa da Membrana', isFound: false }],
+      broadcastedAt: new Date().toISOString(),
+    });
+
+    const { getByTestId, getByText, queryByTestId, queryByText } = await renderWithProviders(
+      <TableScreen />,
+      { mobile: 'android' }
+    );
+
+    // 1. Badge de modo de conexão (Simulação Local)
+    assert.ok(getByTestId('vtt-connection-mode-badge'));
+    assert.ok(getByText(/Simulação Local/i));
+
+    // 2. Troca de agente dentro da mesa sem sair (SOL-MEL-004)
+    await fireClick(getByTestId('vtt-switch-agent-btn'));
+    assert.ok(getByTestId('vtt-switch-agent-modal'));
+    await fireClick(getByTestId('vtt-switch-agent-option-char_l10_b'));
+    assert.equal(virtualTableManager.getCurrentParticipant()?.agent?.name, 'Elizabeth Webber');
+
+    await fireClick(getByTestId('vtt-switch-agent-btn'));
+    await fireClick(getByTestId('vtt-switch-agent-none'));
+    assert.equal(virtualTableManager.getCurrentParticipant()?.agent, undefined);
+
+    // 3. Aba Combate: editar PV, ocultar, importar da campanha e remover (SOL-MEL-006 a)
+    await fireClick(getByText(/Combate/i));
+    const entryId = virtualTableManager.getRoomState()!.combat.entries[0].id;
+    await fireClick(getByTestId(`vtt-combat-pv-minus5-${entryId}`));
+    assert.ok(getByText('PV: 45/50'));
+
+    await fireClick(getByTestId(`vtt-combat-toggle-hidden-${entryId}`));
+    assert.ok(getByTestId(`vtt-combat-hidden-badge-${entryId}`));
+
+    await fireClick(getByTestId(`vtt-combat-remove-${entryId}`));
+    assert.equal(queryByTestId(`table-init-${entryId}`), null);
+
+    // 4. Aba Rolagens: seletor de sussurro para jogador (SOL-MEL-006 b)
+    await fireClick(getByText(/Rolagens/i));
+    await fireClick(getByTestId('vtt-secret-roll-toggle'));
+    assert.ok(getByTestId('vtt-whisper-target-bar'));
+    await fireClick(getByTestId('vtt-whisper-target-player_l10_1'));
+    await fireClick(getByTestId('vtt-send-roll-btn'));
+    assert.ok(getByText(/SUSSURRO ➔ THIAGO/i));
+
+    // 5. Aba Cena & Pistas: revelar pista e limpar cena (SOL-MEL-006 c)
+    await fireClick(getByText(/Cena & Pistas/i));
+    assert.ok(getByText('Mapa da Membrana'));
+    await fireClick(getByTestId('vtt-toggle-clue-clue_l10_1'));
+    assert.equal(
+      virtualTableManager.getRoomState()?.activeScene?.clues[0].isFound,
+      true
+    );
+    await fireClick(getByTestId('vtt-clear-scene-btn'));
+    assert.equal(queryByText('Arquivo Subterrâneo'), null);
+
+    // 6. Menu Ferramentas do Mestre: abre Escudo do Mestre e importa ameaça da campanha (SOL-MEL-006 d)
+    await fireClick(getByTestId('vtt-master-tools-btn'));
+    assert.ok(getByTestId('vtt-master-tools-modal'));
+    await fireClick(getByTestId('vtt-tool-master-screen'));
+    assert.ok(getByTestId('master-screen-modal'));
+    await fireClick(getByTestId('master-screen-close-btn'));
+
+    await fireClick(getByTestId('vtt-master-tools-btn'));
+    await fireClick(getByTestId('vtt-tool-import-threats'));
+    await fireClick(getByTestId('vtt-import-campaign-monster-mon_alive'));
+    assert.ok(
+      virtualTableManager
+        .getRoomState()
+        ?.combat.entries.some((e) => e.name === 'Zumbi de Sangue')
+    );
+
+    await playerConn.disconnect();
+  });
+
+  test('Revisão VTT: jogador vê banner neutro quando turno atual é de combatente oculto sem vazar nome', async () => {
+    const masterConn = new LocalSimTableConnector();
+    const roomCode = 'ORD-HIDD1';
+    const masterConnected = await masterConn.connect(
+      roomCode,
+      {
+        userId: 'master_hidden_1',
+        userName: 'Mestre',
+        role: 'master',
+        isOnline: true,
+        lastPing: Date.now(),
+      },
+      {
+        title: 'Mesa Turno Oculto',
+        masterId: 'master_hidden_1',
+        masterName: 'Mestre',
+      }
+    );
+    assert.equal(masterConnected, true);
+
+    await masterConn.updateCombat({
+      isActive: true,
+      round: 1,
+      currentTurnIndex: 0,
+      entries: [
+        {
+          id: 'init_secret_1',
+          refId: 'mon_secret_1',
+          type: 'monster',
+          name: 'Degolificada Secreta',
+          initiative: 25,
+          pvCurrent: 120,
+          pvMax: 120,
+          isHidden: true,
+        },
+      ],
+    });
+
+    const joinRes = await virtualTableManager.joinTable({
+      roomId: roomCode,
+      userId: 'player_observer_1',
+      userName: 'Jogador',
+      useLocalSim: true,
+    });
+    assert.equal(joinRes.success, true);
+
+    const { getByTestId, getByText, queryByText } = await renderWithProviders(<TableScreen />, {
+      mobile: 'android',
+    });
+
+    await fireClick(getByText(/Combate/i));
+    assert.ok(getByTestId('vtt-hidden-turn-banner'));
+    assert.equal(queryByText('Degolificada Secreta'), null);
+
+    await masterConn.disconnect();
+  });
 });

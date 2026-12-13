@@ -55,6 +55,7 @@ import {
 import {
   TableCombatState,
   TableHandout,
+  TableInitiativeItem,
   TableParticipant,
   TableRollActionType,
   TableRollEvent,
@@ -64,7 +65,11 @@ import {
   VirtualTableRoomState,
 } from '../types/virtualTable';
 import { virtualTableManager } from '../services/virtualTable/VirtualTableManager';
-import { TableConnectionStatus } from '../services/virtualTable/IVirtualTableConnector';
+import {
+  TableConnectionMode,
+  TableConnectionStatus,
+} from '../services/virtualTable/IVirtualTableConnector';
+import { generateUniqueUserId, isLegacySharedUserId } from '../utils/userIdentity';
 import { UpdateCheckResult } from '../services/updates/types';
 import { updateCheckerService } from '../services/updates/UpdateCheckerService';
 import { RecordPreviewRequest } from '../types/recordPreview';
@@ -243,6 +248,8 @@ interface AppContextValue {
   // Mesa Virtual em Tempo Real (VTT)
   virtualTable: VirtualTableRoomState | null;
   tableStatus: TableConnectionStatus;
+  tableConnectionMode: TableConnectionMode;
+  tableFallbackNotice?: string;
   tableStatusError?: string;
   tableParticipant: TableParticipant | null;
   tableRecentRolls: TableRollEvent[];
@@ -273,14 +280,22 @@ interface AppContextValue {
   rollTableInitiative: (initiativeVal: number, customName?: string) => Promise<void>;
   advanceTableTurn: () => Promise<void>;
   clearTableCombat: () => Promise<void>;
-  broadcastTableScene: (scene: TableSceneBroadcast) => Promise<void>;
+  updateTableCombatEntry: (
+    entryId: string,
+    patch: Partial<Pick<TableInitiativeItem, 'pvCurrent' | 'pvMax' | 'initiative' | 'isHidden' | 'isDefeated' | 'notes'>>
+  ) => Promise<void>;
+  removeTableCombatEntry: (entryId: string) => Promise<void>;
+  toggleTableCombatEntryHidden: (entryId: string) => Promise<void>;
+  broadcastTableScene: (scene: TableSceneBroadcast | null) => Promise<void>;
+  clearTableScene: () => Promise<void>;
+  toggleTableSceneClue: (clueId: string) => Promise<void>;
   broadcastTableHandout: (handout: Omit<TableHandout, 'id' | 'senderId' | 'senderName' | 'sentAt'>) => Promise<void>;
   broadcastTableHorrorScene: (horrorScene: HorrorSceneState | null) => Promise<void>;
   broadcastTableInvestigationBoard: (board: InvestigationBoardState | null) => Promise<void>;
   broadcastTableTensionTimer: (timer: TableTensionTimerState | null) => Promise<void>;
   setTableRoomLocked: (locked: boolean) => Promise<void>;
   kickTableParticipant: (targetUserId: string, reason?: string) => Promise<void>;
-  updateAgentInTable: (sheet: CharacterSheet) => Promise<void>;
+  updateAgentInTable: (sheet: CharacterSheet | null) => Promise<void>;
   addMonsterToTableInitiative: (monster: {
     id: string;
     name: string;
@@ -405,6 +420,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Estados da Mesa Virtual em Tempo Real
   const [virtualTable, setVirtualTable] = useState<VirtualTableRoomState | null>(null);
   const [tableStatus, setTableStatus] = useState<TableConnectionStatus>('disconnected');
+  const [tableConnectionMode, setTableConnectionMode] = useState<TableConnectionMode>('disconnected');
+  const [tableFallbackNotice, setTableFallbackNotice] = useState<string | undefined>(undefined);
   const [tableStatusError, setTableStatusError] = useState<string | undefined>(undefined);
   const [tableParticipant, setTableParticipant] = useState<TableParticipant | null>(null);
   const [tableRecentRolls, setTableRecentRolls] = useState<TableRollEvent[]>([]);
@@ -511,6 +528,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const unsubTableRoom = virtualTableManager.subscribeToRoomState((state) => {
         setVirtualTable(state);
+        setTableConnectionMode(virtualTableManager.getConnectionMode());
+        setTableFallbackNotice(virtualTableManager.getFallbackNotice());
+        setTableParticipant(virtualTableManager.getCurrentParticipant());
         if (state) {
           setTableRecentRolls(state.recentRolls || []);
         } else {
@@ -519,6 +539,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       const unsubTableStatus = virtualTableManager.subscribeToStatus((status, err) => {
         setTableStatus(status);
+        setTableConnectionMode(virtualTableManager.getConnectionMode());
+        setTableFallbackNotice(virtualTableManager.getFallbackNotice());
         setTableStatusError(err);
         setTableParticipant(virtualTableManager.getCurrentParticipant());
       });
@@ -1325,6 +1347,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   // Ações da Mesa Virtual
+  const ensurePersistentDeviceUserId = useCallback(async (): Promise<string> => {
+    if (!isLegacySharedUserId(userProfile.id)) {
+      return userProfile.id;
+    }
+    const freshId = generateUniqueUserId();
+    const nextProfile: UserProfile = {
+      ...userProfile,
+      id: freshId,
+      updatedAt: new Date().toISOString(),
+    };
+    setUserProfile(nextProfile);
+    await defaultRepository.saveUserProfile(nextProfile);
+    return freshId;
+  }, [userProfile]);
+
   const createVirtualTable = useCallback(
     async (options: {
       title: string;
@@ -1334,7 +1371,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       useLocalSim?: boolean;
     }) => {
       const masterName = userProfile.playerName || userProfile.masterName || 'Mestre';
-      const masterId = userProfile.id || 'master_local';
+      const masterId = await ensurePersistentDeviceUserId();
       return await virtualTableManager.createTable({
         title: options.title,
         masterId,
@@ -1345,13 +1382,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         useLocalSim: options.useLocalSim,
       });
     },
-    [userProfile]
+    [userProfile, ensurePersistentDeviceUserId]
   );
 
   const joinVirtualTable = useCallback(
     async (options: { roomId: string; characterId?: string; pin?: string; useLocalSim?: boolean }) => {
       const userName = userProfile.playerName || 'Agente';
-      const userId = userProfile.id || `user_${Date.now()}`;
+      const userId = await ensurePersistentDeviceUserId();
       const charSheet = options.characterId
         ? characters.find((c) => c.id === options.characterId)
         : undefined;
@@ -1366,7 +1403,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         useLocalSim: options.useLocalSim,
       });
     },
-    [characters, userProfile]
+    [characters, userProfile, ensurePersistentDeviceUserId]
   );
 
   const leaveVirtualTable = useCallback(async () => {
@@ -1385,8 +1422,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await virtualTableManager.clearCombat();
   }, []);
 
-  const broadcastTableScene = useCallback(async (scene: TableSceneBroadcast) => {
+  const updateTableCombatEntry = useCallback(
+    async (
+      entryId: string,
+      patch: Partial<Pick<TableInitiativeItem, 'pvCurrent' | 'pvMax' | 'initiative' | 'isHidden' | 'isDefeated' | 'notes'>>
+    ) => {
+      await virtualTableManager.updateCombatEntry(entryId, patch);
+    },
+    []
+  );
+
+  const removeTableCombatEntry = useCallback(async (entryId: string) => {
+    await virtualTableManager.removeCombatEntry(entryId);
+  }, []);
+
+  const toggleTableCombatEntryHidden = useCallback(async (entryId: string) => {
+    await virtualTableManager.toggleCombatEntryHidden(entryId);
+  }, []);
+
+  const broadcastTableScene = useCallback(async (scene: TableSceneBroadcast | null) => {
     await virtualTableManager.broadcastScene(scene);
+  }, []);
+
+  const clearTableScene = useCallback(async () => {
+    await virtualTableManager.clearActiveScene();
+  }, []);
+
+  const toggleTableSceneClue = useCallback(async (clueId: string) => {
+    await virtualTableManager.toggleSceneClueFound(clueId);
   }, []);
 
   const broadcastTableHandout = useCallback(
@@ -1431,8 +1494,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await virtualTableManager.kickParticipant(targetUserId, reason);
   }, []);
 
-  const updateAgentInTable = useCallback(async (sheet: CharacterSheet) => {
+  const updateAgentInTable = useCallback(async (sheet: CharacterSheet | null) => {
     await virtualTableManager.updateAgent(sheet);
+    setTableParticipant(virtualTableManager.getCurrentParticipant());
   }, []);
 
   const addMonsterToTableInitiative = useCallback(
@@ -2342,6 +2406,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       lastSyncStats,
       virtualTable,
       tableStatus,
+      tableConnectionMode,
+      tableFallbackNotice,
       tableStatusError,
       tableParticipant,
       tableRecentRolls,
@@ -2352,7 +2418,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rollTableInitiative,
       advanceTableTurn,
       clearTableCombat,
+      updateTableCombatEntry,
+      removeTableCombatEntry,
+      toggleTableCombatEntryHidden,
       broadcastTableScene,
+      clearTableScene,
+      toggleTableSceneClue,
       broadcastTableHandout,
       broadcastTableHorrorScene,
       broadcastTableInvestigationBoard,
@@ -2455,6 +2526,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       lastSyncStats,
       virtualTable,
       tableStatus,
+      tableConnectionMode,
+      tableFallbackNotice,
       tableStatusError,
       tableParticipant,
       tableRecentRolls,
@@ -2465,7 +2538,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rollTableInitiative,
       advanceTableTurn,
       clearTableCombat,
+      updateTableCombatEntry,
+      removeTableCombatEntry,
+      toggleTableCombatEntryHidden,
       broadcastTableScene,
+      clearTableScene,
+      toggleTableSceneClue,
       broadcastTableHandout,
       broadcastTableHorrorScene,
       broadcastTableInvestigationBoard,

@@ -12,6 +12,8 @@ import {
 
 export type TableConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 
+export type TableConnectionMode = 'realtime' | 'local_sim' | 'disconnected';
+
 export interface TableEventHandlers {
   onStatusChange?: (status: TableConnectionStatus, error?: string) => void;
   onRoomStateChange?: (state: VirtualTableRoomState) => void;
@@ -19,7 +21,7 @@ export interface TableEventHandlers {
   onHandoutReceived?: (handout: TableHandout) => void;
   onParticipantJoined?: (participant: TableParticipant) => void;
   onParticipantLeft?: (userId: string) => void;
-  onSceneBroadcast?: (scene: TableSceneBroadcast) => void;
+  onSceneBroadcast?: (scene: TableSceneBroadcast | null) => void;
   onHorrorSceneUpdated?: (horrorScene: HorrorSceneState | null) => void;
   onInvestigationBoardUpdated?: (board: InvestigationBoardState | null) => void;
   onTensionTimerUpdated?: (timer: TableTensionTimerState | null) => void;
@@ -42,7 +44,7 @@ export interface IVirtualTableConnector {
   updateParticipant(participant: TableParticipant): Promise<void>;
   updateCombat(combat: TableCombatState): Promise<void>;
   submitInitiative(entry: TableInitiativeItem): Promise<void>;
-  broadcastScene(scene: TableSceneBroadcast): Promise<void>;
+  broadcastScene(scene: TableSceneBroadcast | null): Promise<void>;
   broadcastHandout(handout: TableHandout): Promise<void>;
   broadcastHorrorScene?(horrorScene: HorrorSceneState | null): Promise<void>;
   broadcastInvestigationBoard?(board: InvestigationBoardState | null): Promise<void>;

@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BackHandler,
   FlatList,
   Modal,
   Platform,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -14,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
 import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { HorrorSceneState, InvestigationBoardState } from '../../types/compendium';
 import {
   canUserSeeHandout,
   canUserSeeRoll,
@@ -26,8 +29,13 @@ import {
 import { DEFAULT_LONG_PRESS_DELAY } from '../../types/recordPreview';
 import { confirmAction, showAlert } from '../../utils/alert';
 import { copyToClipboard } from '../../utils/clipboard';
+import { useWebEscapeClose } from '../../utils/webKeyboardShortcuts';
 import { TableExportModal } from '../../components/virtualTable/TableExportModal';
 import { AgentAvatar } from '../../components/AgentAvatar';
+import { MasterScreenModal } from '../../components/MasterScreenModal';
+import { HorrorSceneTrackerModal } from '../../components/HorrorSceneTrackerModal';
+import { InvestigationBoardModal } from '../../components/InvestigationBoardModal';
+import { TensionAndSoundModal } from '../../components/TensionAndSoundModal';
 import {
   getChaseStatusLabel,
   getEffectiveChaseDt,
@@ -54,6 +62,8 @@ export default function TableScreen() {
   const {
     virtualTable,
     tableStatus,
+    tableConnectionMode,
+    tableFallbackNotice,
     tableStatusError,
     tableParticipant,
     tableRecentRolls,
@@ -63,16 +73,26 @@ export default function TableScreen() {
     rollTableInitiative,
     advanceTableTurn,
     clearTableCombat,
+    updateTableCombatEntry,
+    removeTableCombatEntry,
+    toggleTableCombatEntryHidden,
     broadcastTableScene,
+    clearTableScene,
+    toggleTableSceneClue,
     broadcastTableHandout,
+    broadcastTableHorrorScene,
+    broadcastTableInvestigationBoard,
+    broadcastTableTensionTimer,
     setTableRoomLocked,
     kickTableParticipant,
+    updateAgentInTable,
     addMonsterToTableInitiative,
     saveTableConfig,
     tableConfig,
     characters,
     campaigns,
     activeCampaign,
+    upsertCampaign,
     rollSkillTest,
     rollFormula,
     userProfile,
@@ -103,7 +123,11 @@ export default function TableScreen() {
   // Rolador Rápido & Rolagens Secretas / Sussurro
   const [customFormulaInput, setCustomFormulaInput] = useState('1d20');
   const [secretRollMode, setSecretRollMode] = useState(false);
+  const [whisperTargetUserId, setWhisperTargetUserId] = useState<string>('master_only');
   const [onlySecretRollsFilter, setOnlySecretRollsFilter] = useState(false);
+
+  // Troca de Agente em Sala Conectada (SOL-MEL-004)
+  const [switchAgentModalVisible, setSwitchAgentModalVisible] = useState(false);
 
   // Envio Rápido de Handouts / Pistas (Mestre)
   const [handoutCategory, setHandoutCategory] = useState<TableHandoutCategory>('pista');
@@ -116,9 +140,54 @@ export default function TableScreen() {
   const [customMonsterName, setCustomMonsterName] = useState('');
   const [customMonsterInit, setCustomMonsterInit] = useState('12');
   const [customMonsterPV, setCustomMonsterPV] = useState('40');
+  const [customMonsterHidden, setCustomMonsterHidden] = useState(false);
+
+  // Menu "Ferramentas do Mestre" no VTT (SOL-MEL-006)
+  const [masterToolsModalVisible, setMasterToolsModalVisible] = useState(false);
+  const [vttMasterScreenVisible, setVttMasterScreenVisible] = useState(false);
+  const [vttTensionModalVisible, setVttTensionModalVisible] = useState(false);
+  const [vttHorrorModalVisible, setVttHorrorModalVisible] = useState(false);
+  const [vttBoardModalVisible, setVttBoardModalVisible] = useState(false);
+  const [sessionHorrorScene, setSessionHorrorScene] = useState<HorrorSceneState | undefined>(undefined);
+  const [sessionBoard, setSessionBoard] = useState<InvestigationBoardState | undefined>(undefined);
 
   // Modal de Exportação de Histórico de Sessão (Mestre)
   const [exportModalVisible, setExportModalVisible] = useState(false);
+
+  useWebEscapeClose(switchAgentModalVisible, () => setSwitchAgentModalVisible(false));
+  useWebEscapeClose(masterToolsModalVisible, () => setMasterToolsModalVisible(false));
+  useWebEscapeClose(addMonsterModalVisible, () => setAddMonsterModalVisible(false));
+  useWebEscapeClose(configModalVisible, () => setConfigModalVisible(false));
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const anyModalOpen =
+      switchAgentModalVisible ||
+      masterToolsModalVisible ||
+      addMonsterModalVisible ||
+      configModalVisible;
+    if (!anyModalOpen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (switchAgentModalVisible) {
+        setSwitchAgentModalVisible(false);
+        return true;
+      }
+      if (masterToolsModalVisible) {
+        setMasterToolsModalVisible(false);
+        return true;
+      }
+      if (addMonsterModalVisible) {
+        setAddMonsterModalVisible(false);
+        return true;
+      }
+      if (configModalVisible) {
+        setConfigModalVisible(false);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [switchAgentModalVisible, masterToolsModalVisible, addMonsterModalVisible, configModalVisible]);
 
   // Relógio local para contagem regressiva ao vivo do Timer de Tensão espelhado
   const [timerNowMs, setTimerNowMs] = useState<number>(() => Date.now());
@@ -165,6 +234,38 @@ export default function TableScreen() {
     if (!onlySecretRollsFilter) return tableRecentRolls;
     return tableRecentRolls.filter((r) => Boolean(r.isSecret || r.whisperToUserId));
   }, [tableRecentRolls, onlySecretRollsFilter]);
+
+  // Combatentes visíveis (Mestre vê todos, jogadores não veem `isHidden`)
+  const allCombatEntries = virtualTable?.combat.entries || [];
+  const activeTurnEntry = allCombatEntries[virtualTable?.combat.currentTurnIndex || 0];
+  const activeTurnEntryId = activeTurnEntry?.id;
+  const isCurrentTurnHiddenForPlayer = Boolean(
+    !isMaster && virtualTable?.combat.isActive && activeTurnEntry?.isHidden
+  );
+  const visibleCombatEntries = useMemo(
+    () => allCombatEntries.filter((e) => isMaster || !e.isHidden),
+    [allCombatEntries, isMaster]
+  );
+
+  // Destinatário de sussurro selecionado pelo Mestre (ou automático ao Mestre para jogadores)
+  const selectedWhisperTarget = useMemo(() => {
+    if (!secretRollMode) return undefined;
+    if (!isMaster) {
+      return virtualTable?.masterId
+        ? { userId: virtualTable.masterId, userName: virtualTable.masterName || 'Mestre' }
+        : undefined;
+    }
+    if (whisperTargetUserId === 'master_only') return undefined;
+    const p = participantsList.find((item) => item.userId === whisperTargetUserId);
+    if (!p) return undefined;
+    return {
+      userId: p.userId,
+      userName: p.agent?.name || p.userName,
+    };
+  }, [secretRollMode, isMaster, whisperTargetUserId, participantsList, virtualTable?.masterId, virtualTable?.masterName]);
+
+  const effectiveHorrorScene = linkedCampaign?.horrorScene || sessionHorrorScene;
+  const effectiveInvestigationBoard = linkedCampaign?.investigationBoard || sessionBoard;
 
   // Handlers de Conexão
   const handleJoinTable = async () => {
@@ -310,9 +411,11 @@ export default function TableScreen() {
       initiative: initNum,
       pvCurrent: pvNum,
       pvMax: pvNum,
+      isHidden: customMonsterHidden,
     });
 
     setCustomMonsterName('');
+    setCustomMonsterHidden(false);
     setAddMonsterModalVisible(false);
   };
 
@@ -381,11 +484,48 @@ export default function TableScreen() {
                   </Text>
                 </View>
               )}
+              {isConnected && tableConnectionMode !== 'disconnected' && (
+                <View
+                  style={[
+                    styles.securityHeaderBadge,
+                    tableConnectionMode === 'realtime'
+                      ? { borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.12)' }
+                      : { borderColor: '#F59E0B', backgroundColor: 'rgba(245,158,11,0.12)' },
+                  ]}
+                  testID="vtt-connection-mode-badge"
+                >
+                  <Ionicons
+                    name={tableConnectionMode === 'realtime' ? 'cloud-done-outline' : 'laptop-outline'}
+                    size={10}
+                    color={tableConnectionMode === 'realtime' ? '#10B981' : '#F59E0B'}
+                  />
+                  <Text
+                    style={[
+                      styles.securityHeaderBadgeText,
+                      { color: tableConnectionMode === 'realtime' ? '#10B981' : '#F59E0B' },
+                    ]}
+                  >
+                    {tableConnectionMode === 'realtime' ? 'Online (Realtime)' : 'Simulação Local'}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
 
           {/* Botões do Topo */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {isConnected && isMaster && (
+              <TouchableOpacity
+                style={[styles.iconBtn, { borderColor: '#F59E0B' }]}
+                onPress={() => setMasterToolsModalVisible(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Ferramentas do Mestre"
+                testID="vtt-master-tools-btn"
+              >
+                <Ionicons name="briefcase-outline" size={18} color="#F59E0B" />
+              </TouchableOpacity>
+            )}
+
             {isConnected && isMaster && (
               <TouchableOpacity
                 style={[styles.iconBtn, { borderColor: '#F59E0B' }]}
@@ -440,6 +580,12 @@ export default function TableScreen() {
           <View style={styles.errorBanner}>
             <Ionicons name="alert-circle-outline" size={14} color="#EF4444" />
             <Text style={styles.errorText}>{tableStatusError}</Text>
+          </View>
+        )}
+        {isConnected && tableFallbackNotice && (
+          <View style={styles.fallbackNoticeBanner} testID="vtt-fallback-notice-banner">
+            <Ionicons name="warning-outline" size={14} color="#F59E0B" />
+            <Text style={styles.fallbackNoticeText}>{tableFallbackNotice}</Text>
           </View>
         )}
       </View>
@@ -758,9 +904,23 @@ export default function TableScreen() {
 
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Visão Geral dos Agentes</Text>
-                <Text style={styles.sectionBadge}>
-                  {participantsList.filter((p) => p.isOnline).length} online
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <TouchableOpacity
+                    style={styles.switchAgentBtn}
+                    onPress={() => setSwitchAgentModalVisible(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Trocar agente na mesa"
+                    testID="vtt-switch-agent-btn"
+                  >
+                    <Ionicons name="swap-horizontal-outline" size={13} color={colors.primary} />
+                    <Text style={styles.switchAgentBtnText}>
+                      {tableParticipant?.agent ? 'Trocar Agente' : 'Vincular Agente'}
+                    </Text>
+                  </TouchableOpacity>
+                  <Text style={styles.sectionBadge}>
+                    {participantsList.filter((p) => p.isOnline).length} online
+                  </Text>
+                </View>
               </View>
 
               {participantsList.length === 0 ? (
@@ -1067,9 +1227,35 @@ export default function TableScreen() {
               {/* Trilha de Iniciativa */}
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Ordem de Iniciativa</Text>
+                <Text style={styles.combatSubtitle}>
+                  {visibleCombatEntries.length} visível(is)
+                </Text>
               </View>
 
-              {(!virtualTable?.combat.entries || virtualTable.combat.entries.length === 0) ? (
+              {isCurrentTurnHiddenForPlayer && (
+                <View
+                  testID="vtt-hidden-turn-banner"
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    marginBottom: 8,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: '#F59E0B',
+                    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                  }}
+                >
+                  <Ionicons name="eye-off-outline" size={16} color="#F59E0B" />
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', flex: 1 }}>
+                    Turno atual em andamento (oculto pelo Mestre).
+                  </Text>
+                </View>
+              )}
+
+              {visibleCombatEntries.length === 0 ? (
                 <View style={styles.emptyInitContainer}>
                   <Ionicons name="hourglass-outline" size={32} color={colors.textMuted} />
                   <Text style={styles.emptyInitText}>
@@ -1077,8 +1263,8 @@ export default function TableScreen() {
                   </Text>
                 </View>
               ) : (
-                virtualTable.combat.entries.map((entry, index) => {
-                  const isCurrentTurn = index === (virtualTable.combat.currentTurnIndex || 0);
+                visibleCombatEntries.map((entry, index) => {
+                  const isCurrentTurn = entry.id === activeTurnEntryId;
                   const isMonster = entry.type === 'monster';
                   const openInitPreview = () =>
                     openRecordPreview({
@@ -1107,6 +1293,7 @@ export default function TableScreen() {
                         styles.initCard,
                         isCurrentTurn && styles.initCardActive,
                         isMonster && styles.initCardMonster,
+                        entry.isHidden && styles.initCardHidden,
                       ]}
                       activeOpacity={0.9}
                       delayLongPress={DEFAULT_LONG_PRESS_DELAY}
@@ -1118,7 +1305,7 @@ export default function TableScreen() {
                       </View>
 
                       <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <Ionicons
                             name={isMonster ? 'skull' : 'person'}
                             size={16}
@@ -1130,12 +1317,67 @@ export default function TableScreen() {
                               <Text style={styles.activeTurnText}>TURNO ATUAL</Text>
                             </View>
                           )}
+                          {isMaster && entry.isHidden && (
+                            <View style={styles.hiddenCombatTag} testID={`vtt-combat-hidden-badge-${entry.id}`}>
+                              <Text style={styles.hiddenCombatTagText}>OCULTO</Text>
+                            </View>
+                          )}
                         </View>
 
                         {entry.pvMax !== undefined && (
-                          <Text style={styles.initPVSub}>
+                          <Text style={styles.initPVSub} testID={`vtt-combat-pv-text-${entry.id}`}>
                             PV: {entry.pvCurrent ?? entry.pvMax}/{entry.pvMax}
                           </Text>
+                        )}
+
+                        {isMaster && (
+                          <View style={styles.combatMasterRow}>
+                            {entry.pvMax !== undefined && (
+                              <>
+                                {([-5, -1, 1, 5] as const).map((delta) => (
+                                  <TouchableOpacity
+                                    key={delta}
+                                    style={[
+                                      styles.combatMiniBtn,
+                                      delta < 0 ? styles.combatMiniBtnDmg : styles.combatMiniBtnHeal,
+                                    ]}
+                                    onPress={() =>
+                                      updateTableCombatEntry(entry.id, {
+                                        pvCurrent: Math.max(0, (entry.pvCurrent ?? entry.pvMax ?? 0) + delta),
+                                      })
+                                    }
+                                    testID={`vtt-combat-pv-${delta < 0 ? `minus${Math.abs(delta)}` : `plus${delta}`}-${entry.id}`}
+                                  >
+                                    <Text style={styles.combatMiniBtnText}>
+                                      {delta > 0 ? `+${delta}` : String(delta)}
+                                    </Text>
+                                  </TouchableOpacity>
+                                ))}
+                              </>
+                            )}
+                            <TouchableOpacity
+                              style={styles.combatMiniBtn}
+                              onPress={() => toggleTableCombatEntryHidden(entry.id)}
+                              accessibilityRole="button"
+                              accessibilityLabel={entry.isHidden ? `Revelar ${entry.name}` : `Ocultar ${entry.name}`}
+                              testID={`vtt-combat-toggle-hidden-${entry.id}`}
+                            >
+                              <Ionicons
+                                name={entry.isHidden ? 'eye-outline' : 'eye-off-outline'}
+                                size={13}
+                                color={entry.isHidden ? '#F59E0B' : colors.textSecondary}
+                              />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[styles.combatMiniBtn, styles.combatMiniBtnDanger]}
+                              onPress={() => removeTableCombatEntry(entry.id)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Remover ${entry.name}`}
+                              testID={`vtt-combat-remove-${entry.id}`}
+                            >
+                              <Ionicons name="trash-outline" size={13} color="#EF4444" />
+                            </TouchableOpacity>
+                          </View>
                         )}
                       </View>
 
@@ -1338,13 +1580,69 @@ export default function TableScreen() {
                   >
                     {isMaster
                       ? secretRollMode
-                        ? 'Modo Secreto ATIVO (Só o Mestre vê)'
+                        ? selectedWhisperTarget
+                          ? `Sussurro ATIVO ➔ ${selectedWhisperTarget.userName}`
+                          : 'Modo Secreto ATIVO (Só o Mestre vê)'
                         : 'Rolagem Secreta (Só Mestre)'
                       : secretRollMode
                       ? 'Sussurro ATIVO (Só você e o Mestre veem)'
                       : 'Sussurrar ao Mestre'}
                   </Text>
                 </TouchableOpacity>
+
+                {secretRollMode && isMaster && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={{ maxHeight: 32 }}
+                    testID="vtt-whisper-target-bar"
+                  >
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                      <TouchableOpacity
+                        style={[
+                          styles.handoutTargetPill,
+                          whisperTargetUserId === 'master_only' && styles.handoutTargetPillActive,
+                        ]}
+                        onPress={() => setWhisperTargetUserId('master_only')}
+                        testID="vtt-whisper-target-master"
+                      >
+                        <Text
+                          style={[
+                            styles.handoutTargetText,
+                            whisperTargetUserId === 'master_only' && { color: '#FFF' },
+                          ]}
+                        >
+                          Só Mestre
+                        </Text>
+                      </TouchableOpacity>
+                      {participantsList
+                        .filter((p) => p.userId !== tableParticipant?.userId)
+                        .map((p) => {
+                          const isSel = whisperTargetUserId === p.userId;
+                          return (
+                            <TouchableOpacity
+                              key={p.userId}
+                              style={[
+                                styles.handoutTargetPill,
+                                isSel && styles.handoutTargetPillActive,
+                              ]}
+                              onPress={() => setWhisperTargetUserId(p.userId)}
+                              testID={`vtt-whisper-target-${p.userId}`}
+                            >
+                              <Text
+                                style={[
+                                  styles.handoutTargetText,
+                                  isSel && { color: '#FFF' },
+                                ]}
+                              >
+                                {p.agent?.name || p.userName}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                    </View>
+                  </ScrollView>
+                )}
 
                 <View style={styles.quickDiceRow}>
                   {['1d20', '1d4', '1d6', '1d8', '1d10', '1d12', '1d100'].map((die) => (
@@ -1354,10 +1652,8 @@ export default function TableScreen() {
                       onPress={() =>
                         rollFormula(die, `Rolagem rápida de ${die}`, undefined, {
                           isSecret: secretRollMode,
-                          whisperToUserId:
-                            !isMaster && secretRollMode ? virtualTable?.masterId : undefined,
-                          whisperToName:
-                            !isMaster && secretRollMode ? virtualTable?.masterName : undefined,
+                          whisperToUserId: selectedWhisperTarget?.userId,
+                          whisperToName: selectedWhisperTarget?.userName,
                         })
                       }
                     >
@@ -1387,10 +1683,8 @@ export default function TableScreen() {
                           undefined,
                           {
                             isSecret: secretRollMode,
-                            whisperToUserId:
-                              !isMaster && secretRollMode ? virtualTable?.masterId : undefined,
-                            whisperToName:
-                              !isMaster && secretRollMode ? virtualTable?.masterName : undefined,
+                            whisperToUserId: selectedWhisperTarget?.userId,
+                            whisperToName: selectedWhisperTarget?.userName,
                           }
                         );
                       }
@@ -1746,7 +2040,19 @@ export default function TableScreen() {
                 <View style={styles.sceneCard}>
                   <View style={styles.sceneHeader}>
                     <Ionicons name="eye" size={20} color="#8B5CF6" />
-                    <Text style={styles.sceneTitle}>{virtualTable.activeScene.title}</Text>
+                    <Text style={[styles.sceneTitle, { flex: 1 }]}>{virtualTable.activeScene.title}</Text>
+                    {isMaster && (
+                      <TouchableOpacity
+                        style={styles.clearSceneBtn}
+                        onPress={() => clearTableScene()}
+                        accessibilityRole="button"
+                        accessibilityLabel="Limpar Cena Ativa"
+                        testID="vtt-clear-scene-btn"
+                      >
+                        <Ionicons name="close-circle-outline" size={14} color="#EF4444" />
+                        <Text style={styles.clearSceneBtnText}>Limpar Cena</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                   <Text style={styles.sceneSummary}>{virtualTable.activeScene.summary}</Text>
                   {virtualTable.activeScene.details && (
@@ -1769,8 +2075,24 @@ export default function TableScreen() {
                               !clue.isFound && { color: colors.textMuted, fontStyle: 'italic' },
                             ]}
                           >
-                            {clue.isFound ? clue.text : 'Pista oculta...'}
+                            {isMaster || clue.isFound ? clue.text : 'Pista oculta...'}
                           </Text>
+                          {isMaster && !clue.isFound && (
+                            <View style={styles.hiddenCombatTag}>
+                              <Text style={styles.hiddenCombatTagText}>OCULTA</Text>
+                            </View>
+                          )}
+                          {isMaster && (
+                            <TouchableOpacity
+                              style={styles.clueToggleBtn}
+                              onPress={() => toggleTableSceneClue(clue.id)}
+                              testID={`vtt-toggle-clue-${clue.id}`}
+                            >
+                              <Text style={styles.clueToggleBtnText}>
+                                {clue.isFound ? 'Ocultar' : 'Revelar'}
+                              </Text>
+                            </TouchableOpacity>
+                          )}
                         </View>
                       ))}
                     </View>
@@ -1966,6 +2288,52 @@ export default function TableScreen() {
               </View>
             </View>
 
+            <View style={styles.hiddenToggleRow}>
+              <Text style={styles.inputLabel}>Iniciar oculta dos jogadores</Text>
+              <Switch
+                value={customMonsterHidden}
+                onValueChange={setCustomMonsterHidden}
+                trackColor={{ false: colors.border, true: '#F59E0B' }}
+                thumbColor="#FFF"
+                testID="vtt-add-monster-hidden-toggle"
+              />
+            </View>
+
+            {linkedCampaign && linkedCampaign.monsters?.length > 0 && (
+              <View style={styles.campaignQuickShareBox}>
+                <Text style={styles.campaignQuickShareTitle}>
+                  Importar da Campanha ({linkedCampaign.title}):
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {linkedCampaign.monsters.map((m) => (
+                      <TouchableOpacity
+                        key={m.id}
+                        style={styles.campaignSceneChip}
+                        onPress={async () => {
+                          await addMonsterToTableInitiative({
+                            id: m.id,
+                            name: m.name,
+                            initiative: parseInt(customMonsterInit, 10) || 10,
+                            pvCurrent: m.pvCurrent,
+                            pvMax: m.pvMax,
+                            isHidden: customMonsterHidden,
+                          });
+                          setAddMonsterModalVisible(false);
+                        }}
+                        testID={`vtt-import-campaign-monster-${m.id}`}
+                      >
+                        <Ionicons name="skull-outline" size={12} color="#EF4444" />
+                        <Text style={styles.campaignSceneChipText}>
+                          {m.name} (PV {m.pvCurrent}/{m.pvMax})
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </ScrollView>
+              </View>
+            )}
+
             <View style={styles.modalBtnRow}>
               <TouchableOpacity
                 style={[styles.outlineBtn, { flex: 1 }]}
@@ -1987,6 +2355,282 @@ export default function TableScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Modal de Trocar Agente na Sala Conectada (SOL-MEL-004) */}
+      <Modal
+        visible={switchAgentModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSwitchAgentModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent} testID="vtt-switch-agent-modal">
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Trocar Agente na Mesa</Text>
+              <TouchableOpacity
+                onPress={() => setSwitchAgentModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar troca de agente"
+                testID="vtt-switch-agent-close"
+              >
+                <Ionicons name="close" size={22} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalDesc}>
+              Escolha qual ficha representar na sala atual ou entre em modo Espectador sem sair da mesa.
+            </Text>
+
+            <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 8 }}>
+              <TouchableOpacity
+                style={[
+                  styles.switchAgentOption,
+                  !tableParticipant?.agent && styles.switchAgentOptionActive,
+                ]}
+                onPress={async () => {
+                  await updateAgentInTable(null);
+                  setSwitchAgentModalVisible(false);
+                }}
+                testID="vtt-switch-agent-none"
+              >
+                <Ionicons name="eye-outline" size={18} color={!tableParticipant?.agent ? '#FFF' : colors.textSecondary} />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      styles.switchAgentOptionTitle,
+                      !tableParticipant?.agent && { color: '#FFF' },
+                    ]}
+                  >
+                    Sem Ficha (Espectador)
+                  </Text>
+                  <Text
+                    style={[
+                      styles.switchAgentOptionSub,
+                      !tableParticipant?.agent && { color: 'rgba(255,255,255,0.8)' },
+                    ]}
+                  >
+                    Acompanha a mesa sem ficha de agente vinculada
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              {characters.map((char) => {
+                const isSelected = tableParticipant?.agent?.id === char.id;
+                return (
+                  <TouchableOpacity
+                    key={char.id}
+                    style={[
+                      styles.switchAgentOption,
+                      isSelected && styles.switchAgentOptionActive,
+                    ]}
+                    onPress={async () => {
+                      await updateAgentInTable(char);
+                      setSwitchAgentModalVisible(false);
+                    }}
+                    testID={`vtt-switch-agent-option-${char.id}`}
+                  >
+                    <Ionicons
+                      name="person"
+                      size={18}
+                      color={isSelected ? '#FFF' : colors.primary}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.switchAgentOptionTitle,
+                          isSelected && { color: '#FFF' },
+                        ]}
+                      >
+                        {char.name}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.switchAgentOptionSub,
+                          isSelected && { color: 'rgba(255,255,255,0.85)' },
+                        ]}
+                      >
+                        {char.classId || 'Agente'} • NEX {char.nex}% • PV {char.pvCurrent}/{char.pvMax}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal: Menu "Ferramentas do Mestre" (SOL-MEL-006) */}
+      <Modal
+        visible={masterToolsModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMasterToolsModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent} testID="vtt-master-tools-modal">
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Ferramentas do Mestre</Text>
+              <TouchableOpacity
+                onPress={() => setMasterToolsModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar ferramentas do mestre"
+                testID="vtt-master-tools-close"
+              >
+                <Ionicons name="close" size={22} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalDesc}>
+              Atalhos rápidos para comandar a sessão sem sair da Mesa Virtual.
+            </Text>
+
+            <View style={{ gap: 8 }}>
+              <TouchableOpacity
+                style={styles.masterToolItem}
+                onPress={() => {
+                  setMasterToolsModalVisible(false);
+                  setVttMasterScreenVisible(true);
+                }}
+                testID="vtt-tool-master-screen"
+              >
+                <Ionicons name="shield-half-outline" size={20} color="#F59E0B" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.masterToolTitle}>Escudo do Mestre (Offline)</Text>
+                  <Text style={styles.masterToolSub}>Tabelas rápidas de regras, condições, manobras e CDs</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.masterToolItem}
+                onPress={() => {
+                  setMasterToolsModalVisible(false);
+                  setVttTensionModalVisible(true);
+                }}
+                testID="vtt-tool-tension-sound"
+              >
+                <Ionicons name="timer-outline" size={20} color="#EF4444" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.masterToolTitle}>Timer de Tensão & Mesa de Som</Text>
+                  <Text style={styles.masterToolSub}>Contagem regressiva espelhada na mesa e efeitos sonoros</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.masterToolItem}
+                onPress={() => {
+                  setMasterToolsModalVisible(false);
+                  setVttHorrorModalVisible(true);
+                }}
+                testID="vtt-tool-horror-scene"
+              >
+                <Ionicons name="footsteps-outline" size={20} color="#A855F7" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.masterToolTitle}>Cena de Horror (SH)</Text>
+                  <Text style={styles.masterToolSub}>Perseguição ou Furtividade espelhadas aos jogadores</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.masterToolItem}
+                onPress={() => {
+                  setMasterToolsModalVisible(false);
+                  setVttBoardModalVisible(true);
+                }}
+                testID="vtt-tool-investigation-board"
+              >
+                <Ionicons name="git-network-outline" size={20} color="#38BDF8" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.masterToolTitle}>Mural de Investigação</Text>
+                  <Text style={styles.masterToolSub}>Pistas conectadas e espelhamento seguro (sem segredos)</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.masterToolItem}
+                onPress={() => {
+                  setMasterToolsModalVisible(false);
+                  setActiveTab('combat');
+                  setAddMonsterModalVisible(true);
+                }}
+                testID="vtt-tool-import-threats"
+              >
+                <Ionicons name="skull-outline" size={20} color="#EF4444" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.masterToolTitle}>Importar Ameaça ao Combate</Text>
+                  <Text style={styles.masterToolSub}>
+                    {linkedCampaign
+                      ? `Campanha: ${linkedCampaign.title} (${linkedCampaign.monsters?.length || 0} ameaças)`
+                      : 'Adicionar criatura rápida ou importar de campanha'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modais Auxiliares do Mestre acessíveis pela Mesa Virtual */}
+      <MasterScreenModal
+        visible={vttMasterScreenVisible}
+        onClose={() => setVttMasterScreenVisible(false)}
+      />
+
+      <TensionAndSoundModal
+        visible={vttTensionModalVisible}
+        onClose={() => setVttTensionModalVisible(false)}
+        isVttConnected={isConnected}
+        onMirrorTimerToVtt={async (timer) => {
+          await broadcastTableTensionTimer(timer);
+        }}
+      />
+
+      <HorrorSceneTrackerModal
+        visible={vttHorrorModalVisible}
+        onClose={() => setVttHorrorModalVisible(false)}
+        scene={effectiveHorrorScene}
+        campaignAgents={linkedCampaign?.agents || []}
+        isVttConnected={isConnected}
+        onSaveScene={async (nextScene) => {
+          setSessionHorrorScene(nextScene);
+          if (linkedCampaign) {
+            await upsertCampaign({
+              ...linkedCampaign,
+              horrorScene: nextScene,
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        }}
+        onMirrorToVtt={async (sceneToMirror) => {
+          await broadcastTableHorrorScene(sceneToMirror);
+        }}
+      />
+
+      <InvestigationBoardModal
+        visible={vttBoardModalVisible}
+        onClose={() => setVttBoardModalVisible(false)}
+        board={effectiveInvestigationBoard}
+        campaignScenes={linkedCampaign?.stories || []}
+        isVttConnected={isConnected}
+        onSaveBoard={async (nextBoard) => {
+          setSessionBoard(nextBoard);
+          if (linkedCampaign) {
+            await upsertCampaign({
+              ...linkedCampaign,
+              investigationBoard: nextBoard,
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        }}
+        onMirrorToVtt={async (boardForPlayers) => {
+          await broadcastTableInvestigationBoard(boardForPlayers);
+        }}
+      />
 
       {/* Modal de Exportação do Histórico de Sessão */}
       <TableExportModal
@@ -2988,5 +3632,170 @@ const createStyles = (colors: ThemeColors) =>
     handoutMeta: {
       fontSize: 10,
       color: colors.textMuted,
+    },
+    fallbackNoticeBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 6,
+      backgroundColor: 'rgba(245, 158, 11, 0.14)',
+      borderWidth: 1,
+      borderColor: 'rgba(245, 158, 11, 0.45)',
+    },
+    fallbackNoticeText: {
+      flex: 1,
+      color: '#F59E0B',
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    switchAgentBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    switchAgentBtnText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    switchAgentOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      padding: 12,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    switchAgentOptionActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    switchAgentOptionTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    switchAgentOptionSub: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    initCardHidden: {
+      borderStyle: 'dashed',
+      borderColor: '#F59E0B',
+      opacity: 0.92,
+    },
+    hiddenCombatTag: {
+      backgroundColor: 'rgba(245, 158, 11, 0.18)',
+      borderWidth: 1,
+      borderColor: '#F59E0B',
+      borderRadius: 4,
+      paddingHorizontal: 5,
+      paddingVertical: 1,
+    },
+    hiddenCombatTagText: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#F59E0B',
+    },
+    combatMasterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 5,
+      marginTop: 6,
+    },
+    combatMiniBtn: {
+      paddingHorizontal: 7,
+      paddingVertical: 4,
+      borderRadius: 6,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    combatMiniBtnDmg: {
+      borderColor: 'rgba(239, 68, 68, 0.5)',
+      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    },
+    combatMiniBtnHeal: {
+      borderColor: 'rgba(16, 185, 129, 0.5)',
+      backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    },
+    combatMiniBtnDanger: {
+      borderColor: 'rgba(239, 68, 68, 0.5)',
+      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    },
+    combatMiniBtnText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    clearSceneBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(239, 68, 68, 0.4)',
+    },
+    clearSceneBtnText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#EF4444',
+    },
+    clueToggleBtn: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    clueToggleBtnText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    hiddenToggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+    },
+    masterToolItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      padding: 12,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    masterToolTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    masterToolSub: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginTop: 2,
     },
   });

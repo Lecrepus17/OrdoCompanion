@@ -211,6 +211,10 @@ export class LocalSimTableConnector implements IVirtualTableConnector {
       safeParticipant.role = 'player';
     }
 
+    if (this.currentParticipant?.userId === safeParticipant.userId) {
+      this.currentParticipant = safeParticipant;
+    }
+
     this.roomState = {
       ...this.roomState,
       participants: {
@@ -277,13 +281,13 @@ export class LocalSimTableConnector implements IVirtualTableConnector {
     });
   }
 
-  public async broadcastScene(scene: TableSceneBroadcast): Promise<void> {
+  public async broadcastScene(scene: TableSceneBroadcast | null): Promise<void> {
     if (!this.roomState || !this.currentParticipant) return;
     if (!isAuthorizedMasterEvent(this.roomState, this.currentParticipant.userId)) return;
 
     this.roomState = {
       ...this.roomState,
-      activeScene: scene,
+      activeScene: scene || undefined,
       updatedAt: new Date().toISOString(),
     };
 
@@ -665,9 +669,9 @@ export class LocalSimTableConnector implements IVirtualTableConnector {
       }
       case 'BROADCAST_SCENE': {
         if (!isAuthorizedMasterEvent(this.roomState, data.senderId)) return;
-        const s: TableSceneBroadcast = data.scene;
-        if (s) {
-          this.roomState.activeScene = s;
+        const s = data.scene as TableSceneBroadcast | null | undefined;
+        if (s !== undefined) {
+          this.roomState.activeScene = s || undefined;
           this.handlers.onSceneBroadcast?.(s);
           this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
         }

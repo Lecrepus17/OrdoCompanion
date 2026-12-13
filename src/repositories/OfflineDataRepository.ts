@@ -23,10 +23,12 @@ import {
   DEFAULT_HIDDEN_TABS,
 } from '../types/compendium';
 import { isLegacyDefaultNavigationConfig } from '../utils/tabNavigation';
+import { generateUniqueUserId, isLegacySharedUserId } from '../utils/userIdentity';
 import { IDataRepository } from './IDataRepository';
 import { localPdfStorage } from '../services/pdf/PdfAccessService';
 import { curatedPackStorage } from '../services/pdf/CuratedBookPackService';
 import { clearAllSecureItems } from '../utils/secureStorage';
+import { SUPPORT_PRIVACY_CONSENT_KEY } from '../services/support/SupportService';
 import {
   CORE_COMPENDIUM_SEED,
   registerRuntimePackEntities,
@@ -296,6 +298,24 @@ export class OfflineDataRepository implements IDataRepository {
               hiddenTabs: [...DEFAULT_HIDDEN_TABS],
             };
           }
+        } catch {}
+      } else {
+        this.userProfile = {
+          ...DEFAULT_USER_PROFILE,
+          navigationConfig: {
+            pinnedTabs: [...DEFAULT_PINNED_TABS],
+            hiddenTabs: [...DEFAULT_HIDDEN_TABS],
+          },
+        };
+      }
+
+      if (isLegacySharedUserId(this.userProfile.id)) {
+        this.userProfile = {
+          ...this.userProfile,
+          id: generateUniqueUserId(),
+        };
+        try {
+          await AsyncStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(this.userProfile));
         } catch {}
       }
 
@@ -1527,8 +1547,14 @@ export class OfflineDataRepository implements IDataRepository {
   }
 
   async saveUserProfile(profile: UserProfile): Promise<void> {
+    const safeId = !isLegacySharedUserId(profile.id)
+      ? profile.id
+      : !isLegacySharedUserId(this.userProfile.id)
+      ? this.userProfile.id
+      : generateUniqueUserId();
     this.userProfile = {
       ...profile,
+      id: safeId,
       updatedAt: new Date().toISOString(),
     };
     await AsyncStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(this.userProfile));
@@ -1728,7 +1754,10 @@ export class OfflineDataRepository implements IDataRepository {
    * a base de regras estática para que o app continue funcional (LGPD Art. 18, VI).
    */
   async clearAllLocalData(): Promise<void> {
-    const keysToRemove = new Set<string>(Object.values(STORAGE_KEYS));
+    const keysToRemove = new Set<string>([
+      ...Object.values(STORAGE_KEYS),
+      SUPPORT_PRIVACY_CONSENT_KEY,
+    ]);
 
     try {
       if (typeof AsyncStorage.getAllKeys === 'function') {

@@ -130,90 +130,63 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
       this.channel
         .on('presence', { event: 'sync' }, () => {
           if (!this.channel || !this.roomState) return;
-          const presenceState = this.channel.presenceState<{ participant: TableParticipant }>();
-          const updatedParticipants: Record<string, TableParticipant> = {
-            ...this.roomState.participants,
-          };
-
-          Object.keys(presenceState).forEach((key) => {
-            const list = presenceState[key];
-            if (list && list.length > 0) {
-              const rawP = list[0].participant;
-              if (rawP) {
-                if (this.roomState?.kickedUserIds?.includes(rawP.userId)) return;
-                if (this.roomState?.isLocked && !updatedParticipants[rawP.userId]) return;
-                if (
-                  (this.roomState?.hasPin || this.roomState?.pinHash) &&
-                  !updatedParticipants[rawP.userId] &&
-                  isAuthorizedMasterEvent(this.roomState, this.currentParticipant?.userId) &&
-                  rawP.joinPinHash !== this.roomState?.pinHash
-                ) {
-                  return;
-                }
-                const { joinPinHash: _d, ...p } = rawP;
-                if (p.role === 'master' && this.roomState?.masterId && p.userId !== this.roomState.masterId) {
-                  p.role = 'player';
-                }
-                updatedParticipants[p.userId] = { ...p, isOnline: true };
-              }
-            }
-          });
-
-          this.roomState.participants = updatedParticipants;
-          this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
+          const presenceState = this.channel.presenceState<{ participant?: TableParticipant }>();
+          this.processPresenceSync(presenceState);
         })
         .on('presence', { event: 'join' }, ({ newPresences }) => {
           if (!this.roomState) return;
-          const joined = newPresences?.[0]?.participant as TableParticipant | undefined;
-          if (!joined) return;
+          const list = Array.isArray(newPresences) ? newPresences : [];
+          for (const item of list) {
+            const joined = item?.participant as TableParticipant | undefined;
+            if (!joined || !joined.userId) continue;
 
-          if (isAuthorizedMasterEvent(this.roomState, this.currentParticipant?.userId)) {
-            if (this.roomState.kickedUserIds?.includes(joined.userId)) {
-              void this.sendKickBroadcast(joined.userId, 'Você foi removido desta mesa pelo Mestre.');
-              return;
+            if (isAuthorizedMasterEvent(this.roomState, this.currentParticipant?.userId)) {
+              if (this.roomState.kickedUserIds?.includes(joined.userId)) {
+                void this.sendKickBroadcast(joined.userId, 'Você foi removido desta mesa pelo Mestre.');
+                continue;
+              }
+              if (this.roomState.isLocked && !this.roomState.participants[joined.userId]) {
+                void this.sendKickBroadcast(
+                  joined.userId,
+                  'Sala travada pelo Mestre. Novos ingressos estão bloqueados.'
+                );
+                continue;
+              }
+              if (
+                (this.roomState.hasPin || this.roomState.pinHash) &&
+                joined.joinPinHash !== this.roomState.pinHash
+              ) {
+                void this.sendKickBroadcast(
+                  joined.userId,
+                  'PIN de acesso incorreto ou não informado.'
+                );
+                continue;
+              }
             }
-            if (this.roomState.isLocked && !this.roomState.participants[joined.userId]) {
-              void this.sendKickBroadcast(
-                joined.userId,
-                'Sala travada pelo Mestre. Novos ingressos estão bloqueados.'
-              );
-              return;
+
+            const { joinPinHash: _d, ...cleanJoined } = joined;
+            if (cleanJoined.role === 'master' && this.roomState.masterId && cleanJoined.userId !== this.roomState.masterId) {
+              cleanJoined.role = 'player';
             }
-            if (
-              (this.roomState.hasPin || this.roomState.pinHash) &&
-              joined.joinPinHash !== this.roomState.pinHash
-            ) {
-              void this.sendKickBroadcast(
-                joined.userId,
-                'PIN de acesso incorreto ou não informado.'
-              );
-              return;
+
+            this.roomState.participants[cleanJoined.userId] = { ...cleanJoined, isOnline: true };
+            this.handlers.onParticipantJoined?.(cleanJoined);
+            this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
+
+            // Se eu sou o Mestre, envio o estado completo sanitizado para o jogador recém-chegado
+            if (isAuthorizedMasterEvent(this.roomState, this.currentParticipant?.userId)) {
+              void this.syncFullRoomState(this.roomState);
             }
-          }
-
-          const { joinPinHash: _d, ...cleanJoined } = joined;
-          if (cleanJoined.role === 'master' && this.roomState.masterId && cleanJoined.userId !== this.roomState.masterId) {
-            cleanJoined.role = 'player';
-          }
-
-          this.roomState.participants[cleanJoined.userId] = { ...cleanJoined, isOnline: true };
-          this.handlers.onParticipantJoined?.(cleanJoined);
-          this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
-
-          // Se eu sou o Mestre, envio o estado completo sanitizado para o jogador recém-chegado
-          if (isAuthorizedMasterEvent(this.roomState, this.currentParticipant?.userId)) {
-            void this.syncFullRoomState(this.roomState);
           }
         })
         .on('presence', { event: 'leave' }, ({ key, leftPresences }) => {
           if (!this.roomState) return;
-          const left = leftPresences?.[0]?.participant as TableParticipant;
-          const uid = left?.userId || key;
-          if (this.roomState.participants[uid]) {
-            this.roomState.participants[uid].isOnline = false;
-            this.handlers.onParticipantLeft?.(uid);
-            this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
-          }
+          const activePresenceState = this.channel?.presenceState?.<{ participant?: TableParticipant }>();
+          this.processPresenceLeave(
+            key,
+            leftPresences as Array<{ participant?: TableParticipant }>,
+            activePresenceState
+          );
         });
 
       // 2. Escuta eventos de Broadcast em tempo real
@@ -300,6 +273,107 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
   }
 
   /**
+   * Processa o snapshot de Presence do Supabase iterando todas as entradas por chave
+   * e marcando como offline (`isOnline: false`) participantes que saíram da presença.
+   */
+  public processPresenceSync(
+    presenceState: Record<string, Array<{ participant?: TableParticipant }>>
+  ): void {
+    if (!this.roomState) return;
+    const updatedParticipants: Record<string, TableParticipant> = {
+      ...this.roomState.participants,
+    };
+    const onlineUserIds = new Set<string>();
+
+    Object.keys(presenceState || {}).forEach((key) => {
+      const list = presenceState[key];
+      if (!Array.isArray(list)) return;
+      for (const item of list) {
+        const rawP = item?.participant;
+        if (!rawP || !rawP.userId) continue;
+        if (this.roomState?.kickedUserIds?.includes(rawP.userId)) continue;
+        if (this.roomState?.isLocked && !updatedParticipants[rawP.userId]) continue;
+        if (
+          (this.roomState?.hasPin || this.roomState?.pinHash) &&
+          !updatedParticipants[rawP.userId] &&
+          isAuthorizedMasterEvent(this.roomState, this.currentParticipant?.userId) &&
+          rawP.joinPinHash !== this.roomState?.pinHash
+        ) {
+          continue;
+        }
+        const { joinPinHash: _d, ...p } = rawP;
+        if (p.role === 'master' && this.roomState?.masterId && p.userId !== this.roomState.masterId) {
+          p.role = 'player';
+        }
+        updatedParticipants[p.userId] = { ...p, isOnline: true };
+        onlineUserIds.add(p.userId);
+      }
+    });
+
+    // Marca participantes ausentes do snapshot como offline (preservando o próprio usuário local conectado)
+    Object.keys(updatedParticipants).forEach((uid) => {
+      if (!onlineUserIds.has(uid) && uid !== this.currentParticipant?.userId) {
+        updatedParticipants[uid] = { ...updatedParticipants[uid], isOnline: false };
+      }
+    });
+
+    this.roomState.participants = updatedParticipants;
+    this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
+  }
+
+  /**
+   * Processa saída de presença iterando todas as entradas em `leftPresences`
+   * e confirmando que o usuário não possui outra aba/dispositivo ativo antes de marcá-lo offline.
+   */
+  public processPresenceLeave(
+    key: string,
+    leftPresences?: Array<{ participant?: TableParticipant }>,
+    activePresenceState?: Record<string, Array<{ participant?: TableParticipant }>>
+  ): void {
+    if (!this.roomState) return;
+    const leftUserIds = new Set<string>();
+    if (Array.isArray(leftPresences) && leftPresences.length > 0) {
+      for (const item of leftPresences) {
+        if (item?.participant?.userId) {
+          leftUserIds.add(item.participant.userId);
+        }
+      }
+    }
+    if (leftUserIds.size === 0 && key) {
+      leftUserIds.add(key);
+    }
+
+    const stillOnlineIds = new Set<string>();
+    if (activePresenceState) {
+      Object.keys(activePresenceState).forEach((k) => {
+        const list = activePresenceState[k];
+        if (!Array.isArray(list)) return;
+        for (const item of list) {
+          if (item?.participant?.userId) {
+            stillOnlineIds.add(item.participant.userId);
+          }
+        }
+      });
+    }
+
+    let changed = false;
+    for (const uid of leftUserIds) {
+      if (!stillOnlineIds.has(uid) && this.roomState.participants[uid]) {
+        this.roomState.participants[uid] = {
+          ...this.roomState.participants[uid],
+          isOnline: false,
+        };
+        this.handlers.onParticipantLeft?.(uid);
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
+    }
+  }
+
+  /**
    * Processa e valida eventos de broadcast recebidos (incluindo autorização estrita por masterId).
    * Exposto também para auditoria em testes unitários.
    */
@@ -366,10 +440,15 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
       }
       case 'BROADCAST_SCENE': {
         const senderId: string | undefined = payload.senderId;
-        const scene = (payload.scene || (senderId ? undefined : payload)) as TableSceneBroadcast | undefined;
+        const scene =
+          payload.scene !== undefined
+            ? (payload.scene as TableSceneBroadcast | null)
+            : senderId
+            ? undefined
+            : (payload as TableSceneBroadcast);
         if (!isAuthorizedMasterEvent(this.roomState, senderId)) return false;
-        if (!scene) return false;
-        this.roomState.activeScene = scene;
+        if (scene === undefined) return false;
+        this.roomState.activeScene = scene || undefined;
         this.handlers.onSceneBroadcast?.(scene);
         this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
         return true;
@@ -549,6 +628,10 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
       safeParticipant.role = 'player';
     }
 
+    if (this.currentParticipant?.userId === safeParticipant.userId) {
+      this.currentParticipant = safeParticipant;
+    }
+
     this.roomState = {
       ...this.roomState,
       participants: {
@@ -630,13 +713,13 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
     }
   }
 
-  public async broadcastScene(scene: TableSceneBroadcast): Promise<void> {
+  public async broadcastScene(scene: TableSceneBroadcast | null): Promise<void> {
     if (!this.roomState || !this.currentParticipant) return;
     if (!isAuthorizedMasterEvent(this.roomState, this.currentParticipant.userId)) return;
 
     this.roomState = {
       ...this.roomState,
-      activeScene: scene,
+      activeScene: scene || undefined,
       updatedAt: new Date().toISOString(),
     };
 

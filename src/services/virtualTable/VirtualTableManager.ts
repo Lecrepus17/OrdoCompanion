@@ -20,6 +20,7 @@ import { CharacterSheet, HorrorSceneState, InvestigationBoardState } from '../..
 import { validateAvatarDataUri } from '../../utils/agentAvatar';
 import {
   IVirtualTableConnector,
+  TableConnectionMode,
   TableConnectionStatus,
   TableEventHandlers,
 } from './IVirtualTableConnector';
@@ -49,6 +50,8 @@ export class VirtualTableManager {
   private currentRoomState: VirtualTableRoomState | null = null;
   private currentParticipant: TableParticipant | null = null;
   private connectionStatus: TableConnectionStatus = 'disconnected';
+  private connectionMode: TableConnectionMode = 'disconnected';
+  private fallbackNotice: string | undefined = undefined;
   private config: VirtualTableRoomConfig = {};
   private listeners: Set<(state: VirtualTableRoomState | null) => void> = new Set();
   private statusListeners: Set<(status: TableConnectionStatus, error?: string) => void> = new Set();
@@ -90,6 +93,14 @@ export class VirtualTableManager {
 
   public getStatus(): TableConnectionStatus {
     return this.connectionStatus;
+  }
+
+  public getConnectionMode(): TableConnectionMode {
+    return this.connectionMode;
+  }
+
+  public getFallbackNotice(): string | undefined {
+    return this.fallbackNotice;
   }
 
   public getRoomState(): VirtualTableRoomState | null {
@@ -224,6 +235,8 @@ export class VirtualTableManager {
     this.lastSyncedAvatars.clear();
     this.currentRoomState = null;
     this.currentParticipant = null;
+    this.connectionMode = 'disconnected';
+    this.fallbackNotice = undefined;
     this.updateStatus('disconnected');
     this.notifyState();
   }
@@ -237,14 +250,28 @@ export class VirtualTableManager {
   }
 
   /**
-   * Atualiza os dados do agente na mesa (PV, PE, Sanidade, Condições).
-   * Sincroniza retrato separadamente somente se houver alteração real.
+   * Atualiza os dados do agente na mesa (PV, PE, Sanidade, Condições) ou troca de ficha/espectador (`null`).
+   * Clona `currentParticipant` de forma imutável e sincroniza retrato somente quando houver alteração real.
    */
-  public async updateAgent(sheet: CharacterSheet): Promise<void> {
+  public async updateAgent(sheet: CharacterSheet | null): Promise<void> {
     if (!this.connector || !this.currentParticipant) return;
-    this.currentParticipant.agent = snapshotFromSheet(sheet);
-    await this.connector.updateParticipant(this.currentParticipant);
-    await this.syncAvatarIfChanged(sheet.id, sheet.avatarUri);
+    const nextRole: TableRole =
+      this.currentParticipant.role === 'master'
+        ? 'master'
+        : sheet
+        ? 'player'
+        : 'spectator';
+    const nextParticipant: TableParticipant = {
+      ...this.currentParticipant,
+      role: nextRole,
+      agent: sheet ? snapshotFromSheet(sheet) : undefined,
+      lastPing: Date.now(),
+    };
+    this.currentParticipant = nextParticipant;
+    await this.connector.updateParticipant(nextParticipant);
+    if (sheet) {
+      await this.syncAvatarIfChanged(sheet.id, sheet.avatarUri);
+    }
   }
 
   private async syncAvatarIfChanged(agentId: string, avatarUri?: string): Promise<void> {
@@ -360,10 +387,105 @@ export class VirtualTableManager {
     await this.connector.updateCombat(combat);
   }
 
-  public async broadcastScene(scene: TableSceneBroadcast): Promise<void> {
+  public async updateCombatEntry(
+    entryId: string,
+    patch: Partial<Pick<TableInitiativeItem, 'pvCurrent' | 'pvMax' | 'initiative' | 'isHidden' | 'isDefeated' | 'notes'>>
+  ): Promise<void> {
+    if (!this.connector || !this.currentRoomState || !this.currentParticipant) return;
+    if (!isAuthorizedMasterEvent(this.currentRoomState, this.currentParticipant.userId)) return;
+
+    const entries = [...(this.currentRoomState.combat?.entries || [])];
+    const idx = entries.findIndex((e) => e.id === entryId);
+    if (idx < 0) return;
+
+    const current = entries[idx];
+    const nextPvCurrent =
+      patch.pvCurrent !== undefined ? Math.max(0, Math.round(patch.pvCurrent)) : current.pvCurrent;
+    const nextPvMax =
+      patch.pvMax !== undefined ? Math.max(1, Math.round(patch.pvMax)) : current.pvMax;
+    const nextIsDefeated =
+      patch.isDefeated !== undefined
+        ? patch.isDefeated
+        : nextPvCurrent !== undefined
+        ? nextPvCurrent <= 0
+        : current.isDefeated;
+
+    entries[idx] = {
+      ...current,
+      ...patch,
+      pvCurrent: nextPvCurrent,
+      pvMax: nextPvMax,
+      isDefeated: nextIsDefeated,
+    };
+
+    if (patch.initiative !== undefined) {
+      entries.sort((a, b) => b.initiative - a.initiative);
+    }
+
+    await this.connector.updateCombat({
+      ...this.currentRoomState.combat,
+      entries,
+    });
+  }
+
+  public async removeCombatEntry(entryId: string): Promise<void> {
+    if (!this.connector || !this.currentRoomState || !this.currentParticipant) return;
+    if (!isAuthorizedMasterEvent(this.currentRoomState, this.currentParticipant.userId)) return;
+
+    const oldEntries = this.currentRoomState.combat?.entries || [];
+    const removedIdx = oldEntries.findIndex((e) => e.id === entryId);
+    if (removedIdx < 0) return;
+
+    const entries = oldEntries.filter((e) => e.id !== entryId);
+    const prevTurn = this.currentRoomState.combat?.currentTurnIndex || 0;
+    let nextTurn = prevTurn;
+    if (entries.length === 0) {
+      nextTurn = 0;
+    } else if (removedIdx < prevTurn) {
+      nextTurn = Math.max(0, prevTurn - 1);
+    } else if (nextTurn >= entries.length) {
+      nextTurn = 0;
+    }
+
+    await this.connector.updateCombat({
+      ...this.currentRoomState.combat,
+      isActive: entries.length > 0 ? this.currentRoomState.combat.isActive : false,
+      currentTurnIndex: nextTurn,
+      entries,
+    });
+  }
+
+  public async toggleCombatEntryHidden(entryId: string): Promise<void> {
+    if (!this.connector || !this.currentRoomState || !this.currentParticipant) return;
+    if (!isAuthorizedMasterEvent(this.currentRoomState, this.currentParticipant.userId)) return;
+    const target = (this.currentRoomState.combat?.entries || []).find((e) => e.id === entryId);
+    if (!target) return;
+    await this.updateCombatEntry(entryId, { isHidden: !target.isHidden });
+  }
+
+  public async broadcastScene(scene: TableSceneBroadcast | null): Promise<void> {
     if (!this.connector || !this.currentRoomState || !this.currentParticipant) return;
     if (!isAuthorizedMasterEvent(this.currentRoomState, this.currentParticipant.userId)) return;
     await this.connector.broadcastScene(scene);
+  }
+
+  public async clearActiveScene(): Promise<void> {
+    await this.broadcastScene(null);
+  }
+
+  public async toggleSceneClueFound(clueId: string): Promise<void> {
+    if (!this.connector || !this.currentRoomState || !this.currentParticipant) return;
+    if (!isAuthorizedMasterEvent(this.currentRoomState, this.currentParticipant.userId)) return;
+    const activeScene = this.currentRoomState.activeScene;
+    if (!activeScene || !Array.isArray(activeScene.clues)) return;
+
+    const nextClues = activeScene.clues.map((clue) =>
+      clue.id === clueId ? { ...clue, isFound: !clue.isFound } : clue
+    );
+    await this.broadcastScene({
+      ...activeScene,
+      clues: nextClues,
+    });
   }
 
   public async broadcastHandout(handout: TableHandout): Promise<void> {
@@ -410,6 +532,8 @@ export class VirtualTableManager {
     initialData: Partial<VirtualTableRoomState>,
     forceLocalSim?: boolean
   ): Promise<{ connected: boolean; error?: string }> {
+    this.connectionMode = 'disconnected';
+    this.fallbackNotice = undefined;
     this.updateStatus('connecting');
 
     if (this.connector) {
@@ -463,7 +587,7 @@ export class VirtualTableManager {
         if (this.currentRoomState) {
           this.currentRoomState = {
             ...this.currentRoomState,
-            activeScene: scene,
+            activeScene: scene || undefined,
           };
           this.notifyState();
         }
@@ -510,6 +634,8 @@ export class VirtualTableManager {
         this.currentRoomState = null;
         this.currentParticipant = null;
         this.connector = null;
+        this.connectionMode = 'disconnected';
+        this.fallbackNotice = undefined;
         this.updateStatus('error', reason);
         this.notifyState();
       },
@@ -522,6 +648,8 @@ export class VirtualTableManager {
       if (isAccessDenialError(connectorErr)) {
         this.currentRoomState = null;
         this.currentParticipant = null;
+        this.connectionMode = 'disconnected';
+        this.fallbackNotice = undefined;
         this.updateStatus('error', connectorErr);
         this.notifyState();
         return { connected: false, error: connectorErr };
@@ -532,22 +660,39 @@ export class VirtualTableManager {
         this.connector = new LocalSimTableConnector();
         const simConnected = await this.connector.connect(roomId, participant, initialData, handlers);
         if (simConnected) {
+          this.connectionMode = 'local_sim';
+          this.fallbackNotice =
+            'Servidor Realtime indisponível no momento — operando em Simulação Local (somente neste aparelho).';
           this.updateStatus('connected');
           return { connected: true };
         }
         const simErr = this.connector.getLastError?.() || lastStatusError;
         this.currentRoomState = null;
         this.currentParticipant = null;
+        this.connectionMode = 'disconnected';
+        this.fallbackNotice = undefined;
         this.updateStatus('error', simErr || 'Não foi possível estabelecer conexão.');
         return { connected: false, error: simErr || 'Não foi possível estabelecer conexão.' };
       }
 
       this.currentRoomState = null;
       this.currentParticipant = null;
+      this.connectionMode = 'disconnected';
+      this.fallbackNotice = undefined;
       this.updateStatus('error', connectorErr || 'Não foi possível estabelecer conexão.');
       return { connected: false, error: connectorErr || 'Não foi possível estabelecer conexão.' };
     }
 
+    if (this.connector instanceof SupabaseTableConnector) {
+      this.connectionMode = 'realtime';
+      this.fallbackNotice = undefined;
+    } else {
+      this.connectionMode = 'local_sim';
+      this.fallbackNotice =
+        !forceLocalSim && !hasSupabase
+          ? 'Servidor Realtime não configurado — operando em Simulação Local.'
+          : undefined;
+    }
     this.updateStatus('connected');
     return { connected: true };
   }

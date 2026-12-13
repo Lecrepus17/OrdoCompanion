@@ -345,6 +345,45 @@ describe('Mecanismo de Sincronização e Resolução de Conflitos (SmartMergeEng
     assert.strictEqual(result.hasLocalChangesToApply, true);
   });
 
+  it('deve proteger UUID único local contra regressão de backup antigo (user_local_1) e colisão entre dispositivos', () => {
+    const localUnique = createDummyPayload({
+      userProfile: {
+        id: 'usr_device_abc123',
+        playerName: 'Agente Mobile',
+        cloudSyncEnabled: true,
+        lastSyncAt: '2026-12-13T10:00:00.000Z',
+        updatedAt: '2026-12-13T10:00:00.000Z',
+      },
+    });
+
+    const legacyRemoteNewer = createDummyPayload({
+      userProfile: {
+        id: 'user_local_1',
+        playerName: 'Agente Mobile Atualizado',
+        cloudSyncEnabled: true,
+        lastSyncAt: '2026-12-13T12:00:00.000Z',
+        updatedAt: '2026-12-13T12:00:00.000Z',
+      },
+    });
+
+    const mergeLegacy = SmartMergeEngine.merge(localUnique, legacyRemoteNewer);
+    assert.strictEqual(mergeLegacy.merged.userProfile?.id, 'usr_device_abc123');
+    assert.strictEqual(mergeLegacy.merged.userProfile?.playerName, 'Agente Mobile Atualizado');
+    assert.strictEqual(mergeLegacy.hasRemoteChangesToUpload, true);
+
+    const otherDeviceRemote = createDummyPayload({
+      userProfile: {
+        id: 'usr_device_pc_999',
+        playerName: 'Agente PC',
+        cloudSyncEnabled: true,
+        lastSyncAt: '2026-12-13T13:00:00.000Z',
+        updatedAt: '2026-12-13T13:00:00.000Z',
+      },
+    });
+    const mergeTwoDevices = SmartMergeEngine.merge(localUnique, otherDeviceRemote);
+    assert.strictEqual(mergeTwoDevices.merged.userProfile?.id, 'usr_device_abc123');
+  });
+
   it('deve mesclar customItems por updatedAt e respeitar tombstones em deletedCustomItemIds', () => {
     const localOlder: CustomCatalogItem = {
       id: 'citem_shared_sync',
