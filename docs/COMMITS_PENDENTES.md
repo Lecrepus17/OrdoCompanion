@@ -12,6 +12,17 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ 1. Preparação da Release v1.8.0-beta.4 (versionCode 19):
+```bash
+git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(release): prepara versao v1.8.0-beta.4 (versionCode 19)" \
+  -m "- Atualiza versao em package.json, app.json e version.json para 1.8.0-beta.4" \
+  -m "- Incrementa android.versionCode para 19 em app.json" \
+  -m "- Gera docs/RELEASE_NOTES.md e arquiva notas da v1.8.0-beta.4 em docs/HISTORICO_RELEASES.md" \
+  -m "- Reseta docs/ATUALIZACOES_PENDENTES.md para o proximo ciclo e atualiza docs/COMMITS_PENDENTES.md"
+git tag v1.8.0-beta.4
+```
+
 ### ✅ Correção Emergencial — Hidratação de Packs Curados, Texto Oficial Pós-Sync, Senha Mestre & Proteção de Habilidades (`SOL-ERR-003` + `SOL-ERR-007`):
 - **Título**: `fix(packs,sync,characters): restaura hidratacao de packs curados, Texto Oficial e habilidades pendentes (SOL-ERR-003, SOL-ERR-007)`
 - **Resumo**: Corrige `getInstalledPackVersion()` sem fallback para `unlockedBooksMap` e poda `metaMap` órfão; adiciona `hasPhysicalPdfOffline()`, reativa download de PDFs do Drive e hidrata packs faltantes no `CloudSyncManager` e no boot; adiciona autenticação server-side opcional por Senha Mestre na Edge Function `curated-book-pack` (`CURATED_PACK_MASTER_PASSWORD_HASHES`); preserva habilidades, origens e trilhas de packs pendentes na ficha (`pendingPackEntities.ts` + `characters.tsx`) e exibe ação `"Sincronizar Packs Pendentes"`, contadores dinâmicos no Compêndio e testes de regressão em `tests/curatedBookPacks.test.ts`.
