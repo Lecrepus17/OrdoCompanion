@@ -3505,6 +3505,7 @@ function normalizeReductionText(raw?: string | null): string {
 }
 
 export function isWeaponInventoryItem(item: CharacterInventoryItem): boolean {
+  if (item.isAmmoForWeaponId) return false;
   if (
     Boolean(item.customWeaponId) ||
     Boolean(item.linkedAttackId) ||
@@ -3555,13 +3556,19 @@ export function isExplosiveInventoryItem(item: CharacterInventoryItem): boolean 
 }
 
 export function isGeneralEquipmentInventoryItem(item: CharacterInventoryItem): boolean {
+  if (isWeaponInventoryItem(item)) return false;
+  if (
+    item.itemType === 'protecao' ||
+    item.itemType === 'escudo' ||
+    isProtectionInventoryEntry(item)
+  ) {
+    return false;
+  }
   if (item.itemType === 'geral') return true;
   if (
     !item.itemType &&
     !item.isVestimenta &&
-    !item.isUtensilio &&
-    !isWeaponInventoryItem(item) &&
-    !isProtectionInventoryEntry(item)
+    !item.isUtensilio
   ) {
     return true;
   }

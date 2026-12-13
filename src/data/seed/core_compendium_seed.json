@@ -1,18 +1,18 @@
 {
   "version": "1.1.0",
   "schemaVersion": 1,
-  "packVersion": "2026.12.08-v1",
-  "generatedAt": "2026-12-08T21:54:07Z",
+  "packVersion": "2026.12.13-v1",
+  "generatedAt": "2026-12-13T17:39:31Z",
   "stats": {
     "coreEntities": 68,
     "catalogBooks": 11,
-    "totalCatalogEntities": 1768
+    "totalCatalogEntities": 1766
   },
   "books": [
     {
       "id": "livro_base",
       "title": "Livro Base",
-      "fileName": "livro-base-v1-3.pdf",
+      "fileName": "Livro base.pdf",
       "pageCount": 332,
       "toc": [
         {
@@ -1566,8 +1566,8 @@
         "creature": 62,
         "rule": 301
       },
-      "packVersion": "2026.12.08-v1",
-      "packContentSha256": "4b8572b402a3ec846368fd328e67c11cc6a6713b48309b7ac9d2a0689fa3dc3f"
+      "packVersion": "2026.12.13-v1",
+      "packContentSha256": "f62eb390a36753a3d3f2e110f41cafbf1e7d727bad38fe199a1ba72f1318cf92"
     },
     {
       "id": "sobrevivendo_ao_horror",
@@ -1899,8 +1899,8 @@
         "creature": 30,
         "rule": 58
       },
-      "packVersion": "2026.12.08-v1",
-      "packContentSha256": "8cc459095667d725b0ff7b0675025ae080ca62198a2e53c055011d13a953ea15"
+      "packVersion": "2026.12.13-v1",
+      "packContentSha256": "5fdbf56f63ef38098e3a5aa75ced19a0608123152b673f7629710bccf2f3a2b1"
     },
     {
       "id": "arquivos_secretos_01",
@@ -2140,8 +2140,8 @@
         "creature": 11,
         "rule": 41
       },
-      "packVersion": "2026.12.08-v1",
-      "packContentSha256": "2259a2491775396ed5d51118afb6ae5246b14f8f08a6dc07e5097f8ecf136a51"
+      "packVersion": "2026.12.13-v1",
+      "packContentSha256": "5f3c9327a07de7254f6f4b6950d851441f7964e8d22a71cff2c77001dc7627b1"
     },
     {
       "id": "arquivos_secretos_02",
@@ -2234,7 +2234,7 @@
         "creature": 23,
         "rule": 12
       },
-      "packVersion": "2026.12.08-v1",
+      "packVersion": "2026.12.13-v1",
       "packContentSha256": "dac2607a39f3b743eec1e80f858ee5d19f8dfebc4de7dea1623a1056229a6837"
     },
     {
@@ -2439,19 +2439,19 @@
           "page": 140
         }
       ],
-      "entityCount": 126,
+      "entityCount": 128,
       "defaultUnlockedEntityCount": 0,
       "categoryCounts": {
         "track": 1,
-        "power": 13,
+        "power": 14,
         "weapon": 1,
-        "item": 55,
+        "item": 56,
         "condition": 2,
         "creature": 18,
         "rule": 36
       },
-      "packVersion": "2026.12.08-v1",
-      "packContentSha256": "0ae8776c6c73533248b1e204f2f5df7e43e45673ab84b63766bfdadfcb55598f"
+      "packVersion": "2026.12.13-v1",
+      "packContentSha256": "4e21850ae097121ff88b37a73ff2baa54835bbded32d946a4de1e29d7e166328"
     },
     {
       "id": "arquivos_secretos_04",
@@ -2917,7 +2917,7 @@
         "creature": 4,
         "rule": 34
       },
-      "packVersion": "2026.12.08-v1",
+      "packVersion": "2026.12.13-v1",
       "packContentSha256": "aefae567eb6e328f1d28c9a2bc53fc5aaf843e05754c33b16c1ead4fd32eb4f7"
     },
     {
@@ -3122,18 +3122,18 @@
           "page": 66
         }
       ],
-      "entityCount": 80,
+      "entityCount": 79,
       "defaultUnlockedEntityCount": 0,
       "categoryCounts": {
         "origin": 2,
         "track": 1,
-        "power": 18,
+        "power": 17,
         "item": 13,
         "creature": 10,
         "rule": 36
       },
-      "packVersion": "2026.12.08-v1",
-      "packContentSha256": "ef0334133f04131ec37c43d37ca43375ebd371faff346ef564aa7c4c9ed2be51"
+      "packVersion": "2026.12.13-v1",
+      "packContentSha256": "4bbec065e918301358f17f7df06decfc3e93f5efde3e33db16d299c7edff0841"
     },
     {
       "id": "arquivos_secretos_06",
@@ -3322,19 +3322,19 @@
           "page": 80
         }
       ],
-      "entityCount": 82,
+      "entityCount": 81,
       "defaultUnlockedEntityCount": 0,
       "categoryCounts": {
         "ritual": 1,
         "origin": 3,
-        "power": 15,
+        "power": 14,
         "weapon": 1,
         "item": 18,
         "creature": 11,
         "rule": 33
       },
-      "packVersion": "2026.12.08-v1",
-      "packContentSha256": "69b9ca695a46da0e5318871aa6e862dbceed152a9e22ea14ae1cef19920ef995"
+      "packVersion": "2026.12.13-v1",
+      "packContentSha256": "bdf31b13b2e03d3248b9f135fb5808aa33ce25764f7688974be7911870987416"
     },
     {
       "id": "arquivos_secretos_07",
@@ -3508,7 +3508,7 @@
         "creature": 9,
         "rule": 28
       },
-      "packVersion": "2026.12.08-v1",
+      "packVersion": "2026.12.13-v1",
       "packContentSha256": "807e8cbeed742dac2a81572030a2bcebf254e6a2d6bec8d59db2a3b36df3157e"
     },
     {
@@ -3668,19 +3668,19 @@
           "page": 56
         }
       ],
-      "entityCount": 75,
+      "entityCount": 73,
       "defaultUnlockedEntityCount": 0,
       "categoryCounts": {
         "origin": 2,
         "track": 2,
         "power": 4,
-        "weapon": 5,
+        "weapon": 4,
         "item": 26,
-        "rule": 28,
-        "creature": 8
+        "creature": 8,
+        "rule": 27
       },
-      "packVersion": "2026.12.08-v1",
-      "packContentSha256": "367835d55377ec4c21f64a61e0dcc0f00634b94367019429efeab55402535c88"
+      "packVersion": "2026.12.13-v1",
+      "packContentSha256": "168af18bdc316d6526aa7f79980f86e0c8fe24c973f67bce0570642b4af98e7b"
     },
     {
       "id": "arquivos_secretos_11",
@@ -3858,7 +3858,7 @@
         "creature": 5,
         "rule": 32
       },
-      "packVersion": "2026.12.08-v1",
+      "packVersion": "2026.12.13-v1",
       "packContentSha256": "198e3365f9d3c278857860ede4cbbbfea92aec72a945e29e233ca538577fa9cf"
     }
   ],

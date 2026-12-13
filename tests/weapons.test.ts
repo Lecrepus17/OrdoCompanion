@@ -160,14 +160,48 @@ describe('Sistema de Armas e Modificações (weapons.ts)', () => {
       assert.strictEqual(stats.finalCategory, 'IV');
     });
 
-    it('deve aplicar maldição carniceira e energética: crítico x4, ataque base 0 (toggle de 2 PE) e elemento Energia', () => {
+    it('deve aplicar maldição carniceira e energética: crítico x4, ataque base 0 (toggle de 2 PE), elemento Energia e regra de categoria (+II na 1ª, +I na 2ª)', () => {
       const stats = calculateWeaponStats(baseRifle, ['maldicao_carniceira', 'maldicao_energetica']);
       // x3 vira x4
       assert.strictEqual(stats.finalCritical, '19/x4');
       assert.strictEqual(stats.attackBonus, 0);
       assert.strictEqual(stats.element, 'Energia');
-      // II + 2 maldições (cada uma +1) = IV
-      assert.strictEqual(stats.finalCategory, 'IV');
+      // II + 2 (1ª maldição) + 1 (2ª maldição) = V => IV (+1) (Livro Base p. 154)
+      assert.strictEqual(stats.finalCategory, 'IV (+1)');
+    });
+
+    it('deve aplicar regra canônica de maldições em armas (1ª +2, subsequentes +1, Livro Base p. 154)', () => {
+      const cat0Weapon = {
+        damage: '1d6',
+        critical: '19/x2',
+        range: 'Curto',
+        spaces: 1,
+        category: '0',
+        damageType: 'Perfuração',
+      };
+      const cat1Weapon = { ...cat0Weapon, category: 'I' };
+
+      // 1 maldição em Cat 0 -> II (+2)
+      assert.strictEqual(
+        calculateWeaponStats(cat0Weapon, ['maldicao_lancinante']).finalCategory,
+        'II'
+      );
+      // 1 maldição em Cat I -> III (+2)
+      assert.strictEqual(
+        calculateWeaponStats(cat1Weapon, ['maldicao_lancinante']).finalCategory,
+        'III'
+      );
+      // 2 maldições em Cat I -> IV (+2 + 1 = +3)
+      assert.strictEqual(
+        calculateWeaponStats(cat1Weapon, ['maldicao_lancinante', 'maldicao_predadora'])
+          .finalCategory,
+        'IV'
+      );
+      // 1 modificação comum (+1) + 1 maldição (+2) em Cat I -> IV (+3)
+      assert.strictEqual(
+        calculateWeaponStats(cat1Weapon, ['alongada', 'maldicao_lancinante']).finalCategory,
+        'IV'
+      );
     });
 
     it('deve acumular dados extras de maldições elementais como Hemofágica', () => {
@@ -721,6 +755,93 @@ describe('Sistema de Armas e Modificações (weapons.ts)', () => {
         ['perigosa']
       );
       assert.strictEqual(stats.finalCritical, '9/x2');
+    });
+
+    it('syncCharacterWithCustomWeapon deve sincronizar item de inventário legado via linkedAttackId e ataque shared com sourceWeaponId', () => {
+      const weapon: CustomWeapon = {
+        id: 'cw_sync_lote11',
+        name: 'Fuzil Modificado',
+        baseWeaponName: 'Fuzil de Assalto',
+        weaponType: 'Fogo',
+        proficiency: 'Tática',
+        handedness: 'Duas Mãos',
+        baseDamage: '2d10',
+        baseCritical: '19/x3',
+        baseRange: 'Médio',
+        baseDamageType: 'Balístico',
+        baseSpaces: 2,
+        baseCategory: 'II',
+        ammoType: 'Balas longas',
+        ammoName: 'Balas longas',
+        ammoCategory: 'I',
+        modifications: ['alongada', 'maldicao_lancinante'],
+        finalDamage: '2d10 + 1d8 Sangue',
+        finalCritical: '19/x3',
+        finalRange: 'Médio',
+        finalSpaces: 2,
+        finalCategory: 'IV (+1)',
+        attackBonus: 2,
+        damageBonus: 0,
+        element: 'Sangue',
+        specialRules: '',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      };
+
+      const charSheet = {
+        id: 'agent_sync_1',
+        name: 'Veríssimo',
+        player: 'Mestre',
+        nex: 50,
+        rank: 'Agente Especial' as const,
+        originId: '',
+        classId: 'Combatente',
+        trackId: '',
+        affinity: 'Nenhum' as const,
+        attributes: { AGI: 3, FOR: 2, INT: 2, PRE: 2, VIG: 2 },
+        pvCurrent: 50,
+        pvMax: 50,
+        peCurrent: 20,
+        peMax: 20,
+        sanCurrent: 30,
+        sanMax: 30,
+        defenseBonus: 0,
+        skills: {},
+        entityIds: [],
+        notes: '',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        attacks: [
+          {
+            id: 'atk_legacy_shared',
+            name: 'Fuzil Antigo',
+            test: 'Pontaria',
+            damage: '2d10',
+            critical: '19/x3',
+            range: 'Médio',
+            special: 'Balístico',
+            sourceWeaponId: 'cw_sync_lote11',
+            linkMode: 'shared' as const,
+          },
+        ],
+        inventory: [
+          {
+            id: 'inv_legacy_no_cwid',
+            name: 'Fuzil Antigo',
+            category: 'II' as const,
+            spaces: 2,
+            itemType: 'geral' as const,
+            linkedAttackId: 'atk_legacy_shared',
+          },
+        ],
+      };
+
+      const synced = syncCharacterWithCustomWeapon(charSheet as CharacterSheet, weapon);
+      assert.strictEqual(synced.changed, true);
+      assert.strictEqual(synced.updated.attacks?.[0].name, 'Fuzil Modificado');
+      assert.strictEqual(synced.updated.attacks?.[0].customWeaponId, 'cw_sync_lote11');
+      assert.strictEqual(synced.updated.inventory?.[0].name, 'Fuzil Modificado');
+      assert.strictEqual(synced.updated.inventory?.[0].customWeaponId, 'cw_sync_lote11');
+      assert.strictEqual(synced.updated.inventory?.[0].category, 'IV');
     });
   });
 });

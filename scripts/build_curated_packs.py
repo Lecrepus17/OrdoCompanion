@@ -36,7 +36,7 @@ LEGACY_SRC_COMPENDIUM = SRC_SEED_DIR / "compendium_seed.json"
 LEGACY_SRC_PAGES = SRC_SEED_DIR / "books_pages_seed.json"
 
 SCHEMA_VERSION = 1
-DEFAULT_PACK_VERSION = "2026.12.08-v1"
+DEFAULT_PACK_VERSION = "2026.12.13-v1"
 PROOF_SAMPLE_WINDOW_BYTES = 65536
 CORE_BOOK_ID = "livro_base"
 CORE_CATEGORIES = {"class", "skill", "condition"}

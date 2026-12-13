@@ -1482,6 +1482,92 @@ def parse_weapons_and_items(books: List[Dict[str, Any]]) -> Tuple[List[Dict[str,
             "spaces": "1",
             "element": "Medo",
         },
+        ("livro_base", "pistola sinalizadora"): {
+            "itemCategory": "0",
+            "spaces": "1",
+            "proficiency": "Simples",
+            "handedness": "Leve",
+            "damage": "2d6",
+            "critical": "20/x2",
+            "range": "Curto",
+            "damageType": "Fogo",
+        },
+        ("livro_base", "soqueira"): {
+            "itemCategory": "0",
+            "spaces": "1",
+            "proficiency": "Simples",
+            "handedness": "Leve",
+            "damage": "1d3+1",
+            "critical": "20/x2",
+            "range": "Corpo a corpo",
+            "damageType": "Impacto",
+        },
+        ("sobrevivendo_ao_horror", "fuzil alheio"): {
+            "itemCategory": "IV",
+            "spaces": "2",
+            "proficiency": "Tática",
+            "handedness": "Duas Mãos",
+            "damage": "2d10",
+            "critical": "17/x3",
+            "range": "Extremo",
+            "damageType": "Energia",
+            "element": "Energia",
+        },
+        ("arquivos_secretos_01", "arpão do pescador"): {
+            "itemCategory": "III",
+            "spaces": "1",
+            "proficiency": "Simples",
+            "handedness": "Uma Mão",
+            "damage": "1d8 + 1d12 Sangue",
+            "critical": "20/x3",
+            "range": "Curto",
+            "damageType": "Perfuração",
+            "element": "Sangue",
+        },
+        ("arquivos_secretos_01", "marreta transtornada"): {
+            "itemCategory": "IV",
+            "spaces": "2",
+            "proficiency": "Tática",
+            "handedness": "Duas Mãos",
+            "damage": "2d10 + 2d12 Sangue",
+            "critical": "20/x4",
+            "range": "Corpo a corpo",
+            "damageType": "Impacto",
+            "element": "Sangue",
+        },
+        ("arquivos_secretos_03", "dupla obsessiva"): {
+            "itemCategory": "III",
+            "spaces": "2",
+            "proficiency": "Tática",
+            "handedness": "Uma Mão",
+            "damage": "2d4 + 1d6 Sangue",
+            "critical": "20/x3",
+            "range": "Corpo a corpo",
+            "damageType": "Perfuração",
+            "element": "Sangue",
+        },
+        ("arquivos_secretos_07", "cajado da cruz de sangue"): {
+            "itemCategory": "III",
+            "spaces": "2",
+            "proficiency": "Simples",
+            "handedness": "Duas Mãos",
+            "damage": "1d12",
+            "critical": "20/x2",
+            "range": "Corpo a corpo",
+            "damageType": "Corte",
+            "element": "Sangue",
+        },
+        ("livro_base", "coletora"): {
+            "itemCategory": "II",
+            "spaces": "1",
+            "proficiency": "Simples",
+            "handedness": "Leve",
+            "damage": "1d4",
+            "critical": "20/x3",
+            "range": "Corpo a corpo",
+            "damageType": "Perfuração",
+            "element": "Morte",
+        },
     }
 
     # 6C. Helper to add an item cleanly without newlines or sentence fragments
@@ -1503,7 +1589,7 @@ def parse_weapons_and_items(books: List[Dict[str, Any]]) -> Tuple[List[Dict[str,
         if not is_title_case_header(iname_clean):
             return
         u = iname_clean.upper()
-        if u not in ("A PRIMEIRA ADAGA", "A ANTENA") and any(
+        if u not in ("A PRIMEIRA ADAGA", "A ANTENA", "ARMADURAS DOS COURAÇAS") and any(
             u.startswith(bad)
             for bad in (
                 "CAPÍTULO", "TABELA", "NOTA", "EXEMPLO", "CATEGORIA", "TIPO", "ESPAÇO",
@@ -1650,6 +1736,28 @@ def parse_weapons_and_items(books: List[Dict[str, Any]]) -> Tuple[List[Dict[str,
                 pno = page["pageNumber"]
                 txt = page["text"].replace("\xa0", " ")
                 sec = page.get("section", "")
+
+                # Armaduras dos Couraças (AS03 p. 115) — bloco próprio fora do cabeçalho padrão ITEM AMALDIÇOADO
+                if book_id == "arquivos_secretos_03" and "Armaduras dos Couraças" in txt:
+                    cm = re.search(
+                        r"(?m)^Armaduras dos Couraças\s*\n+([\s\S]+)$",
+                        txt,
+                    )
+                    if cm:
+                        add_item(
+                            book_id,
+                            book_title,
+                            pno,
+                            "Armaduras dos Couraças",
+                            cm.group(1).strip(),
+                            "Proteção Amaldiçoada",
+                            "Sangue",
+                            extra_fields={
+                                "itemCategory": "III",
+                                "spaces": "0",
+                                "element": "Sangue",
+                            },
+                        )
 
                 has_item_kw = any(
                     kw in sec.lower()

@@ -22,6 +22,10 @@ import {
   resolveSheetPrintSkillsAndStats,
   SheetType,
 } from '../utils/sheetPrinter';
+import {
+  formatSpacesLabel,
+  resolveEffectiveItemCategoryAndLoad,
+} from '../utils/inventoryItems';
 
 interface PrintSheetModalProps {
   visible: boolean;
@@ -501,16 +505,25 @@ export default function PrintSheetModal({
                         <Text style={styles.sheetEmptyText}>Nenhum item cadastrado no inventário.</Text>
                       ) : (
                         <View style={styles.sheetInventoryGrid}>
-                          {character.inventory.map((item) => (
-                            <View key={item.id} style={styles.sheetInventoryItem}>
-                              <Text style={styles.sheetInventoryName} numberOfLines={1}>
-                                {item.name}
-                              </Text>
-                              <Text style={styles.sheetInventoryMeta}>
-                                Cat. {item.category || '0'} • {item.spaces || 1} esp.
-                              </Text>
-                            </View>
-                          ))}
+                          {character.inventory.map((item) => {
+                            const effItem = resolveEffectiveItemCategoryAndLoad(
+                              item,
+                              character,
+                              getEntityById
+                            );
+                            const qty = item.quantity !== undefined ? item.quantity : 1;
+                            const totalSpaces = effItem.effectiveSpaces * qty;
+                            return (
+                              <View key={item.id} style={styles.sheetInventoryItem}>
+                                <Text style={styles.sheetInventoryName} numberOfLines={1}>
+                                  {qty > 1 ? `${qty}x ` : ''}{item.name}
+                                </Text>
+                                <Text style={styles.sheetInventoryMeta}>
+                                  Cat. {effItem.effectiveCategory} • {formatSpacesLabel(totalSpaces)} esp.
+                                </Text>
+                              </View>
+                            );
+                          })}
                         </View>
                       )}
                     </View>

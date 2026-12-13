@@ -165,6 +165,31 @@ function buildPayloadItemForEntry(
     mods.includes('Blindada') && prot.type === 'Pesada'
       ? 5
       : prot.damageReduction?.physical || 0;
+  const specificPhysParts: string[] = [];
+  if (bodyPhysRd === 0) {
+    const b = prot.damageReduction?.ballistic;
+    const c = prot.damageReduction?.cutting;
+    const im = prot.damageReduction?.impact;
+    const p = prot.damageReduction?.piercing;
+    if (b || c || im || p) {
+      const grouped: Array<[string, number]> = [];
+      if (b) grouped.push(['Balístico', b]);
+      if (c) grouped.push(['Corte', c]);
+      if (im) grouped.push(['Impacto', im]);
+      if (p) grouped.push(['Perfuração', p]);
+      const uniqueVals = Array.from(new Set(grouped.map(([, v]) => v)));
+      if (uniqueVals.length === 1) {
+        specificPhysParts.push(`${grouped.map(([k]) => k).join('/')} ${uniqueVals[0]}`);
+      } else {
+        specificPhysParts.push(...grouped.map(([k, v]) => `${k} ${v}`));
+      }
+    }
+  }
+  const baseElementRdParts = prot.damageReduction?.elements
+    ? Object.entries(prot.damageReduction.elements)
+        .filter(([, v]) => Boolean(v && v > 0))
+        .map(([k, v]) => `${k} ${v}`)
+    : [];
   const bodyCurseRdParts = curses
     .map((cName) => {
       const curseDef = OFFICIAL_PROTECTION_CURSES.find((c) => c.name === cName);
@@ -182,6 +207,8 @@ function buildPayloadItemForEntry(
     .filter(Boolean);
   const bodyRdParts = [
     bodyPhysRd > 0 ? `Física ${bodyPhysRd}` : '',
+    ...specificPhysParts,
+    ...baseElementRdParts,
     ...bodyCurseRdParts,
   ].filter(Boolean);
 
@@ -191,7 +218,9 @@ function buildPayloadItemForEntry(
     spaces: armorSpaces,
     details: `Proteção Corporal (${prot.type}) • Defesa +${
       prot.defenseBonus + (mods.includes('Reforçada') ? 2 : 0) + curseDefenseDelta
-    }${bodyRdParts.length > 0 ? ` • RD: ${bodyRdParts.join(', ')}` : ''}`,
+    }${bodyRdParts.length > 0 ? ` • RD: ${bodyRdParts.join(', ')}` : ''}${
+      prot.vulnerability ? ` • Vulnerável: ${prot.vulnerability}` : ''
+    }`,
     itemType: 'protecao',
     equipped,
     ...(sourceInventoryId ? { sourceInventoryId } : {}),
@@ -210,13 +239,14 @@ export default function ProtectionModal({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
-  const { customItems, upsertCustomItem } = useApp();
+  const { customItems, upsertCustomItem, catalogBooks, getEntityById } = useApp();
 
   // Estados de seleção
   const [bodyArmorSelection, setBodyArmorSelection] = useState<string>('none');
   const [shieldSelection, setShieldSelection] = useState<string>('none');
   const [selectedMods, setSelectedMods] = useState<string[]>([]);
   const [selectedCurses, setSelectedCurses] = useState<string[]>([]);
+  const [couracasWeeks, setCouracasWeeks] = useState<number>(0);
   const [extraProtections, setExtraProtections] = useState<ExtraProtectionSlot[]>([]);
   const [replaceExisting, setReplaceExisting] = useState<boolean>(true);
 
@@ -269,20 +299,30 @@ export default function ProtectionModal({
       ? resolveProtectionInventoryEntry(equippedArmor)
       : null;
 
+    let initialCouracasWeeks = 0;
     if (equippedArmor && parsedEquippedArmor) {
       if (OFFICIAL_PROTECTIONS.some((p) => p.id === parsedEquippedArmor.prot.id)) {
         initialArmor = parsedEquippedArmor.prot.id;
+        if (parsedEquippedArmor.prot.id === 'item__arquivos_secretos_03__armaduras_dos_couracas') {
+          initialCouracasWeeks = Math.max(0, Math.min(10, parsedEquippedArmor.prot.defenseBonus - 10));
+        }
       } else {
         initialArmor = 'custom';
         setCustomArmorName(parsedEquippedArmor.prot.name);
         setCustomArmorType(parsedEquippedArmor.prot.type === 'Pesada' ? 'Pesada' : 'Leve');
         setCustomArmorDefense(String(parsedEquippedArmor.prot.defenseBonus));
         setCustomArmorRd(String(parsedEquippedArmor.prot.damageReduction?.physical || 0));
-        setCustomArmorSpaces(String(parsedEquippedArmor.prot.spaces || 2));
+        setCustomArmorSpaces(String(parsedEquippedArmor.prot.spaces ?? 2));
         setCustomArmorCategory(parsedEquippedArmor.prot.category || 'I');
       }
     } else if (allProtectionItems.length === 0 && protectionText) {
-      if (protectionText.includes('pesada')) initialArmor = 'item__livro_base__protecao_pesada';
+      if (protectionText.includes('couraça') || protectionText.includes('couraca') || protectionText.includes('guevara')) {
+        initialArmor = 'item__arquivos_secretos_03__armaduras_dos_couracas';
+        const m = protectionText.match(/\+(\d+)\s*def/i);
+        if (m) {
+          initialCouracasWeeks = Math.max(0, Math.min(10, parseInt(m[1], 10) - 10));
+        }
+      } else if (protectionText.includes('pesada')) initialArmor = 'item__livro_base__protecao_pesada';
       else if (protectionText.includes('leve')) initialArmor = 'item__livro_base__protecao_leve';
       else if (protectionText.includes('capacete')) initialArmor = 'item__arquivos_secretos_09__capacete_tatico';
     }
@@ -306,7 +346,7 @@ export default function ProtectionModal({
         setCustomShieldName(parsedEquippedShield.prot.name);
         setCustomShieldDefense(String(parsedEquippedShield.prot.defenseBonus));
         setCustomShieldRd(String(parsedEquippedShield.prot.damageReduction?.ballistic || 0));
-        setCustomShieldSpaces(String(parsedEquippedShield.prot.spaces || 2));
+        setCustomShieldSpaces(String(parsedEquippedShield.prot.spaces ?? 2));
         setCustomShieldCategory(parsedEquippedShield.prot.category || '0');
       }
     } else if (allProtectionItems.length === 0 && protectionText) {
@@ -373,6 +413,7 @@ export default function ProtectionModal({
     setShieldSelection(initialShield);
     setSelectedMods(initialMods);
     setSelectedCurses(initialCurses);
+    setCouracasWeeks(initialCouracasWeeks);
     setExtraProtections(remainingSlots);
     setReplaceExisting(true);
   }, [visible, character]);
@@ -438,6 +479,16 @@ export default function ProtectionModal({
     setSelectedCurses(curseLabels);
   };
 
+  const isCouracasUnlocked = useMemo(() => {
+    if (bodyArmorSelection === 'item__arquivos_secretos_03__armaduras_dos_couracas') {
+      return true;
+    }
+    if ((catalogBooks || []).some((b) => b.id === 'arquivos_secretos_03' && b.isUnlocked)) {
+      return true;
+    }
+    return Boolean(getEntityById?.('item__arquivos_secretos_03__armaduras_dos_couracas'));
+  }, [bodyArmorSelection, catalogBooks, getEntityById]);
+
   // Resolver armadura corporal ativa
   const effectiveBodyArmor: ProtectionItem | null = useMemo(() => {
     if (bodyArmorSelection === 'none') return null;
@@ -458,9 +509,21 @@ export default function ProtectionModal({
         description: `Armadura customizada ${customArmorType.toLowerCase()}.`,
       };
     }
-    return OFFICIAL_PROTECTIONS.find((p) => p.id === bodyArmorSelection) || null;
+    const found = OFFICIAL_PROTECTIONS.find((p) => p.id === bodyArmorSelection) || null;
+    if (found?.weeklyDefenseScaling) {
+      const scaled = Math.min(
+        found.weeklyDefenseScaling.max,
+        Math.max(
+          found.weeklyDefenseScaling.base,
+          found.weeklyDefenseScaling.base + couracasWeeks * found.weeklyDefenseScaling.stepPerWeek
+        )
+      );
+      return { ...found, defenseBonus: scaled };
+    }
+    return found;
   }, [
     bodyArmorSelection,
+    couracasWeeks,
     customArmorName,
     customArmorType,
     customArmorDefense,
@@ -657,6 +720,14 @@ export default function ProtectionModal({
     const targetCurse = OFFICIAL_PROTECTION_CURSES.find((c) => c.name === curseName);
     if (!targetCurse) return;
 
+    if (effectiveBodyArmor?.element && areElementsIncompatible(effectiveBodyArmor.element, targetCurse.element)) {
+      showAlert(
+        'Elementos Opressivos',
+        `A proteção "${effectiveBodyArmor.name}" (${effectiveBodyArmor.element}) é incompatível com a maldição "${targetCurse.name}" (${targetCurse.element}) segundo o Livro Base (p. 111 / p. 154).`
+      );
+      return;
+    }
+
     const conflictingName = selectedCurses.find((existingName) => {
       const existing = OFFICIAL_PROTECTION_CURSES.find((c) => c.name === existingName);
       return existing ? areElementsIncompatible(existing.element, targetCurse.element) : false;
@@ -690,7 +761,8 @@ export default function ProtectionModal({
       if (modsForArmor.includes('Blindada')) modSpacesDelta += 1;
       if (modsForArmor.includes('Discreta')) modSpacesDelta -= 1;
     }
-    const finalSpaces = Math.max(1, primaryItem.spaces + modSpacesDelta);
+    const minSpaces = primaryItem.spaces === 0 ? 0 : 1;
+    const finalSpaces = Math.max(minSpaces, primaryItem.spaces + modSpacesDelta);
     const finalCat = increaseCategory(primaryItem.category, modsForArmor.length + curseIncrease);
     const suffixParts = [...modsForArmor, ...selectedCurses];
     const displayName =
@@ -711,13 +783,13 @@ export default function ProtectionModal({
       baseItemId: primaryItem.id,
       baseItemName: primaryItem.name,
       itemType: isShieldOnly ? 'escudo' : 'protecao',
-      subCategoryGroup: selectedCurses.length > 0 ? 'amaldicoado' : 'protecao',
+      subCategoryGroup: selectedCurses.length > 0 || primaryItem.element ? 'amaldicoado' : 'protecao',
       baseCategory: primaryItem.category,
       baseSpaces: primaryItem.spaces,
       finalCategory: finalCat,
       finalSpaces,
       details: calculation.protectionText || primaryItem.description || '',
-      element: firstCurseObj?.element || 'Nenhum',
+      element: firstCurseObj?.element || primaryItem.element || 'Nenhum',
       modifications: modIds,
       createdAt: now,
       updatedAt: now,
@@ -1050,6 +1122,58 @@ export default function ProtectionModal({
                   <Text style={styles.optionDetail}>1 esp. • Fortificação 25% (pesada)</Text>
                 </TouchableOpacity>
 
+                {/* Opção Armadura dos Couraças (Arquivos Secretos #03 — bloqueado até desbloquear o livro) */}
+                {isCouracasUnlocked && (
+                  <TouchableOpacity
+                    style={[
+                      styles.optionCard,
+                      bodyArmorSelection === 'item__arquivos_secretos_03__armaduras_dos_couracas' &&
+                        styles.optionCardActive,
+                    ]}
+                    onPress={() => {
+                      setBodyArmorSelection('item__arquivos_secretos_03__armaduras_dos_couracas');
+                      setSelectedCurses((prev) =>
+                        prev.filter((cName) => {
+                          const cDef = OFFICIAL_PROTECTION_CURSES.find((c) => c.name === cName);
+                          return !cDef || !areElementsIncompatible('Sangue', cDef.element);
+                        })
+                      );
+                    }}
+                    testID="btn-armor-couracas"
+                  >
+                    <View style={styles.optionTitleRow}>
+                      <Text
+                        style={[
+                          styles.optionTitle,
+                          bodyArmorSelection ===
+                            'item__arquivos_secretos_03__armaduras_dos_couracas' &&
+                            styles.optionTitleActive,
+                        ]}
+                      >
+                        Armadura dos Couraças
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 4 }}>
+                        <View
+                          style={[
+                            styles.catBadge,
+                            { backgroundColor: 'rgba(220, 38, 38, 0.2)' },
+                          ]}
+                        >
+                          <Text style={[styles.catBadgeText, { color: '#EF4444' }]}>
+                            Sangue
+                          </Text>
+                        </View>
+                        <View style={styles.catBadge}>
+                          <Text style={styles.catBadgeText}>Cat III</Text>
+                        </View>
+                      </View>
+                    </View>
+                    <Text style={styles.optionDetail}>
+                      +{10 + couracasWeeks} Defesa (máx +20) • 0 esp. • Sem proficiência • RD B/I/P 5, Sangue 10 • Vuln. Morte
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
                 {/* Opção Customizada */}
                 <TouchableOpacity
                   style={[
@@ -1070,6 +1194,36 @@ export default function ProtectionModal({
                   <Text style={styles.optionDetail}>Armadura personalizada / homebrew</Text>
                 </TouchableOpacity>
               </View>
+
+              {/* Escalonamento Semanal da Armadura dos Couraças (+10 base até +20) */}
+              {bodyArmorSelection === 'item__arquivos_secretos_03__armaduras_dos_couracas' && (
+                <View style={styles.customFormContainer} testID="couracas-weeks-container">
+                  <Text style={styles.customFormHeading}>
+                    Armadura de Guevara • Vínculo de Sangue (+1 Defesa/semana, máx +20)
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                    <Text style={styles.optionDetail}>
+                      Semanas usando a armadura: <Text style={{ fontWeight: '800', color: colors.text }}>{couracasWeeks}</Text> (Defesa +{10 + couracasWeeks})
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <TouchableOpacity
+                        style={styles.weekStepperBtn}
+                        onPress={() => setCouracasWeeks((w) => Math.max(0, w - 1))}
+                        testID="btn-couracas-weeks-minus"
+                      >
+                        <Ionicons name="remove" size={14} color={colors.text} />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.weekStepperBtn}
+                        onPress={() => setCouracasWeeks((w) => Math.min(10, w + 1))}
+                        testID="btn-couracas-weeks-plus"
+                      >
+                        <Ionicons name="add" size={14} color={colors.text} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              )}
 
               {/* Formulário de Armadura Customizada */}
               {bodyArmorSelection === 'custom' && (
@@ -1643,6 +1797,15 @@ export default function ProtectionModal({
                 </Text>
               </View>
 
+              {calculation.vulnerabilitiesText && (
+                <View style={styles.penaltyAlertRow} testID="preview-vulnerability">
+                  <Ionicons name="skull-outline" size={14} color="#EF4444" />
+                  <Text style={styles.penaltyAlertText}>
+                    Vulnerabilidade: {calculation.vulnerabilitiesText} (dobra dano deste elemento).
+                  </Text>
+                </View>
+              )}
+
               {calculation.armorPenalty < 0 && (
                 <View style={styles.penaltyAlertRow}>
                   <Ionicons name="warning-outline" size={14} color="#EF4444" />
@@ -2020,6 +2183,16 @@ const createStyles = (colors: ThemeColors) =>
       color: '#EF4444',
       fontWeight: '600',
       flex: 1,
+    },
+    weekStepperBtn: {
+      width: 30,
+      height: 30,
+      borderRadius: 6,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     footer: {
       flexDirection: 'row',

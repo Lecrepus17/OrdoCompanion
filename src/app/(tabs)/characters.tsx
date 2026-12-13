@@ -45,6 +45,8 @@ import {
   buildAttackFromCustomWeapon,
   buildCustomWeaponFromCompendiumEntity,
   buildCustomWeaponFromLegacyAttack,
+  buildInventoryItemsFromCustomWeapon,
+  calculateWeaponStats,
   hasWeaponCompensador,
   parseCritical,
 } from '../../utils/weapons';
@@ -107,6 +109,7 @@ import {
   findUnresolvedCharacterEntityRefs,
   parseFallbackEntityRef,
 } from '../../utils/pendingPackEntities';
+import { shouldCloseScreenOnPopState } from '../../utils/webHistoryGuard';
 import {
   OFFICIAL_SKILLS_LIST,
   SkillDefinition,
@@ -220,21 +223,25 @@ export default function CharactersScreen() {
     }
 
     let popActive = true;
+    let closedByPop = false;
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       try {
-        window.history.pushState({ screen: 'character-sheet' }, '');
+        window.history.pushState({ screen: 'character-sheet', charId: activeCharId }, '');
       } catch {}
-      const handlePop = () => {
-        if (popActive && !hasOpenModalRef.current) {
-          setActiveCharId(null);
+      const handlePop = (event: PopStateEvent) => {
+        if (!popActive) return;
+        if (!shouldCloseScreenOnPopState(event?.state, 'character-sheet', hasOpenModalRef.current)) {
+          return;
         }
+        closedByPop = true;
+        setActiveCharId(null);
       };
       window.addEventListener('popstate', handlePop);
       return () => {
         popActive = false;
         sub?.remove();
         window.removeEventListener('popstate', handlePop);
-        if (window.history.state?.screen === 'character-sheet') {
+        if (!closedByPop && window.history.state?.screen === 'character-sheet') {
           window.history.back();
         }
       };
@@ -1066,6 +1073,37 @@ export default function CharactersScreen() {
     setWeaponEditorVisible(true);
   };
 
+  const openEditInventoryItem = (it: CharacterInventoryItem) => {
+    if (!it.isAmmoForWeaponId) {
+      if (it.customWeaponId) {
+        const linked = customWeapons.find((w) => w.id === it.customWeaponId);
+        const matchedAttack = (activeChar?.attacks || []).find(
+          (a) =>
+            a.id === it.linkedAttackId ||
+            (it.customWeaponId && a.customWeaponId === it.customWeaponId)
+        );
+        if (linked) {
+          setEditingWeapon(linked);
+          setEditingLegacyAttack(matchedAttack || null);
+          setWeaponEditorVisible(true);
+          return;
+        }
+        if (matchedAttack) {
+          openEditAttackModal(matchedAttack);
+          return;
+        }
+      } else if (it.linkedAttackId) {
+        const matchedAttack = (activeChar?.attacks || []).find((a) => a.id === it.linkedAttackId);
+        if (matchedAttack) {
+          openEditAttackModal(matchedAttack);
+          return;
+        }
+      }
+    }
+    setEditingInventoryItem(it);
+    setItemEditorVisible(true);
+  };
+
   const handleSaveAgentWeapon = async (savedWeapon: CustomWeapon) => {
     const existedInArmory = customWeapons.some((w) => w.id === savedWeapon.id);
     await upsertCustomWeapon(savedWeapon);
@@ -1084,10 +1122,25 @@ export default function CharactersScreen() {
           linkMode: editingLegacyAttack.linkMode || 'shared',
           sourceWeaponId: editingLegacyAttack.sourceWeaponId,
         });
+        const nextInventory = (activeChar.inventory || []).map((invItem) => {
+          if (
+            !invItem.isAmmoForWeaponId &&
+            (invItem.linkedAttackId === editingLegacyAttack.id ||
+              invItem.customWeaponId === savedWeapon.id)
+          ) {
+            return buildInventoryItemsFromCustomWeapon(savedWeapon, {
+              attackId: syncedAttack.id,
+              includeAmmo: false,
+              existingWeaponItem: invItem,
+            }).weaponItem;
+          }
+          return invItem;
+        });
         await updateActiveChar({
           attacks: (activeChar.attacks || []).map((a) =>
             a.id === editingLegacyAttack.id ? syncedAttack : a
           ),
+          inventory: nextInventory,
         });
       }
     }
@@ -5154,6 +5207,35 @@ export default function CharactersScreen() {
                 const linkedWeapon = atk.customWeaponId
                   ? customWeapons.find((w) => w.id === atk.customWeaponId)
                   : undefined;
+                const linkedInvItem = (activeChar.inventory || []).find(
+                  (it) =>
+                    !it.isAmmoForWeaponId &&
+                    (it.linkedAttackId === atk.id ||
+                      (atk.customWeaponId && it.customWeaponId === atk.customWeaponId))
+                );
+                const resolvedWeaponCat = linkedWeapon
+                  ? linkedWeapon.finalCategory ||
+                    calculateWeaponStats(
+                      {
+                        damage: linkedWeapon.baseDamage,
+                        critical: linkedWeapon.baseCritical,
+                        range: linkedWeapon.baseRange,
+                        spaces: linkedWeapon.baseSpaces,
+                        category: linkedWeapon.baseCategory,
+                        damageType: linkedWeapon.baseDamageType,
+                        element: linkedWeapon.element,
+                        weaponType: linkedWeapon.weaponType,
+                        ammoType: linkedWeapon.ammoType,
+                        baseWeaponName: linkedWeapon.baseWeaponName,
+                      },
+                      linkedWeapon.modifications || [],
+                      linkedWeapon.customModifications || []
+                    ).finalCategory
+                  : undefined;
+                const attackCategory = linkedInvItem
+                  ? resolveEffectiveItemCategoryAndLoad(linkedInvItem, activeChar, getEntityById)
+                      .effectiveCategory
+                  : resolvedWeaponCat;
                 const rawDmgForSplit = linkedWeapon?.baseDamage || atk.damage || '';
                 const versatileParts = rawDmgForSplit.includes('/')
                   ? rawDmgForSplit
@@ -5199,7 +5281,19 @@ export default function CharactersScreen() {
                   >
                     <View style={styles.attackCardHeader}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.attackCardName}>{atk.name}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <Text style={styles.attackCardName}>{atk.name}</Text>
+                          {attackCategory ? (
+                            <View
+                              style={styles.attackCategoryBadge}
+                              testID={`attack-category-badge-${atk.id}`}
+                            >
+                              <Text style={styles.attackCategoryBadgeText}>
+                                Cat. {attackCategory}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
                         <Text style={styles.attackCardSub} testID={`sheet-attack-test-${atk.id}`}>
                           Teste:{' '}
                           {effectiveStats
@@ -7358,8 +7452,7 @@ export default function CharactersScreen() {
                       <TouchableOpacity
                         onPress={(e) => {
                           e.stopPropagation?.();
-                          setEditingInventoryItem(it);
-                          setItemEditorVisible(true);
+                          openEditInventoryItem(it);
                         }}
                         hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                         testID={`sheet-inv-edit-${it.id}`}
@@ -7501,7 +7594,18 @@ export default function CharactersScreen() {
         linkedAgentNames={
           editingWeapon
             ? characters
-                .filter((c) => (c.attacks || []).some((a) => a.customWeaponId === editingWeapon.id))
+                .filter(
+                  (c) =>
+                    (c.attacks || []).some(
+                      (a) =>
+                        a.customWeaponId === editingWeapon.id ||
+                        ((a.linkMode || 'shared') === 'shared' &&
+                          a.sourceWeaponId === editingWeapon.id)
+                    ) ||
+                    (c.inventory || []).some(
+                      (it) => !it.isAmmoForWeaponId && it.customWeaponId === editingWeapon.id
+                    )
+                )
                 .map((c) => c.name)
             : undefined
         }
@@ -9648,6 +9752,19 @@ export const createStyles = (colors: ThemeColors) =>
     color: colors.text,
     fontSize: 15,
     fontWeight: '900',
+  },
+  attackCategoryBadge: {
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.4)',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  attackCategoryBadgeText: {
+    color: colors.warning,
+    fontSize: 10,
+    fontWeight: '800',
   },
   attackCardSub: {
     color: colors.textSecondary,

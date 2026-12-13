@@ -10,6 +10,7 @@ export interface DamageReduction {
   cutting?: number;
   impact?: number;
   piercing?: number;
+  elements?: Partial<Record<'Sangue' | 'Morte' | 'Conhecimento' | 'Energia' | 'Medo', number>>;
   description: string;
 }
 
@@ -18,11 +19,15 @@ export interface ProtectionItem {
   name: string;
   type: 'Leve' | 'Pesada' | 'Escudo';
   defenseBonus: number;
+  weeklyDefenseScaling?: { base: number; max: number; stepPerWeek: number };
   damageReduction?: DamageReduction;
   spaces: number;
   category: '0' | 'I' | 'II' | 'III' | 'IV';
   armorPenalty?: number; // -5 para proteção pesada em Acrobacia, Crime, Furtividade
-  requiredProficiency: 'Proteções Leves' | 'Proteções Pesadas';
+  requiredProficiency: 'Proteções Leves' | 'Proteções Pesadas' | 'Nenhuma';
+  element?: 'Sangue' | 'Morte' | 'Conhecimento' | 'Energia' | 'Medo';
+  vulnerability?: 'Sangue' | 'Morte' | 'Conhecimento' | 'Energia' | 'Medo';
+  bookId?: string;
   description?: string;
 }
 
@@ -113,6 +118,29 @@ export const OFFICIAL_PROTECTIONS: ProtectionItem[] = [
     requiredProficiency: 'Proteções Pesadas',
     description:
       'Escudo tático com lanterna LED e visor balístico reforçado. Fornece +2 Defesa, RD Balístico 10 e conta como proteção pesada. Empunhado em uma mão.',
+  },
+  {
+    id: 'item__arquivos_secretos_03__armaduras_dos_couracas',
+    name: 'Armadura dos Couraças',
+    type: 'Pesada',
+    defenseBonus: 10,
+    weeklyDefenseScaling: { base: 10, max: 20, stepPerWeek: 1 },
+    damageReduction: {
+      ballistic: 5,
+      impact: 5,
+      piercing: 5,
+      elements: { Sangue: 10 },
+      description: 'RD Balístico, Impacto e Perfuração 5; Sangue 10',
+    },
+    spaces: 0,
+    category: 'III',
+    armorPenalty: 0,
+    requiredProficiency: 'Nenhuma',
+    element: 'Sangue',
+    vulnerability: 'Morte',
+    bookId: 'arquivos_secretos_03',
+    description:
+      'Proteção pesada amaldiçoada de Sangue (Armadura de Guevara). +10 Defesa (+1/semana até +20), 0 espaços, dispensa proficiência, RD Balístico/Impacto/Perfuração 5 e Sangue 10, vulnerável a Morte.',
   },
 ];
 
@@ -330,6 +358,7 @@ export interface EquippedProtectionsResult {
   totalDefenseEquip: number;
   resistancesText: string;
   protectionText: string;
+  vulnerabilitiesText?: string;
   totalSpaces: number;
   armorPenalty: number;
   displacementBonusMeters?: number;
@@ -342,6 +371,7 @@ interface ProtectionContribution {
   totalDefenseEquip: number;
   resistances: Record<string, number>;
   protectionParts: string[];
+  vulnerabilities: string[];
   totalSpaces: number;
   armorPenalty: number;
   displacementBonusMeters: number;
@@ -362,6 +392,7 @@ function computeProtectionContribution(
   let displacementBonusMeters = 0;
   const resistances: Record<string, number> = {};
   const protectionParts: string[] = [];
+  const vulnerabilities: string[] = [];
 
   const normalizedMods = (modifications || []).map((m) => m.trim().toLowerCase());
   const isReforcada = normalizedMods.includes('reforçada') || normalizedMods.includes('reforcada');
@@ -446,11 +477,27 @@ function computeProtectionContribution(
       resistances['Perfuração'] = Math.max(resistances['Perfuração'] || 0, effectivePhysicalRd);
     }
 
-    if (bodyArmor.damageReduction?.ballistic) {
-      resistances['Balístico'] = Math.max(
-        resistances['Balístico'] || 0,
-        bodyArmor.damageReduction.ballistic
-      );
+    const individualPhysicalBonus = effectivePhysicalRd === 0 ? tanqueRdBonus : 0;
+    const applySpecificPhysical = (key: string, val?: number) => {
+      if (val && val > 0) {
+        resistances[key] = Math.max(resistances[key] || 0, val + individualPhysicalBonus);
+      }
+    };
+    applySpecificPhysical('Balístico', bodyArmor.damageReduction?.ballistic);
+    applySpecificPhysical('Corte', bodyArmor.damageReduction?.cutting);
+    applySpecificPhysical('Impacto', bodyArmor.damageReduction?.impact);
+    applySpecificPhysical('Perfuração', bodyArmor.damageReduction?.piercing);
+
+    if (bodyArmor.damageReduction?.elements) {
+      for (const [elKey, elVal] of Object.entries(bodyArmor.damageReduction.elements)) {
+        if (elVal && elVal > 0) {
+          resistances[elKey] = Math.max(resistances[elKey] || 0, elVal);
+        }
+      }
+    }
+
+    if (bodyArmor.vulnerability) {
+      vulnerabilities.push(bodyArmor.vulnerability);
     }
 
     // Construção do texto da armadura corporal
@@ -464,9 +511,44 @@ function computeProtectionContribution(
     }
 
     const modsSuffix = appliedModsLabels.length > 0 ? ` ${appliedModsLabels.join(' ')}` : '';
-    const rdLabel = effectivePhysicalRd > 0 ? `, RD ${effectivePhysicalRd}` : '';
+    const specificPhysParts: string[] = [];
+    if (effectivePhysicalRd === 0) {
+      const b = bodyArmor.damageReduction?.ballistic;
+      const c = bodyArmor.damageReduction?.cutting;
+      const im = bodyArmor.damageReduction?.impact;
+      const p = bodyArmor.damageReduction?.piercing;
+      if (b || c || im || p) {
+        const grouped: Array<[string, number]> = [];
+        if (b) grouped.push(['Balístico', b + individualPhysicalBonus]);
+        if (c) grouped.push(['Corte', c + individualPhysicalBonus]);
+        if (im) grouped.push(['Impacto', im + individualPhysicalBonus]);
+        if (p) grouped.push(['Perfuração', p + individualPhysicalBonus]);
+        const uniqueVals = Array.from(new Set(grouped.map(([, v]) => v)));
+        if (uniqueVals.length === 1) {
+          specificPhysParts.push(`${grouped.map(([k]) => k).join('/')} ${uniqueVals[0]}`);
+        } else {
+          specificPhysParts.push(...grouped.map(([k, v]) => `${k} ${v}`));
+        }
+      }
+    }
+    const elemParts = bodyArmor.damageReduction?.elements
+      ? Object.entries(bodyArmor.damageReduction.elements)
+          .filter(([, v]) => Boolean(v && v > 0))
+          .map(([k, v]) => `${k} ${v}`)
+      : [];
 
-    protectionParts.push(`${bodyArmor.name}${modsSuffix} (+${bodyDef} Defesa${rdLabel})`);
+    const rdSummaryParts: string[] = [];
+    if (effectivePhysicalRd > 0) rdSummaryParts.push(`RD ${effectivePhysicalRd}`);
+    else if (specificPhysParts.length > 0) rdSummaryParts.push(`RD ${specificPhysParts.join(', ')}`);
+    if (elemParts.length > 0) {
+      rdSummaryParts.push(
+        rdSummaryParts.length > 0 ? elemParts.join(', ') : `RD ${elemParts.join(', ')}`
+      );
+    }
+    const rdLabel = rdSummaryParts.length > 0 ? `, ${rdSummaryParts.join(', ')}` : '';
+    const vulnLabel = bodyArmor.vulnerability ? `, Vuln. ${bodyArmor.vulnerability}` : '';
+
+    protectionParts.push(`${bodyArmor.name}${modsSuffix} (+${bodyDef} Defesa${rdLabel}${vulnLabel})`);
   }
 
   // 2. Processar Escudo
@@ -541,6 +623,7 @@ function computeProtectionContribution(
     totalDefenseEquip,
     resistances,
     protectionParts,
+    vulnerabilities,
     totalSpaces,
     armorPenalty,
     displacementBonusMeters,
@@ -566,10 +649,12 @@ export function calculateEquippedProtections(
     shieldCurses
   );
 
+  const uniqueVulns = Array.from(new Set(contrib.vulnerabilities));
   return {
     totalDefenseEquip: contrib.totalDefenseEquip,
     resistancesText: formatDamageResistances(contrib.resistances),
     protectionText: contrib.protectionParts.join(' • '),
+    ...(uniqueVulns.length > 0 ? { vulnerabilitiesText: uniqueVulns.join(', ') } : {}),
     totalSpaces: contrib.totalSpaces,
     armorPenalty: contrib.armorPenalty,
     displacementBonusMeters: contrib.displacementBonusMeters,
@@ -593,6 +678,7 @@ export function calculateMultipleEquippedProtections(
   const resistances: Record<string, number> = {};
   const protectionParts: string[] = [];
   const cursesSet = new Set<string>();
+  const vulnsSet = new Set<string>();
 
   for (const entry of entries || []) {
     if (!entry?.prot) continue;
@@ -624,12 +710,16 @@ export function calculateMultipleEquippedProtections(
     for (const c of contrib.appliedCurses) {
       cursesSet.add(c);
     }
+    for (const v of contrib.vulnerabilities) {
+      vulnsSet.add(v);
+    }
   }
 
   return {
     totalDefenseEquip,
     resistancesText: formatDamageResistances(resistances),
     protectionText: protectionParts.join(' • '),
+    ...(vulnsSet.size > 0 ? { vulnerabilitiesText: Array.from(vulnsSet).join(', ') } : {}),
     totalSpaces,
     armorPenalty,
     displacementBonusMeters,
@@ -656,7 +746,10 @@ export function isProtectionInventoryEntry(it: {
     low.includes('proteção leve') ||
     low.includes('proteção pesada') ||
     low.includes('escudo') ||
-    low.includes('capacete tático')
+    low.includes('capacete tático') ||
+    low.includes('couraça') ||
+    low.includes('couraca') ||
+    low.includes('guevara')
   );
 }
 
@@ -714,6 +807,31 @@ export function resolveProtectionInventoryEntry(it: {
     it.itemType === 'escudo' ||
     baseName.toLowerCase().includes('escudo');
   if (found) {
+    if (found.weeklyDefenseScaling && it.details) {
+      const detailsMatch =
+        it.details.match(/defesa\s*\+?\s*(\d+)/i) ||
+        it.details.match(/\+(\d+)\s*def(?:esa)?\b/i);
+      if (detailsMatch) {
+        const parsedTotalDef = parseInt(detailsMatch[1], 10);
+        const modDefDelta = mods.reduce(
+          (acc, mName) =>
+            acc +
+            (OFFICIAL_PROTECTION_MODIFICATIONS.find((m) => m.name === mName)?.defenseBonus || 0),
+          0
+        );
+        const baseCandidate = parsedTotalDef - (extraDef - modDefDelta) - modDefDelta;
+        const clamped = Math.max(
+          found.weeklyDefenseScaling.base,
+          Math.min(found.weeklyDefenseScaling.max, baseCandidate)
+        );
+        return {
+          prot: { ...found, defenseBonus: clamped },
+          mods,
+          curses,
+          isShield,
+        };
+      }
+    }
     return { prot: found, mods, curses, isShield };
   }
 
@@ -773,7 +891,7 @@ export function resolveProtectionInventoryEntry(it: {
       type: isShield ? 'Escudo' : isPesada ? 'Pesada' : 'Leve',
       defenseBonus: baseDef,
       ...(damageReduction ? { damageReduction } : {}),
-      spaces: it.spaces || 1,
+      spaces: it.spaces ?? 1,
       category: it.category || '0',
       armorPenalty: isPesada ? -5 : 0,
       requiredProficiency: isPesada || isShield ? 'Proteções Pesadas' : 'Proteções Leves',
@@ -797,5 +915,21 @@ export function getProtectionById(id: string): ProtectionItem | undefined {
 export function findProtectionByName(name: string): ProtectionItem | undefined {
   if (!name) return undefined;
   const clean = name.trim().toLowerCase();
-  return OFFICIAL_PROTECTIONS.find((p) => p.name.toLowerCase() === clean);
+  const exact = OFFICIAL_PROTECTIONS.find((p) => p.name.toLowerCase() === clean);
+  if (exact) return exact;
+
+  if (
+    clean === 'armaduras dos couraças' ||
+    clean === 'armadura dos couracas' ||
+    clean === 'armaduras dos couracas' ||
+    clean === 'armadura de guevara' ||
+    clean === 'armaduras de guevara' ||
+    clean === 'couraças' ||
+    clean === 'couracas'
+  ) {
+    return OFFICIAL_PROTECTIONS.find(
+      (p) => p.id === 'item__arquivos_secretos_03__armaduras_dos_couracas'
+    );
+  }
+  return undefined;
 }

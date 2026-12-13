@@ -16,6 +16,7 @@ export interface WeaponProficiencyCheckInput {
 export interface ProtectionProficiencyCheckInput {
   name: string;
   type?: 'Leve' | 'Pesada' | 'Escudo';
+  requiredProficiency?: 'Proteções Leves' | 'Proteções Pesadas' | 'Nenhuma';
 }
 
 export interface ProficiencyCheckResult {
@@ -231,6 +232,14 @@ export function checkProtectionProficiency(
   proficiencies: CharacterProficiencies
 ): ProficiencyCheckResult {
   const nameLower = (protection.name || '').toLowerCase();
+  if (
+    protection.requiredProficiency === 'Nenhuma' ||
+    nameLower.includes('couraça') ||
+    nameLower.includes('couraca') ||
+    nameLower.includes('guevara')
+  ) {
+    return { isProficient: true };
+  }
   let type = protection.type;
 
   // Inferência automática pelo nome caso type não venha preenchido

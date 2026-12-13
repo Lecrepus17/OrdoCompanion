@@ -927,6 +927,14 @@ export function numberToCategory(num: number): string {
   return `IV (+${num - 4})`;
 }
 
+export function isWeaponCurseModification(mod: WeaponModificationDef): boolean {
+  if (!mod) return false;
+  if (mod.element && mod.element !== 'Nenhum') return true;
+  if ((mod.shortId || '').toLowerCase().startsWith('maldicao_')) return true;
+  if ((mod.id || '').toLowerCase().startsWith('maldicao_')) return true;
+  return /^maldi[cç][aã]o\s*:/i.test(mod.name || '');
+}
+
 export function calculateWeaponStats(
   base: {
     damage: string;
@@ -962,10 +970,18 @@ export function calculateWeaponStats(
   const customAmmoMods = customMods.filter((cm) => cm.targetType === 'ammo');
 
   // --- CÁLCULO DA CATEGORIA DA ARMA ---
-  // Modificações e maldições da arma aumentam APENAS a categoria da arma
+  // Modificações aumentam +1 categoria (ou m.categoryIncrease); Maldições seguem Livro Base p. 154 (+2 na 1ª, +1 nas demais)
   let weaponCatNum = categoryToNumber(base.category);
+  let curseCount = 0;
   for (const m of weaponDefs) {
-    weaponCatNum += m.categoryIncrease || 1;
+    if (isWeaponCurseModification(m)) {
+      curseCount += 1;
+    } else {
+      weaponCatNum += m.categoryIncrease || 1;
+    }
+  }
+  if (curseCount > 0) {
+    weaponCatNum += 2 + (curseCount - 1);
   }
   for (const cm of customWeaponMods) {
     weaponCatNum += cm.categoryIncrease || 1;
@@ -1770,16 +1786,46 @@ export function buildInventoryItemsFromCustomWeapon(
 
 /**
  * Propaga edições feitas em uma CustomWeapon para todos os ataques e itens vinculados na ficha do agente.
+ * Inclui fallback para itens de inventário legados vinculados via `linkedAttackId` (sem `customWeaponId`)
+ * e ataques em modo compartilhado referenciando `sourceWeaponId`.
  */
 export function syncCharacterWithCustomWeapon(
   character: CharacterSheet,
   weapon: CustomWeapon
 ): { updated: CharacterSheet; changed: boolean } {
   const attacks = character.attacks || [];
-  const hasLinkedAttack = attacks.some((a) => a.customWeaponId === weapon.id);
   const inventory = character.inventory || [];
+
+  const invLinkedAttackIds = new Set(
+    inventory
+      .filter((it) => it.customWeaponId === weapon.id && !it.isAmmoForWeaponId && it.linkedAttackId)
+      .map((it) => it.linkedAttackId as string)
+  );
+
+  const matchedAttackIds = new Set<string>();
+  const isMatchedAttack = (atk: CharacterAttack): boolean => {
+    if (atk.customWeaponId === weapon.id) return true;
+    if ((atk.linkMode || 'shared') === 'shared' && atk.sourceWeaponId === weapon.id) return true;
+    if (invLinkedAttackIds.has(atk.id)) return true;
+    return false;
+  };
+
+  for (const atk of attacks) {
+    if (isMatchedAttack(atk)) {
+      matchedAttackIds.add(atk.id);
+    }
+  }
+
+  const isMatchedWeaponInvItem = (it: CharacterInventoryItem): boolean => {
+    if (it.isAmmoForWeaponId) return false;
+    if (it.customWeaponId === weapon.id) return true;
+    if (it.linkedAttackId && matchedAttackIds.has(it.linkedAttackId)) return true;
+    return false;
+  };
+
+  const hasLinkedAttack = matchedAttackIds.size > 0;
   const hasLinkedInv = inventory.some(
-    (it) => it.customWeaponId === weapon.id || it.isAmmoForWeaponId === weapon.id
+    (it) => isMatchedWeaponInvItem(it) || it.isAmmoForWeaponId === weapon.id
   );
 
   if (!hasLinkedAttack && !hasLinkedInv) {
@@ -1787,13 +1833,13 @@ export function syncCharacterWithCustomWeapon(
   }
 
   const nextAttacks = attacks.map((atk) =>
-    atk.customWeaponId === weapon.id
+    matchedAttackIds.has(atk.id)
       ? buildAttackFromCustomWeapon(weapon, { existingAttack: atk })
       : atk
   );
 
   const nextInventory = inventory.map((it) => {
-    if (it.customWeaponId === weapon.id) {
+    if (isMatchedWeaponInvItem(it)) {
       return buildInventoryItemsFromCustomWeapon(weapon, {
         attackId: it.linkedAttackId,
         includeAmmo: false,

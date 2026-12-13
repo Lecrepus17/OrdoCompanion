@@ -7,13 +7,15 @@ import {
   formatDamageResistances,
   getProtectionById,
   findProtectionByName,
+  resolveProtectionInventoryEntry,
   ProtectionItem,
 } from '../src/utils/protections';
+import { checkProtectionProficiency, getProtectionDicePenalty } from '../src/utils/proficiencies';
 
 describe('Regras Canônicas de Proteções e Escudos (protections.ts)', () => {
   describe('Catálogo Oficial de Proteções (OFFICIAL_PROTECTIONS)', () => {
     it('deve conter as proteções e escudos canônicos do Livro Base e suplementos', () => {
-      assert.strictEqual(OFFICIAL_PROTECTIONS.length, 5);
+      assert.strictEqual(OFFICIAL_PROTECTIONS.length, 6);
 
       const leve = OFFICIAL_PROTECTIONS.find((p) => p.name === 'Proteção Leve');
       assert.ok(leve);
@@ -197,6 +199,92 @@ describe('Regras Canônicas de Proteções e Escudos (protections.ts)', () => {
       assert.strictEqual(res.armorPenalty, -5);
       assert.strictEqual(res.resistancesText, 'Balístico 10, Corte 2, Impacto 2, Perfuração 2');
       assert.ok(res.protectionText.includes('Escudo Balístico LED (+2 Defesa, RD Balístico 10)'));
+    });
+
+    it('deve calcular Armadura dos Couraças (AS03 p. 115): 0 espaços, sem proficiência, RD específica + Sangue 10, Vuln. Morte e escala semanal', () => {
+      const couracas = getProtectionById('item__arquivos_secretos_03__armaduras_dos_couracas');
+      assert.ok(couracas);
+      assert.strictEqual(couracas.spaces, 0);
+      assert.strictEqual(couracas.category, 'III');
+      assert.strictEqual(couracas.armorPenalty, 0);
+      assert.strictEqual(couracas.requiredProficiency, 'Nenhuma');
+      assert.strictEqual(couracas.element, 'Sangue');
+      assert.strictEqual(couracas.vulnerability, 'Morte');
+
+      const byAlias1 = findProtectionByName('Armaduras dos Couraças');
+      const byAlias2 = findProtectionByName('Armadura de Guevara');
+      assert.strictEqual(byAlias1?.id, couracas.id);
+      assert.strictEqual(byAlias2?.id, couracas.id);
+
+      const res = calculateEquippedProtections(couracas, null);
+      assert.strictEqual(res.totalDefenseEquip, 10);
+      assert.strictEqual(res.totalSpaces, 0);
+      assert.strictEqual(res.armorPenalty, 0);
+      assert.strictEqual(res.resistancesText, 'Balístico 5, Impacto 5, Perfuração 5, Sangue 10');
+      assert.strictEqual(res.vulnerabilitiesText, 'Morte');
+      assert.ok(res.protectionText.includes('Vuln. Morte'));
+
+      // Escala semanal (+1/semana até +20) e restauração retrocompatível de espaços 0
+      const resolvedWeekly = resolveProtectionInventoryEntry({
+        id: 'inv_couracas_1',
+        name: 'Armadura dos Couraças',
+        category: 'III',
+        spaces: 0,
+        itemType: 'protecao',
+        details: 'Proteção Corporal (Pesada) • Defesa +14 • RD: Balístico/Impacto/Perfuração 5, Sangue 10 • Vulnerável: Morte',
+      });
+      assert.strictEqual(resolvedWeekly.prot.id, couracas.id);
+      assert.strictEqual(resolvedWeekly.prot.spaces, 0);
+      assert.strictEqual(resolvedWeekly.prot.defenseBonus, 14);
+
+      // Ocultista sem proficiência com Proteções Pesadas não sofre -2d20 vestindo Couraças
+      const profCheck = checkProtectionProficiency(couracas, {
+        simpleWeapons: true,
+        tacticalWeapons: false,
+        tacticalFirearms: false,
+        tacticalMelee: false,
+        longBulletsFirearms: false,
+        heavyWeapons: false,
+        lightProtection: false,
+        heavyProtection: false,
+      });
+      assert.strictEqual(profCheck.isProficient, true);
+
+      const ocultistaComCouracas = {
+        id: 'char_ocu_couracas',
+        name: 'Ocultista Couraça',
+        player: 'Player',
+        nex: 25,
+        rank: 'Operador' as const,
+        originId: '',
+        classId: 'Ocultista',
+        trackId: '',
+        affinity: 'Sangue' as const,
+        attributes: { AGI: 2, FOR: 1, INT: 3, PRE: 3, VIG: 2 },
+        pvCurrent: 30,
+        pvMax: 30,
+        peCurrent: 15,
+        peMax: 15,
+        sanCurrent: 30,
+        sanMax: 30,
+        defenseBonus: 0,
+        skills: {},
+        entityIds: [],
+        notes: '',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        inventory: [
+          {
+            id: 'inv_couracas_eq',
+            name: 'Armadura dos Couraças',
+            category: 'III' as const,
+            spaces: 0,
+            equipped: true,
+            itemType: 'protecao' as const,
+          },
+        ],
+      };
+      assert.strictEqual(getProtectionDicePenalty(ocultistaComCouracas, 'AGI'), 0);
+      assert.strictEqual(getProtectionDicePenalty(ocultistaComCouracas, 'FOR'), 0);
     });
   });
 });

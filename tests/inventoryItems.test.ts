@@ -350,4 +350,47 @@ describe('Catálogo Curado, Modificações e Mecânicas de Itens (inventoryItems
       0
     );
   });
+
+  it('Remendão (Técnico 40%) reduz equipamento geral, mas NÃO reduz armas (mesmo com itemType geral) nem proteções', () => {
+    const tecnicoAgent = makeDummyAgent({
+      trackId: 'track__livro_base__especialista_tecnico',
+      nex: 40,
+    });
+
+    const weaponAsGeral: CharacterInventoryItem = {
+      id: 'inv_wpn_geral',
+      name: 'Pistola Tática',
+      category: 'II',
+      spaces: 1,
+      itemType: 'geral',
+      customWeaponId: 'cw_pistola_1',
+      linkedAttackId: 'atk_1',
+    };
+    const wpnRes = resolveEffectiveItemCategoryAndLoad(weaponAsGeral, tecnicoAgent);
+    assert.strictEqual(wpnRes.effectiveCategory, 'II');
+    assert.strictEqual(wpnRes.reductionBadges.includes('Remendão (-I)'), false);
+
+    const protItem: CharacterInventoryItem = {
+      id: 'inv_prot_1',
+      name: 'Armadura dos Couraças',
+      category: 'III',
+      spaces: 0,
+      itemType: 'protecao',
+    };
+    const protRes = resolveEffectiveItemCategoryAndLoad(protItem, tecnicoAgent);
+    assert.strictEqual(protRes.effectiveCategory, 'III');
+    assert.strictEqual(protRes.effectiveSpaces, 0);
+    assert.strictEqual(protRes.reductionBadges.includes('Remendão (-I)'), false);
+
+    const equipGeral: CharacterInventoryItem = {
+      id: 'inv_kit_geral',
+      name: 'Cicatrizante',
+      category: 'II',
+      spaces: 1,
+      itemType: 'geral',
+    };
+    const geralRes = resolveEffectiveItemCategoryAndLoad(equipGeral, tecnicoAgent);
+    assert.strictEqual(geralRes.effectiveCategory, 'I');
+    assert.ok(geralRes.reductionBadges.includes('Remendão (-I)'));
+  });
 });

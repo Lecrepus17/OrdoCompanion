@@ -984,7 +984,7 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
                               </View>
                             ) : isCurse ? (
                               <View style={styles.targetBadgeCurse}>
-                                <Text style={styles.targetBadgeCurseText}>🔮 +1 Categoria da ARMA</Text>
+                                <Text style={styles.targetBadgeCurseText}>🔮 +II na 1ª, +I nas demais (ARMA)</Text>
                               </View>
                             ) : (
                               <View style={styles.targetBadgeWeapon}>

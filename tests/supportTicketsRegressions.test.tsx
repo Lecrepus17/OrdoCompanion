@@ -83,8 +83,12 @@ describe('Regressões de Tickets de Suporte (#ORD-33762V, #ORD-5322T7, #ORD-4017
     await cleanup();
   });
 
-  test('Proteções canônicas (5), Elmo do Colosso no compêndio curado, maldições e elementos opressores', () => {
-    assert.strictEqual(OFFICIAL_PROTECTIONS.length, 5);
+  test('Proteções canônicas (6), Elmo do Colosso no compêndio curado, maldições e elementos opressores', () => {
+    assert.strictEqual(OFFICIAL_PROTECTIONS.length, 6);
+    assert.strictEqual(
+      OFFICIAL_PROTECTIONS.some((p) => p.id === 'item__arquivos_secretos_03__armaduras_dos_couracas'),
+      true
+    );
     assert.strictEqual(OFFICIAL_PROTECTIONS.some((p) => p.name === 'Elmo do Colosso'), false);
     const curatedItems = getCuratedCompendiumItems(seedEntities);
     const elmo = curatedItems.find((p) => p.name === 'Elmo do Colosso');

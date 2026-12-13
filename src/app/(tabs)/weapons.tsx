@@ -18,6 +18,7 @@ import { ItemEditorModal, ItemEditorSaveResult } from '../../components/ItemEdit
 import { WeaponEditorModal } from '../../components/WeaponEditorModal';
 import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
 import {
+  CharacterSheet,
   CriticalDamageMode,
   CustomCatalogItem,
   CustomWeapon,
@@ -91,6 +92,27 @@ export default function WeaponsScreen() {
     () => getCuratedCompendiumItems(entities),
     [entities]
   );
+
+  const linkedAgentsByWeaponId = useMemo(() => {
+    const map = new Map<string, CharacterSheet[]>();
+    for (const c of characters) {
+      const seenForChar = new Set<string>();
+      for (const a of c.attacks || []) {
+        if (a.customWeaponId) seenForChar.add(a.customWeaponId);
+      }
+      for (const it of c.inventory || []) {
+        if (it.customWeaponId && !it.isAmmoForWeaponId) {
+          seenForChar.add(it.customWeaponId);
+        }
+      }
+      for (const wid of seenForChar) {
+        const list = map.get(wid);
+        if (list) list.push(c);
+        else map.set(wid, [c]);
+      }
+    }
+    return map;
+  }, [characters]);
 
   const filteredCompendiumItems = useMemo(() => {
     const q = compItemSearch.trim().toLowerCase();
@@ -916,6 +938,35 @@ export default function WeaponsScreen() {
                   </Text>
                 ) : null}
 
+                {(() => {
+                  const linkedAgents = linkedAgentsByWeaponId.get(weapon.id) || [];
+                  if (linkedAgents.length === 0) return null;
+                  const visibleAgents = linkedAgents.slice(0, 3);
+                  const remainingCount = linkedAgents.length - visibleAgents.length;
+                  return (
+                    <View
+                      style={styles.linkedAgentsRow}
+                      testID={`weapon-linked-agents-${weapon.id}`}
+                    >
+                      <Ionicons name="people-outline" size={12} color="#38BDF8" />
+                      <Text style={styles.linkedAgentsLabel}>Agentes:</Text>
+                      {visibleAgents.map((agent) => (
+                        <View key={agent.id} style={styles.linkedAgentChip}>
+                          <Ionicons name="person-outline" size={11} color="#38BDF8" />
+                          <Text style={styles.linkedAgentChipText} numberOfLines={1}>
+                            {agent.name}
+                          </Text>
+                        </View>
+                      ))}
+                      {remainingCount > 0 ? (
+                        <View style={styles.linkedAgentChipMore}>
+                          <Text style={styles.linkedAgentChipText}>+{remainingCount}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })()}
+
                 {/* Card Actions */}
                 <View style={styles.cardActionsRow}>
                   <View style={styles.cardActionsMain}>
@@ -984,9 +1035,7 @@ export default function WeaponsScreen() {
                       style={[styles.iconBtn, styles.deleteIconBtn]}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       onPress={() => {
-                        const linkedChars = characters.filter((c) =>
-                          (c.attacks || []).some((a) => a.customWeaponId === weapon.id)
-                        );
+                        const linkedChars = linkedAgentsByWeaponId.get(weapon.id) || [];
                         const linkedWarning =
                           linkedChars.length > 0
                             ? `\n\nAtenção: esta arma está vinculada a ${linkedChars.length} agente(s) (${linkedChars
@@ -2223,6 +2272,43 @@ const createStyles = (colors: ThemeColors) =>
   },
   ammoBadgeInlineText: {
     color: '#F59E0B',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  linkedAgentsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginBottom: 8,
+  },
+  linkedAgentsLabel: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  linkedAgentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.35)',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    maxWidth: 140,
+  },
+  linkedAgentChipMore: {
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.35)',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  linkedAgentChipText: {
+    color: '#38BDF8',
     fontSize: 11,
     fontWeight: '700',
   },

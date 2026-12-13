@@ -39,6 +39,7 @@ import { InvestigationBoardModal } from '../../components/InvestigationBoardModa
 import { TensionAndSoundModal } from '../../components/TensionAndSoundModal';
 import { SessionJournalPanel } from '../../components/SessionJournalPanel';
 import { useWebEscapeClose } from '../../utils/webKeyboardShortcuts';
+import { shouldCloseScreenOnPopState } from '../../utils/webHistoryGuard';
 import {
   buildEncounterAgentsFromLinks,
   buildEncounterMonstersFromCampaign,
@@ -248,19 +249,23 @@ export default function MasterScreen() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !activeCampaignId) return;
     let popActive = true;
+    let closedByPop = false;
     try {
       window.history.pushState({ screen: 'master-campaign', id: activeCampaignId }, '');
     } catch {}
-    const handlePop = () => {
-      if (popActive && !hasOpenModalRef.current) {
-        setActiveCampaignId(null);
+    const handlePop = (event: PopStateEvent) => {
+      if (!popActive) return;
+      if (!shouldCloseScreenOnPopState(event?.state, 'master-campaign', hasOpenModalRef.current)) {
+        return;
       }
+      closedByPop = true;
+      setActiveCampaignId(null);
     };
     window.addEventListener('popstate', handlePop);
     return () => {
       popActive = false;
       window.removeEventListener('popstate', handlePop);
-      if (window.history.state?.screen === 'master-campaign') {
+      if (!closedByPop && window.history.state?.screen === 'master-campaign') {
         window.history.back();
       }
     };
