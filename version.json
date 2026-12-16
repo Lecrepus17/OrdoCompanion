@@ -1,15 +1,13 @@
 {
-  "version": "1.8.0-beta.6",
+  "version": "1.8.0-beta.7",
   "minVersion": "1.0.0-beta.1",
-  "releaseName": "Ordo Companion v1.8.0-beta.6",
-  "releaseDate": "2026-12-13",
-  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.8.0-beta.6",
-  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.8.0-beta.6/OrdoCompanion.apk",
+  "releaseName": "Ordo Companion v1.8.0-beta.7",
+  "releaseDate": "2026-12-16",
+  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.8.0-beta.7",
+  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.8.0-beta.7/OrdoCompanion.apk",
   "webUrl": "https://ordo-companion.expo.app",
   "changelog": [
-    "Cartas de Rituais Padronizadas & Símbolos Personalizados",
-    "Impressão em Lote de Cartas em Folhas A4",
-    "Automação Centralizada de Operações Supabase (`supabase-ops-guardian`)"
+    "Símbolos Reais de Ordem Paranormal & Galeria Oficial nas Cartas"
   ],
   "forceUpdate": false
 }
