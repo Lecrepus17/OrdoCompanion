@@ -26,6 +26,12 @@ import { BookInfo } from '../types/compendium';
 import { AnnotationStroke, AnnotationToolType } from '../types/annotations';
 import { confirmAction, showAlert } from '../utils/alert';
 import { localPdfStorage, slugifyPdfName } from '../services/pdf/PdfAccessService';
+import {
+  clearPdfJsCache,
+  pdfDocsCache,
+  pdfDocsLoadingPromises,
+} from '../services/pdf/pdfJsCache';
+export { clearPdfJsCache };
 import { GoogleDriveService } from '../services/sync/GoogleDriveService';
 import { pageAnnotationsService } from '../services/annotations/pageAnnotationsService';
 import { PageAnnotationOverlay } from './PageAnnotationOverlay';
@@ -124,35 +130,6 @@ export function shouldUpdatePageAspect(
   return Math.abs(nextAspect - currentAspect) > tolerance;
 }
 
-// Cache global em memória de documentos PDF.js já abertos na sessão Web
-const pdfDocsCache: Record<string, any> = {};
-const pdfDocsLoadingPromises: Record<string, Promise<any> | undefined> = {};
-
-/**
- * Limpa instâncias de documentos PDF.js mantidas em cache na memória da aplicação,
- * garantindo liberação de memória RAM quando um PDF for excluído ou descarregado.
- */
-export function clearPdfJsCache(bookId?: string, fileName?: string): void {
-  const keysToDelete: string[] = [];
-  if (bookId) keysToDelete.push(bookId);
-  if (fileName) {
-    keysToDelete.push(fileName);
-    keysToDelete.push(slugifyPdfName(fileName));
-  }
-  if (!bookId && !fileName) {
-    keysToDelete.push(...Object.keys(pdfDocsCache), ...Object.keys(pdfDocsLoadingPromises));
-  }
-
-  for (const key of Array.from(new Set(keysToDelete))) {
-    delete pdfDocsLoadingPromises[key];
-    if (pdfDocsCache[key]) {
-      try {
-        pdfDocsCache[key].destroy?.();
-      } catch {}
-      delete pdfDocsCache[key];
-    }
-  }
-}
 let pdfJsLoadPromise: Promise<any> | null = null;
 
 const PDFJS_CDN_SCRIPT = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';

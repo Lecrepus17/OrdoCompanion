@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
+  Image,
   Modal,
   Platform,
   ScrollView,
@@ -31,7 +32,9 @@ import { CardLayoutPreset, CardThemeDefinition } from '../../services/cardImage/
 import { RecordImageCard } from './RecordImageCard';
 import { copyToClipboard } from '../../utils/clipboard';
 import { pickRitualSymbolImage } from '../../utils/ritualSymbolImage';
+import { resolveElementSymbolUri } from '../../utils/officialRitualSymbols';
 import { RitualCardsBatchPrintModal } from '../RitualCardsBatchPrintModal';
+import { RitualSymbolPickerModal } from '../RitualSymbolPickerModal';
 
 export interface RecordImageExportModalProps {
   visible: boolean;
@@ -45,7 +48,7 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
   onClose,
 }) => {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
   const isLandscape = windowWidth > windowHeight || windowHeight < 520;
@@ -69,8 +72,9 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
   const [selectedThemeId, setSelectedThemeId] = useState<string>(recommendedTheme.id);
   const [layoutPreset, setLayoutPreset] = useState<CardLayoutPreset>('standard');
   const [printFriendlyLight, setPrintFriendlyLight] = useState<boolean>(false);
-  const [customSymbolUri, setCustomSymbolUri] = useState<string | undefined>(undefined);
+  const [customSymbolUri, setCustomSymbolUri] = useState<string | null | undefined>(undefined);
   const [customBgUri, setCustomBgUri] = useState<string | undefined>(undefined);
+  const [symbolGalleryOpen, setSymbolGalleryOpen] = useState<boolean>(false);
   const [batchA4ModalOpen, setBatchA4ModalOpen] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
@@ -112,28 +116,31 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
 
   const allThemes = useMemo(() => getAllCardThemes(), []);
 
+  const effectiveSymbolValue =
+    customSymbolUri === null
+      ? undefined
+      : customSymbolUri ?? cardData?.symbolImageUri;
+
   const effectiveCardData = useMemo(() => {
     if (!cardData) return null;
     return {
       ...cardData,
-      symbolImageUri: customSymbolUri ?? cardData.symbolImageUri,
+      symbolImageUri: effectiveSymbolValue,
       customBgImageUri: customBgUri ?? cardData.customBgImageUri,
     };
-  }, [cardData, customSymbolUri, customBgUri]);
+  }, [cardData, effectiveSymbolValue, customBgUri]);
 
   if (!visible || !cardData || !effectiveCardData) return null;
 
   const isRitual = cardData.category === 'ritual';
 
-  const handlePickCustomSymbol = async () => {
-    const res = await pickRitualSymbolImage();
-    if (res.cancelled) return;
-    if (!res.ok || !res.dataUri) {
-      showFeedback(res.reason || 'Não foi possível carregar o símbolo.');
-      return;
-    }
-    setCustomSymbolUri(res.dataUri);
-    showFeedback('Símbolo aplicado na carta!');
+  const handleSelectSymbolFromGallery = (nextValue: string | undefined) => {
+    setCustomSymbolUri(nextValue ?? null);
+    showFeedback(
+      nextValue
+        ? 'Símbolo aplicado na carta!'
+        : 'Símbolo automático restaurado na carta!'
+    );
   };
 
   const handlePickCustomBg = async () => {
@@ -323,6 +330,11 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
               {allThemes.map((th) => {
                 const isSelected = th.id === selectedThemeId;
                 const isRecommended = th.id === recommendedTheme.id;
+                const pillSurface = isSelected || isDark ? 'onDark' : 'onLight';
+                const themeElemUri =
+                  th.kind === 'element'
+                    ? resolveElementSymbolUri(th.id, pillSurface)
+                    : undefined;
 
                 return (
                   <TouchableOpacity
@@ -340,9 +352,17 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
                     testID={`theme-pill-${th.id}`}
                   >
                     <View style={[styles.themeColorDot, { backgroundColor: th.colors.primary }]} />
-                    <Text style={[styles.themeGlyph, { color: th.colors.accent }]}>
-                      {th.elementGlyph}
-                    </Text>
+                    {themeElemUri ? (
+                      <Image
+                        source={{ uri: themeElemUri }}
+                        style={styles.themeSymbolIcon}
+                        resizeMode="contain"
+                      />
+                    ) : (
+                      <Text style={[styles.themeGlyph, { color: th.colors.accent }]}>
+                        {th.elementGlyph}
+                      </Text>
+                    )}
                     <Text
                       style={[
                         styles.themeName,
@@ -464,27 +484,27 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
                     style={[
                       styles.optionMiniPill,
                       {
-                        backgroundColor: customSymbolUri
+                        backgroundColor: effectiveSymbolValue
                           ? colors.primarySoft
                           : colors.surfaceElevated,
-                        borderColor: customSymbolUri ? colors.primary : colors.border,
+                        borderColor: effectiveSymbolValue ? colors.primary : colors.border,
                       },
                     ]}
-                    onPress={handlePickCustomSymbol}
+                    onPress={() => setSymbolGalleryOpen(true)}
                     testID="btn-modal-pick-ritual-symbol"
                   >
                     <Ionicons
-                      name="sparkles-outline"
+                      name="shapes-outline"
                       size={13}
-                      color={customSymbolUri ? colors.primary : colors.textSecondary}
+                      color={effectiveSymbolValue ? colors.primary : colors.textSecondary}
                     />
                     <Text
                       style={[
                         styles.optionMiniPillText,
-                        { color: customSymbolUri ? colors.primary : colors.textSecondary },
+                        { color: effectiveSymbolValue ? colors.primary : colors.textSecondary },
                       ]}
                     >
-                      {customSymbolUri ? 'Trocar Símbolo' : '+ Símbolo'}
+                      {effectiveSymbolValue ? 'Trocar Símbolo' : 'Escolher Símbolo'}
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -669,6 +689,16 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
           </View>
         </View>
       </View>
+      {symbolGalleryOpen && (
+        <RitualSymbolPickerModal
+          visible={symbolGalleryOpen}
+          onClose={() => setSymbolGalleryOpen(false)}
+          currentValue={effectiveSymbolValue}
+          ritualName={cardData.name}
+          ritualElement={cardData.element}
+          onSelectSymbol={handleSelectSymbolFromGallery}
+        />
+      )}
       {batchA4ModalOpen && (
         <RitualCardsBatchPrintModal
           visible={batchA4ModalOpen}
@@ -782,6 +812,10 @@ const styles = StyleSheet.create({
   },
   themeGlyph: {
     fontSize: 13,
+  },
+  themeSymbolIcon: {
+    width: 15,
+    height: 15,
   },
   themeName: {
     fontSize: 12.5,

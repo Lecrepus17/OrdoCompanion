@@ -81,7 +81,8 @@
             "com.google.android.tts"
           ]
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": false

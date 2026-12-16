@@ -17,13 +17,19 @@ import { useApp } from '../../context/AppContext';
 import { CATEGORY_LABELS, ThemeColors, useTheme, useThemedStyles } from '../../theme';
 import { EntityCategory } from '../../types/compendium';
 import { ThreatCreatorModal } from '../../components/ThreatCreatorModal';
+import { RitualSymbolPickerModal } from '../../components/RitualSymbolPickerModal';
 import { showAlert } from '../../utils/alert';
 import {
   formatRitualSymbolSizeKb,
   MAX_RITUAL_SYMBOL_KB,
   pickRitualSymbolImage,
-  validateRitualSymbolDataUri,
 } from '../../utils/ritualSymbolImage';
+import {
+  getOfficialSymbolLabelByRef,
+  isValidOfficialSymbolRef,
+  isValidRitualSymbolValue,
+  resolveOfficialRitualSymbol,
+} from '../../utils/officialRitualSymbols';
 
 const EDITABLE_CATEGORIES: EntityCategory[] = [
   'ritual',
@@ -43,7 +49,7 @@ const ELEMENTS = ['Nenhum', 'Sangue', 'Morte', 'Conhecimento', 'Energia', 'Medo'
 
 export default function EntityEditorScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 10);
   const styles = useThemedStyles(createStyles);
@@ -84,11 +90,12 @@ export default function EntityEditorScreen() {
   const [discente, setDiscente] = useState(existing?.discente || '');
   const [verdadeiro, setVerdadeiro] = useState(existing?.verdadeiro || '');
   const [symbolImageUri, setSymbolImageUri] = useState<string | undefined>(
-    existing?.symbolImageUri && validateRitualSymbolDataUri(existing.symbolImageUri).valid
+    existing?.symbolImageUri && isValidRitualSymbolValue(existing.symbolImageUri)
       ? existing.symbolImageUri
       : undefined
   );
   const [pickingSymbol, setPickingSymbol] = useState(false);
+  const [symbolGalleryOpen, setSymbolGalleryOpen] = useState(false);
 
   const handlePickRitualSymbol = async () => {
     try {
@@ -401,14 +408,31 @@ export default function EntityEditorScreen() {
           <Text style={styles.label}>
             Símbolo / Imagem do Ritual (opcional • até {MAX_RITUAL_SYMBOL_KB}KB)
           </Text>
+          {(() => {
+            const resolvedPreview = resolveOfficialRitualSymbol(
+              { name, element, symbolImageUri },
+              isDark ? 'onDark' : 'onLight'
+            );
+            const isGalleryRef = isValidOfficialSymbolRef(symbolImageUri);
+            const galleryLabel = isGalleryRef
+              ? getOfficialSymbolLabelByRef(symbolImageUri)
+              : undefined;
+            return (
           <View style={styles.symbolPickerRow}>
             <View style={styles.symbolPreviewBox}>
-              {symbolImageUri ? (
+              {symbolImageUri && resolvedPreview.uri ? (
                 <Image
-                  source={{ uri: symbolImageUri }}
+                  source={{ uri: resolvedPreview.uri }}
                   style={styles.symbolPreviewImg}
                   resizeMode="contain"
                   testID="editor-ritual-symbol-preview"
+                />
+              ) : resolvedPreview.uri ? (
+                <Image
+                  source={{ uri: resolvedPreview.uri }}
+                  style={styles.symbolPreviewImg}
+                  resizeMode="contain"
+                  testID="editor-ritual-official-symbol-preview"
                 />
               ) : (
                 <View style={styles.symbolPlaceholderInner}>
@@ -419,24 +443,34 @@ export default function EntityEditorScreen() {
             </View>
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={styles.symbolHelperText}>
-                {symbolImageUri
-                  ? `Imagem anexada (${formatRitualSymbolSizeKb(symbolImageUri)}). Será usada na Carta de Ritual e na impressão A4.`
-                  : 'Sem imagem própria: a carta usará automaticamente o sigilo vetorial do elemento escolhido.'}
+                {isGalleryRef
+                  ? `Símbolo da galeria: ${galleryLabel || 'Oficial'}. Adapta-se automaticamente ao fundo branco A4 e ao tema escuro.`
+                  : symbolImageUri
+                  ? `Imagem personalizada anexada (${formatRitualSymbolSizeKb(symbolImageUri)}). Será usada na Carta de Ritual e na impressão A4.`
+                  : resolvedPreview.source === 'official_ritual'
+                  ? 'Símbolo oficial do ritual aplicado automaticamente. Escolha outro da galeria ou envie do aparelho.'
+                  : 'Símbolo oficial do elemento aplicado automaticamente. Escolha um da galeria ou envie do aparelho.'}
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 <TouchableOpacity
                   style={styles.symbolActionBtn}
+                  onPress={() => setSymbolGalleryOpen(true)}
+                  testID="btn-editor-open-symbol-gallery"
+                >
+                  <Ionicons name="shapes-outline" size={15} color="#FFF" />
+                  <Text style={styles.symbolActionBtnText}>
+                    Escolher da Galeria
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.symbolRemoveBtn}
                   onPress={handlePickRitualSymbol}
                   disabled={pickingSymbol}
                   testID="btn-editor-pick-ritual-symbol"
                 >
-                  <Ionicons name="image-outline" size={15} color="#FFF" />
-                  <Text style={styles.symbolActionBtnText}>
-                    {pickingSymbol
-                      ? 'Processando...'
-                      : symbolImageUri
-                      ? 'Trocar Símbolo'
-                      : 'Adicionar Símbolo'}
+                  <Ionicons name="cloud-upload-outline" size={14} color={colors.text} />
+                  <Text style={[styles.symbolRemoveBtnText, { color: colors.text }]}>
+                    {pickingSymbol ? 'Processando...' : 'Upload Manual'}
                   </Text>
                 </TouchableOpacity>
                 {symbolImageUri && (
@@ -445,15 +479,17 @@ export default function EntityEditorScreen() {
                     onPress={() => setSymbolImageUri(undefined)}
                     testID="btn-editor-remove-ritual-symbol"
                   >
-                    <Ionicons name="trash-outline" size={14} color={colors.danger} />
+                    <Ionicons name="refresh-outline" size={14} color={colors.danger} />
                     <Text style={[styles.symbolRemoveBtnText, { color: colors.danger }]}>
-                      Remover
+                      Usar Automático
                     </Text>
                   </TouchableOpacity>
                 )}
               </View>
             </View>
           </View>
+            );
+          })()}
         </View>
       )}
 
@@ -648,6 +684,15 @@ export default function EntityEditorScreen() {
           {existing ? 'Salvar Alterações' : 'Criar Registro no Compêndio'}
         </Text>
       </TouchableOpacity>
+
+      <RitualSymbolPickerModal
+        visible={symbolGalleryOpen}
+        onClose={() => setSymbolGalleryOpen(false)}
+        currentValue={symbolImageUri}
+        ritualName={name}
+        ritualElement={element}
+        onSelectSymbol={(val) => setSymbolImageUri(val)}
+      />
 
       <ThreatCreatorModal
         visible={threatCreatorVisible}

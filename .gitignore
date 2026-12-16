@@ -28,6 +28,7 @@ src/data/seed/books_pages_seed.json
 public/pdfs/
 public/pdfjs/
 pdfs/
+data/simbolos_drive/
 *.pdf
 
 # Agent teamwork scratch

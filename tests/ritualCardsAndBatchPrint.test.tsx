@@ -11,6 +11,17 @@ import {
   validateRitualSymbolDataUri,
 } from '../src/utils/ritualSymbolImage';
 import {
+  buildOfficialSymbolRef,
+  getOfficialSymbolLabelByRef,
+  isValidOfficialSymbolRef,
+  isValidRitualSymbolValue,
+  listOfficialRitualSymbols,
+  OFFICIAL_RITUAL_SYMBOLS_STATS,
+  parseOfficialSymbolRef,
+  resolveElementSymbolUri,
+  resolveOfficialRitualSymbol,
+} from '../src/utils/officialRitualSymbols';
+import {
   extractRecordCardData,
   extractRitualUpgradeSection,
 } from '../src/services/cardImage/cardDataExtractor';
@@ -26,7 +37,8 @@ import {
 import { RecordImageCard } from '../src/components/cardImage/RecordImageCard';
 import { RecordImageExportModal } from '../src/components/cardImage/RecordImageExportModal';
 import { RitualCardsBatchPrintModal } from '../src/components/RitualCardsBatchPrintModal';
-import { cleanup, fireClick, renderWithProviders } from './frontendTestUtils';
+import { RitualSymbolPickerModal } from '../src/components/RitualSymbolPickerModal';
+import { changeInputText, cleanup, fireClick, renderWithProviders } from './frontendTestUtils';
 import { setMobilePlatform } from './setup';
 
 const TINY_PNG_DATA_URI =
@@ -228,7 +240,7 @@ describe('SOL-MEL-007: Cartas de Rituais Padronizadas, Símbolos (<=48KB) & Impr
     assert.ok(html.includes('data-page="3"'));
     assert.ok(html.includes('Folha 3 de 3 • 10 carta(s)'));
     assert.ok(html.includes('class="ritual-symbol-img"'));
-    assert.ok(html.includes('class="ritual-sigil-svg"'));
+    assert.ok(html.includes('SÍMBOLO ELEMENTAL'));
 
     // Conversão de ritual manual da ficha do agente
     const manualRitual = buildPrintableRitualFromAbility(
@@ -304,5 +316,202 @@ describe('SOL-MEL-007: Cartas de Rituais Padronizadas, Símbolos (<=48KB) & Impr
     // Trocar grade para 2x3 (6 por A4) reagrupa as 5 cartas de volta em 1 única folha A4
     await fireClick(batchModal.getByTestId('batch-grid-2x3'));
     assert.equal(batchModal.queryByTestId('a4-page-indicator-2'), null);
+  });
+
+  it('6. Resolve símbolos reais oficiais (rituais exatos, apelidos, Amaldiçoar Arma, onLight vs onDark e fallback elemental)', async () => {
+    assert.ok(OFFICIAL_RITUAL_SYMBOLS_STATS.elementsCount >= 5);
+    assert.ok(OFFICIAL_RITUAL_SYMBOLS_STATS.ritualsCount >= 55);
+
+    // 6.1 Rituais exatos (onLight vs onDark distintos e válidos <= 48KB)
+    for (const rName of ['Armadura de Sangue', 'Cicatrização', 'Cinerária', 'Velocidade Mortal']) {
+      const light = resolveOfficialRitualSymbol({ name: rName, element: 'Sangue' }, 'onLight');
+      const dark = resolveOfficialRitualSymbol({ name: rName, element: 'Sangue' }, 'onDark');
+      assert.equal(light.source, 'official_ritual', `${rName} deve resolver como official_ritual`);
+      assert.equal(dark.source, 'official_ritual');
+      assert.ok(light.uri && validateRitualSymbolDataUri(light.uri).valid);
+      assert.ok(dark.uri && validateRitualSymbolDataUri(dark.uri).valid);
+      assert.notEqual(light.uri, dark.uri, `${rName} deve diferenciar onLight e onDark`);
+    }
+
+    // 6.2 Aliases e variações de nome do Drive vs Compêndio
+    for (const aliasName of [
+      'Aprimorar Físico',
+      'Aprimorar Mente',
+      'Consumir Manancial',
+      'Ouvir os Sussurros',
+      'Controle Mental',
+      'Ligação Telepática',
+      'Vínculo de Sangue',
+    ]) {
+      const res = resolveOfficialRitualSymbol({ name: aliasName, element: 'Conhecimento' }, 'onLight');
+      assert.equal(res.source, 'official_ritual', `Alias "${aliasName}" deve resolver símbolo próprio`);
+      assert.ok(res.uri && validateRitualSymbolDataUri(res.uri).valid);
+    }
+
+    // 6.3 Chave qualificada por elemento (Amaldiçoar Arma Sangue vs Morte)
+    const armaSangue = resolveOfficialRitualSymbol(
+      { name: 'Amaldiçoar Arma', element: 'Sangue' },
+      'onLight'
+    );
+    const armaMorte = resolveOfficialRitualSymbol(
+      { name: 'Amaldiçoar Arma', element: 'Morte' },
+      'onLight'
+    );
+    assert.equal(armaSangue.source, 'official_ritual');
+    assert.equal(armaMorte.source, 'official_ritual');
+    assert.notEqual(armaSangue.uri, armaMorte.uri);
+
+    // 6.4 Fallback oficial do Elemento para ritual sem símbolo específico
+    const unmapped = resolveOfficialRitualSymbol(
+      { name: 'Ritual Homebrew Inexistente', element: 'Energia' },
+      'onDark'
+    );
+    assert.equal(unmapped.source, 'official_element');
+    assert.equal(unmapped.uri, resolveElementSymbolUri('Energia', 'onDark'));
+
+    // 6.5 Prioridade absoluta de imagem personalizada anexada sobre o oficial
+    const customOverride = resolveOfficialRitualSymbol(
+      { name: 'Cicatrização', element: 'Morte', symbolImageUri: TINY_PNG_DATA_URI },
+      'onLight'
+    );
+    assert.equal(customOverride.source, 'custom');
+    assert.equal(customOverride.uri, TINY_PNG_DATA_URI);
+
+    // 6.6 Preview React Native sem custom symbol renderiza símbolo oficial real
+    const officialRit = makeRitual(10, {
+      name: 'Cicatrização',
+      element: 'Morte',
+      symbolImageUri: undefined,
+    });
+    const { getByTestId } = await renderWithProviders(
+      <RecordImageCard
+        data={extractRecordCardData(officialRit)}
+        theme={resolveRecordTheme(officialRit)}
+        layoutPreset="ritual_card"
+        printFriendlyLight={true}
+      />
+    );
+    assert.ok(getByTestId('ritual-card-official-symbol-image'));
+  });
+
+  it('7. Galeria de símbolos (official: refs, busca sem acento, troca de abas e adaptação onLight/onDark)', async () => {
+    const refVinculo2 = buildOfficialSymbolRef('rituals', 'vinculo de sangue 2');
+    const refTransc = buildOfficialSymbolRef('elements', 'transcendencia');
+    assert.equal(refVinculo2, 'official:rituals:vinculo de sangue 2');
+    assert.deepEqual(parseOfficialSymbolRef(refVinculo2), {
+      section: 'rituals',
+      key: 'vinculo de sangue 2',
+    });
+    assert.equal(isValidOfficialSymbolRef(refVinculo2), true);
+    assert.equal(isValidOfficialSymbolRef('official:rituals:nao_existe'), false);
+    assert.equal(isValidRitualSymbolValue(refTransc), true);
+    assert.equal(isValidRitualSymbolValue(TINY_PNG_DATA_URI), true);
+    assert.equal(getOfficialSymbolLabelByRef(refVinculo2), 'Vínculo de Sangue 2');
+    assert.equal(getOfficialSymbolLabelByRef(refTransc), 'Transcendência');
+
+    // Catálogo completo (deduplicando chave genérica de amaldiçoar arma)
+    const allCatalog = listOfficialRitualSymbols();
+    assert.ok(allCatalog.length >= 70);
+    assert.equal(allCatalog.some((i) => i.key === 'amaldicoar arma'), false);
+    assert.equal(allCatalog.some((i) => i.key === 'amaldicoar arma:sangue'), true);
+
+    // Resolve referência official: com adaptação onLight vs onDark
+    const resLight = resolveOfficialRitualSymbol(
+      { name: 'Ritual Homebrew Qualquer', element: 'Sangue', symbolImageUri: refVinculo2 },
+      'onLight'
+    );
+    const resDark = resolveOfficialRitualSymbol(
+      { name: 'Ritual Homebrew Qualquer', element: 'Sangue', symbolImageUri: refVinculo2 },
+      'onDark'
+    );
+    assert.equal(resLight.source, 'official_ritual');
+    assert.equal(resLight.isUserSelected, true);
+    assert.equal(resLight.selectedRef, refVinculo2);
+    assert.notEqual(resLight.uri, resDark.uri);
+
+    // Preservação em extractRecordCardData + SVG + impressão A4
+    const homebrewWithGalleryRef = makeRitual(11, {
+      name: 'Ritual da Transcendência',
+      element: 'Medo',
+      symbolImageUri: refTransc,
+    });
+    const cardData = extractRecordCardData(homebrewWithGalleryRef);
+    assert.equal(cardData.symbolImageUri, refTransc);
+
+    const svgLight = generateCardSvg(cardData, resolveRecordTheme(homebrewWithGalleryRef), {
+      layoutPreset: 'ritual_card',
+      printFriendlyLight: true,
+    });
+    assert.ok(svgLight.includes(resLight.uri ? 'data:image/png;base64,' : ''));
+    const transcLight = resolveOfficialRitualSymbol(
+      { symbolImageUri: refTransc },
+      'onLight'
+    ).uri!;
+    const transcDark = resolveOfficialRitualSymbol(
+      { symbolImageUri: refTransc },
+      'onDark'
+    ).uri!;
+    assert.ok(svgLight.includes(transcLight));
+
+    const htmlLight = generateRitualCardsA4Html(
+      [{ ritual: homebrewWithGalleryRef, copies: 1 }],
+      { visualMode: 'print_light' }
+    );
+    const htmlDark = generateRitualCardsA4Html(
+      [{ ritual: homebrewWithGalleryRef, copies: 1 }],
+      { visualMode: 'elemental_dark' }
+    );
+    assert.ok(htmlLight.includes(transcLight));
+    assert.ok(htmlDark.includes(transcDark));
+
+    // UI do RitualSymbolPickerModal: abas, busca sem acento, seleção e reset automático
+    const selectedValues: Array<string | undefined> = [];
+    let closedCount = 0;
+    const picker = await renderWithProviders(
+      <RitualSymbolPickerModal
+        visible={true}
+        onClose={() => {
+          closedCount += 1;
+        }}
+        currentValue={refVinculo2}
+        ritualName="Ritual Homebrew"
+        ritualElement="Sangue"
+        onSelectSymbol={(val) => {
+          selectedValues.push(val);
+        }}
+      />
+    );
+
+    assert.ok(picker.getByTestId('ritual-symbol-picker-modal'));
+    assert.ok(picker.getByTestId('symbol-picker-upload-btn'));
+    assert.ok(picker.getByTestId('symbol-picker-reset-auto-btn'));
+
+    // Busca sem acento encontra "Cinerária"
+    await changeInputText(
+      picker.getByTestId('symbol-picker-search-input') as HTMLInputElement,
+      'cineraria'
+    );
+    assert.ok(picker.getByTestId('symbol-picker-item-rituals-cineraria'));
+    assert.equal(picker.queryByTestId('symbol-picker-item-rituals-hemofagia'), null);
+
+    // Selecionar item devolve referência official: e fecha o modal
+    await fireClick(picker.getByTestId('symbol-picker-item-rituals-cineraria'));
+    assert.equal(selectedValues[0], 'official:rituals:cineraria');
+    assert.equal(closedCount, 1);
+
+    // Limpa busca, troca para Elementos e Invocações e testa Voltar ao Automático
+    await changeInputText(
+      picker.getByTestId('symbol-picker-search-input') as HTMLInputElement,
+      ''
+    );
+    await fireClick(picker.getByTestId('symbol-picker-tab-elements'));
+    assert.ok(picker.getByTestId('symbol-picker-item-elements-transcendencia'));
+
+    await fireClick(picker.getByTestId('symbol-picker-tab-invocations'));
+    assert.ok(picker.getByTestId('symbol-picker-item-invocations-pacto'));
+
+    await fireClick(picker.getByTestId('symbol-picker-reset-auto-btn'));
+    assert.equal(selectedValues[1], undefined);
+    assert.equal(closedCount, 2);
   });
 });

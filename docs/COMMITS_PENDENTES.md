@@ -6,39 +6,38 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Agente Especializado Supabase (`supabase-ops-guardian`) & Resolução Automática via CLI:
+### 1. Símbolos Ocultistas Reais de Ordem Paranormal nas Cartas & Interface + Higienização de Governança:
 
 #### Título:
-`feat(agents,supabase): cria especialista supabase-ops-guardian e automatiza resolucao CLI no upload de packs`
+`feat(rituals,cards,themes): integra simbolos reais de Ordem Paranormal nas cartas A4, exportacao e UI`
 
 #### Descrição (Body):
-- Cria skill `.agents/skills/supabase-ops-audit/SKILL.md` centralizando projeto `avkzalgedowqyjejmtql`, os 5 pilares (migrações `db push`, deploy de Edge Functions `--no-verify-jwt`, upload de packs curados + `--sync-proofs`, Secrets sem vazamento e Realtime VTT + `supabase issues`), checklist ao vivo e diagnóstico
-- Registra roteamento obrigatório do **`supabase-ops-guardian`** em `GEMINI.md` (matriz, pipeline, Padrão 8 e responsabilidades), `data/request_triage_questions.json` e nas skills `request-triage`, `screenshot-bug-triage` e `update-recorder`
-- Adiciona resolução automática em memória da chave `service_role` via Supabase CLI autenticada em `scripts/upload_curated_packs.js` (`extractProjectRefFromSupabaseUrl`, `parseServiceRoleKeyFromCliOutput`, `resolveServiceRoleKeyFromSupabaseCli`)
-- Amplia testes de regressão em `tests/curatedBookPacks.test.ts` e atualiza governança mantendo isolamento de arquivos paralelos
+- Salva os 154 PNGs originais do Google Drive em `data/simbolos_drive/` (ignorado em `.gitignore`) e cria `scripts/sync_ritual_symbols.py` gerando `src/data/officialRitualSymbols.json` (`780.9 KB`, variantes `onLight` e `onDark`)
+- Cria `src/utils/officialRitualSymbols.ts` (`resolveOfficialRitualSymbol`, `resolveElementSymbolUri`, `listOfficialRitualSymbols`, referências `official:<seção>:<chave>`) com prioridade `official:/custom -> official_ritual -> official_element -> svg fallback`
+- Cria a galeria `src/components/RitualSymbolPickerModal.tsx` (abas Rituais/Elementos/Invocações, busca sem acentos, upload manual e reset automático) integrada ao Editor, Lote A4 e Exportação de Carta (incluindo suporte em `cardDataExtractor.ts`)
+- Integra os símbolos reais nas Cartas de Rituais A4 (`ritualCardsPrinter.ts`), exportação SVG/PNG e cards padrão (`svgCardRenderer.ts`, `RecordImageCard.tsx`, `RecordImageExportModal.tsx`), Lote A4 (`RitualCardsBatchPrintModal.tsx`), Detalhes/Editor de Rituais (`entity/[id].tsx`, `entity/editor.tsx`) e Seletor de Temas (`ThemeSelectorModal.tsx`)
+- Amplia testes em `tests/ritualCardsAndBatchPrint.test.tsx` e higieniza `docs/SOLICITACOES.md`, `docs/ATUALIZACOES_PENDENTES.md` e `docs/COMMITS_PENDENTES.md`
 
 #### Comando Git Pronto:
 ```bash
-git add .agents/skills/supabase-ops-audit/SKILL.md GEMINI.md data/request_triage_questions.json .agents/skills/request-triage/SKILL.md .agents/skills/screenshot-bug-triage/SKILL.md .agents/skills/update-recorder/SKILL.md scripts/upload_curated_packs.js tests/curatedBookPacks.test.ts docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "feat(agents,supabase): cria especialista supabase-ops-guardian e automatiza resolucao CLI no upload de packs" -m "- Cria skill supabase-ops-audit centralizando db push, Edge Functions, packs/proofs, Secrets e Realtime VTT" -m "- Integra roteamento obrigatorio do supabase-ops-guardian no GEMINI.md, request_triage_questions.json e skills de triagem/release" -m "- Implementa resolucao automatica de service_role via Supabase CLI em scripts/upload_curated_packs.js" -m "- Adiciona teste de regressao em tests/curatedBookPacks.test.ts e atualiza governanca"
+git add .gitignore scripts/sync_ritual_symbols.py src/data/officialRitualSymbols.json src/utils/officialRitualSymbols.ts src/services/cardImage/cardDataExtractor.ts src/utils/ritualCardsPrinter.ts src/services/cardImage/svgCardRenderer.ts src/components/cardImage/RecordImageCard.tsx src/components/cardImage/RecordImageExportModal.tsx src/components/RitualCardsBatchPrintModal.tsx src/components/RitualSymbolPickerModal.tsx src/components/ThemeSelectorModal.tsx "src/app/entity/[id].tsx" src/app/entity/editor.tsx tests/ritualCardsAndBatchPrint.test.tsx docs/SOLICITACOES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "feat(rituals,cards,themes): integra simbolos reais de Ordem Paranormal nas cartas A4, galeria e UI" -m "- Cria scripts/sync_ritual_symbols.py e gera bundle otimizado officialRitualSymbols.json (onLight/onDark) mantendo originais do Drive em data/simbolos_drive/ no .gitignore" -m "- Implementa resolveOfficialRitualSymbol, resolveElementSymbolUri e referencias leves official:<secao>:<chave> com prioridade sobre fallback automatico" -m "- Cria galeria RitualSymbolPickerModal (busca, abas, upload manual e reset) conectada ao Editor, Lote A4 e Exportacao de Carta" -m "- Atualiza impressao A4, exportacao SVG/PNG, preview de cards, detalhes de rituais e ThemeSelectorModal; amplia testes e governanca"
 ```
 
-### 2. Sugestão de Commit Paralelo (`SOL-MEL-007`):
+### 2. Atualização de Dependências do Expo SDK 58 & Remoção de Require Cycle (`AppContext` ↔ `PdfViewerModal`):
 
 #### Título:
-`feat(rituals,cards,print): adiciona cartas de rituais padronizadas, simbolos e impressao em lote A4 (SOL-MEL-007)`
+`chore(deps,pdf): atualiza dependencias do Expo SDK 58 e remove require cycle de AppContext/PdfViewerModal`
 
 #### Descrição (Body):
-- Adiciona `symbolImageUri` (`<= 48KB` Base64 com compressão nativa/Web e sigilos SVG 0KB por elemento) em `ritualSymbolImage.ts`, `compendium.ts` e `editor.tsx`
-- Implementa layout padronizado bipartido de Carta de Ritual (esboço Nome/Descrição/Elemento+Símbolo/Avançados, modo Fundo Branco econômico e `customBgImageUri`) em `RecordImageCard.tsx`, `svgCardRenderer.ts` e `RecordImageExportModal.tsx`
-- Preserva `avatarUri`/`symbolImageUri` em `normalizeRecordCardData` e extrai custos canônicos reais de Discente/Verdadeiro em `cardDataExtractor.ts`
-- Cria motor `ritualCardsPrinter.ts` e `RitualCardsBatchPrintModal.tsx` para empilhar múltiplos rituais em folhas A4 (`2x2`, `2x3`, `3x3`) com atalhos em `characters.tsx`, `index.tsx`, `entity/[id].tsx` e `favorites.tsx`
-- Adiciona cobertura automatizada em `tests/ritualCardsAndBatchPrint.test.tsx`
+- Atualiza as 17 dependências compatíveis com o Expo SDK 58 via `npx expo install --fix` (`expo ~58.1.4`, `expo-router ~58.1.1`, `react-native 0.88.2`, `react-native-safe-area-context ~5.11.1`, `react-native-screens ~4.31.0`, etc.) e registra `"expo-status-bar"` nos plugins de `app.json`
+- Extrai `pdfDocsCache`, `pdfDocsLoadingPromises` e `clearPdfJsCache` para `src/services/pdf/pdfJsCache.ts`, removendo a dependência circular entre `src/context/AppContext.tsx` e `src/components/PdfViewerModal.tsx`
+- Atualiza `docs/ATUALIZACOES_PENDENTES.md` e `docs/COMMITS_PENDENTES.md` após aprovação integral em `npm run test:all`
 
 #### Comando Git Pronto:
 ```bash
-git add src/types/compendium.ts src/utils/ritualSymbolImage.ts src/utils/ritualCardsPrinter.ts src/services/cardImage/types.ts src/services/cardImage/cardDataExtractor.ts src/services/cardImage/cardExportService.ts src/services/cardImage/svgCardRenderer.ts src/components/cardImage/RecordImageCard.tsx src/components/cardImage/RecordImageExportModal.tsx src/components/RitualCardsBatchPrintModal.tsx src/app/entity/editor.tsx "src/app/entity/[id].tsx" "src/app/(tabs)/characters.tsx" "src/app/(tabs)/index.tsx" "src/app/(tabs)/favorites.tsx" tests/ritualCardsAndBatchPrint.test.tsx docs/SOLICITACOES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "feat(rituals,cards,print): adiciona cartas de rituais padronizadas, simbolos e impressao em lote A4 (SOL-MEL-007)" -m "- Adiciona symbolImageUri (<=48KB) com compressao automatica e sigilos vetoriais por elemento no editor de rituais" -m "- Implementa layout padronizado de Carta de Ritual (Nome, Descricao, Elemento/Simbolo e Avancados) em PNG/SVG e modo economico branco" -m "- Cria motor ritualCardsPrinter e modal RitualCardsBatchPrintModal empilhando varios rituais em folhas A4 (2x2, 2x3, 3x3) com atalhos na Ficha, Compendio e Homebrew" -m "- Corrige normalizeRecordCardData/extractRitualUpgradeSection e adiciona testes em tests/ritualCardsAndBatchPrint.test.tsx"
+git add package.json package-lock.json app.json src/services/pdf/pdfJsCache.ts src/components/PdfViewerModal.tsx src/context/AppContext.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(deps,pdf): atualiza dependencias do Expo SDK 58 e remove require cycle de AppContext/PdfViewerModal" -m "- Atualiza 17 pacotes do Expo SDK 58 (expo ~58.1.4, react-native 0.88.2, expo-router ~58.1.1) e plugin expo-status-bar em app.json" -m "- Move cache de documentos PDF.js (clearPdfJsCache) para src/services/pdf/pdfJsCache.ts eliminando require cycle com AppContext" -m "- Valida com npx expo install --check e npm run test:all (1194 testes e typecheck)"
 ```
 
 ---
@@ -55,6 +54,14 @@ git commit -m "chore(release): prepara versao v1.8.0-beta.6 (versionCode 21)" \
   -m "- Reseta docs/ATUALIZACOES_PENDENTES.md para o proximo ciclo e atualiza docs/COMMITS_PENDENTES.md"
 git tag v1.8.0-beta.6
 ```
+
+### ✅ 2. Cartas de Rituais Padronizadas, Símbolos & Impressão em Lote A4 (`SOL-MEL-007` / `v1.8.0-beta.6`):
+- **Título**: `feat(rituals,cards,print): adiciona cartas de rituais padronizadas, simbolos e impressao em lote A4 (SOL-MEL-007)`
+- **Resumo**: Adiciona `symbolImageUri` (`<= 48KB`), layout padronizado bipartido de Carta de Ritual (PNG/SVG e RN, modo Fundo Branco econômico e `customBgImageUri`), extração canônica de Discente/Verdadeiro e impressão em lote A4 (`2×2`, `2×3`, `3×3`) com cobertura em `tests/ritualCardsAndBatchPrint.test.tsx`.
+
+### ✅ 3. Agente Especializado Supabase (`supabase-ops-guardian`) & Resolução Automática via CLI (`v1.8.0-beta.6`):
+- **Título**: `feat(agents,supabase): cria especialista supabase-ops-guardian e automatiza resolucao CLI no upload de packs`
+- **Resumo**: Cria a skill `.agents/skills/supabase-ops-audit/SKILL.md`, integra roteamento obrigatório em `GEMINI.md`, `data/request_triage_questions.json` e skills, adiciona resolução automática de `service_role` via CLI em `scripts/upload_curated_packs.js` e amplia `tests/curatedBookPacks.test.ts`.
 
 ### ✅ 1. Preparação da Release v1.8.0-beta.5 (versionCode 20):
 ```bash

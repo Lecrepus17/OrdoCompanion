@@ -34,9 +34,10 @@ import {
   RitualPrintSelectionItem,
 } from '../utils/ritualCardsPrinter';
 import {
-  pickRitualSymbolImage,
-  validateRitualSymbolDataUri,
-} from '../utils/ritualSymbolImage';
+  isValidRitualSymbolValue,
+  resolveOfficialRitualSymbol,
+} from '../utils/officialRitualSymbols';
+import { RitualSymbolPickerModal } from './RitualSymbolPickerModal';
 
 export interface RitualCardsBatchPrintModalProps {
   visible: boolean;
@@ -63,7 +64,7 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
 }) => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { entities, updateEntity } = useApp();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -80,7 +81,8 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
   const [circleFilter, setCircleFilter] = useState<number | 'all'>('all');
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [copiesById, setCopiesById] = useState<Record<string, number>>({});
-  const [overrideSymbolsById, setOverrideSymbolsById] = useState<Record<string, string>>({});
+  const [overrideSymbolsById, setOverrideSymbolsById] = useState<Record<string, string | null>>({});
+  const [symbolPickerTarget, setSymbolPickerTarget] = useState<CompendiumEntity | null>(null);
   const [previewRitualId, setPreviewRitualId] = useState<string | null>(null);
   const [showMobilePreviewModal, setShowMobilePreviewModal] = useState<boolean>(false);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
@@ -221,9 +223,13 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
 
   const activePreviewCardData = useMemo(() => {
     if (!activePreviewEntity) return null;
-    const overrideUri = overrideSymbolsById[activePreviewEntity.id];
-    const entityWithSymbol = overrideUri
-      ? { ...activePreviewEntity, symbolImageUri: overrideUri }
+    const hasOverride = Object.prototype.hasOwnProperty.call(
+      overrideSymbolsById,
+      activePreviewEntity.id
+    );
+    const overrideVal = hasOverride ? overrideSymbolsById[activePreviewEntity.id] : undefined;
+    const entityWithSymbol = hasOverride
+      ? { ...activePreviewEntity, symbolImageUri: overrideVal ?? undefined }
       : activePreviewEntity;
     return extractRecordCardData(entityWithSymbol);
   }, [activePreviewEntity, overrideSymbolsById]);
@@ -275,23 +281,20 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
     setSelectedOrderIds([]);
   };
 
-  const handleAttachSymbolToRitual = async (ritual: CompendiumEntity) => {
-    const res = await pickRitualSymbolImage();
-    if (res.cancelled) return;
-    if (!res.ok || !res.dataUri) {
-      showAlert('Símbolo do Ritual', res.reason || 'Não foi possível carregar a imagem.');
-      return;
-    }
-    setOverrideSymbolsById((prev) => ({ ...prev, [ritual.id]: res.dataUri! }));
+  const handleApplySymbolSelection = async (
+    ritual: CompendiumEntity,
+    nextValue: string | undefined
+  ) => {
+    setOverrideSymbolsById((prev) => ({ ...prev, [ritual.id]: nextValue ?? null }));
     setPreviewRitualId(ritual.id);
     if (!selectedSet.has(ritual.id)) {
       setSelectedOrderIds((prev) => [...prev, ritual.id]);
       setCopiesById((prev) => ({ ...prev, [ritual.id]: prev[ritual.id] || 1 }));
     }
-    // Se o ritual existe no repositório (oficial ou homebrew), persiste o símbolo automaticamente
+    // Se o ritual existe no repositório (oficial ou homebrew), persiste ou limpa automaticamente
     if (!ritual.id.startsWith('sheet_ritual_')) {
       try {
-        await updateEntity(ritual.id, { symbolImageUri: res.dataUri });
+        await updateEntity(ritual.id, { symbolImageUri: nextValue });
       } catch {}
     }
   };
@@ -402,11 +405,23 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
     const isSelected = selectedSet.has(item.id);
     const copies = copiesById[item.id] || 1;
     const elStyle = getElementStyle(item.element, colors);
-    const effectiveSymbol =
-      overrideSymbolsById[item.id] ||
-      (item.symbolImageUri && validateRitualSymbolDataUri(item.symbolImageUri).valid
-        ? item.symbolImageUri
-        : undefined);
+    const hasOverride = Object.prototype.hasOwnProperty.call(overrideSymbolsById, item.id);
+    const overrideVal = hasOverride ? overrideSymbolsById[item.id] : undefined;
+    const effectiveSymbol = hasOverride
+      ? overrideVal && isValidRitualSymbolValue(overrideVal)
+        ? overrideVal
+        : undefined
+      : item.symbolImageUri && isValidRitualSymbolValue(item.symbolImageUri)
+      ? item.symbolImageUri
+      : undefined;
+    const resolvedRowSymbol = resolveOfficialRitualSymbol(
+      {
+        name: item.name,
+        element: item.element,
+        symbolImageUri: effectiveSymbol,
+      },
+      isDark ? 'onDark' : 'onLight'
+    );
 
     return (
       <View
@@ -431,8 +446,13 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
             color={isSelected ? colors.primary : colors.textMuted}
           />
 
-          {effectiveSymbol ? (
-            <Image source={{ uri: effectiveSymbol }} style={styles.rowSymbolThumb} />
+          {resolvedRowSymbol.uri ? (
+            <Image
+              source={{ uri: resolvedRowSymbol.uri }}
+              style={styles.rowSymbolThumb}
+              resizeMode="contain"
+              testID={`batch-ritual-thumb-${item.id}`}
+            />
           ) : null}
 
           <View style={{ flex: 1 }}>
@@ -465,18 +485,18 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
         </TouchableOpacity>
 
         <View style={styles.ritualRowRightControls}>
-          {/* Anexar / Trocar Imagem do Símbolo */}
+          {/* Escolher Símbolo (Galeria Oficial ou Upload do Aparelho) */}
           <TouchableOpacity
             style={[
               styles.iconMiniBtn,
               effectiveSymbol ? { borderColor: colors.primary } : null,
             ]}
-            onPress={() => handleAttachSymbolToRitual(item)}
-            accessibilityLabel={`Definir imagem de símbolo para ${item.name}`}
+            onPress={() => setSymbolPickerTarget(item)}
+            accessibilityLabel={`Escolher símbolo para ${item.name}`}
             testID={`batch-ritual-symbol-btn-${item.id}`}
           >
             <Ionicons
-              name={effectiveSymbol ? 'image' : 'image-outline'}
+              name={effectiveSymbol ? 'shapes' : 'shapes-outline'}
               size={15}
               color={effectiveSymbol ? colors.primary : colors.textSecondary}
             />
@@ -933,6 +953,27 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
           </View>
         </View>
       </Modal>
+
+      {symbolPickerTarget && (
+        <RitualSymbolPickerModal
+          visible={Boolean(symbolPickerTarget)}
+          onClose={() => setSymbolPickerTarget(null)}
+          currentValue={
+            Object.prototype.hasOwnProperty.call(overrideSymbolsById, symbolPickerTarget.id)
+              ? overrideSymbolsById[symbolPickerTarget.id] ?? undefined
+              : symbolPickerTarget.symbolImageUri
+          }
+          ritualName={symbolPickerTarget.name}
+          ritualElement={symbolPickerTarget.element}
+          onSelectSymbol={(val) => {
+            const target = symbolPickerTarget;
+            setSymbolPickerTarget(null);
+            if (target) {
+              void handleApplySymbolSelection(target, val);
+            }
+          }}
+        />
+      )}
     </Modal>
   );
 };
@@ -1212,10 +1253,13 @@ const createStyles = (colors: ThemeColors) =>
       minWidth: 0,
     },
     rowSymbolThumb: {
-      width: 30,
-      height: 30,
+      width: 32,
+      height: 32,
       borderRadius: 6,
-      backgroundColor: '#FFF',
+      padding: 2,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     ritualRowTitleWrap: {
       flexDirection: 'row',

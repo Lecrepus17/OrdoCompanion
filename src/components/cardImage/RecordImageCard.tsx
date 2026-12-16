@@ -6,7 +6,10 @@ import {
   RecordCardData,
 } from '../../services/cardImage/types';
 import { validateAvatarDataUri } from '../../utils/agentAvatar';
-import { validateRitualSymbolDataUri } from '../../utils/ritualSymbolImage';
+import {
+  resolveElementSymbolUri,
+  resolveOfficialRitualSymbol,
+} from '../../utils/officialRitualSymbols';
 
 export interface RecordImageCardProps {
   data: RecordCardData;
@@ -27,12 +30,27 @@ export const RecordImageCard: React.FC<RecordImageCardProps> = ({
 }) => {
   const { colors } = theme;
   const effectiveBgUri = customBgImageUri || data.customBgImageUri || theme.customBgImageUri;
-  const hasValidSymbol = Boolean(
-    data.symbolImageUri && validateRitualSymbolDataUri(data.symbolImageUri).valid
-  );
+  const standardElementSymbolUri = data.element
+    ? resolveElementSymbolUri(data.element, 'onDark')
+    : undefined;
 
   if (layoutPreset === 'ritual_card') {
     const isLight = printFriendlyLight;
+    const resolvedSymbol = resolveOfficialRitualSymbol(
+      {
+        name: data.name,
+        element: data.element,
+        symbolImageUri: data.symbolImageUri,
+      },
+      isLight ? 'onLight' : 'onDark'
+    );
+    const hasSymbolUri = Boolean(resolvedSymbol.uri);
+    const symbolCaptionText =
+      resolvedSymbol.source === 'official_element'
+        ? 'SÍMBOLO ELEMENTAL'
+        : resolvedSymbol.source === 'none'
+        ? 'SIGILO'
+        : 'SÍMBOLO';
     const frameBorder = isLight ? '#0F172A' : colors.borderColor;
     const cardBg = isLight ? '#FFFFFF' : colors.bgGradientStart;
     const cellBg = isLight ? 'rgba(255,255,255,0.92)' : colors.surfaceBg;
@@ -150,12 +168,16 @@ export const RecordImageCard: React.FC<RecordImageCardProps> = ({
                   },
                 ]}
               >
-                {hasValidSymbol && data.symbolImageUri ? (
+                {hasSymbolUri && resolvedSymbol.uri ? (
                   <Image
-                    source={{ uri: data.symbolImageUri }}
+                    source={{ uri: resolvedSymbol.uri }}
                     style={styles.ritualSymbolImg}
                     resizeMode="contain"
-                    testID="ritual-card-custom-symbol-image"
+                    testID={
+                      resolvedSymbol.source === 'custom'
+                        ? 'ritual-card-custom-symbol-image'
+                        : 'ritual-card-official-symbol-image'
+                    }
                   />
                 ) : (
                   <View
@@ -170,7 +192,7 @@ export const RecordImageCard: React.FC<RecordImageCardProps> = ({
               </View>
 
               <Text style={[styles.ritualSymbolCaption, { color: textMuted }]}>
-                {hasValidSymbol ? 'SÍMBOLO' : 'SIGILO'}
+                {symbolCaptionText}
               </Text>
             </View>
           </View>
@@ -256,9 +278,24 @@ export const RecordImageCard: React.FC<RecordImageCardProps> = ({
           </View>
 
           {data.element && (
-            <View style={[styles.badge, { backgroundColor: colors.badgeBg, borderColor: colors.accent }]}>
+            <View
+              style={[
+                styles.badge,
+                styles.elementBadgeRow,
+                { backgroundColor: colors.badgeBg, borderColor: colors.accent },
+              ]}
+            >
+              {standardElementSymbolUri ? (
+                <Image
+                  source={{ uri: standardElementSymbolUri }}
+                  style={styles.badgeSymbolIcon}
+                  resizeMode="contain"
+                />
+              ) : null}
               <Text style={[styles.badgeText, { color: colors.accent }]}>
-                {theme.elementGlyph} {data.element.toUpperCase()}
+                {standardElementSymbolUri
+                  ? data.element.toUpperCase()
+                  : `${theme.elementGlyph} ${data.element.toUpperCase()}`}
               </Text>
             </View>
           )}
@@ -457,6 +494,15 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 6,
     borderWidth: 1,
+  },
+  elementBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  badgeSymbolIcon: {
+    width: 14,
+    height: 14,
   },
   badgeText: {
     fontSize: 11,

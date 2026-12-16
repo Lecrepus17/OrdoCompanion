@@ -2,7 +2,7 @@ import { CATEGORY_LABELS } from '../../theme';
 import { CompendiumEntity } from '../../types/compendium';
 import { RecordPreviewTarget } from '../../types/recordPreview';
 import { validateAvatarDataUri } from '../../utils/agentAvatar';
-import { validateRitualSymbolDataUri } from '../../utils/ritualSymbolImage';
+import { isValidRitualSymbolValue } from '../../utils/officialRitualSymbols';
 import {
   RecordCardData,
   RecordCardExtraSection,
@@ -310,7 +310,7 @@ function extractFromCompendiumEntity(ent: CompendiumEntity): RecordCardData {
       duration: ent.duration,
       resistance: ent.resistance,
     };
-    if (ent.symbolImageUri && validateRitualSymbolDataUri(ent.symbolImageUri).valid) {
+    if (ent.symbolImageUri && isValidRitualSymbolValue(ent.symbolImageUri)) {
       symbolImageUri = ent.symbolImageUri;
     }
 

@@ -1,9 +1,10 @@
 import { CardThemeDefinition, ExportCardOptions, RecordCardData } from './types';
 import { validateAvatarDataUri } from '../../utils/agentAvatar';
+import { renderElementalSigilSvgMarkup } from '../../utils/ritualSymbolImage';
 import {
-  renderElementalSigilSvgMarkup,
-  validateRitualSymbolDataUri,
-} from '../../utils/ritualSymbolImage';
+  resolveElementSymbolUri,
+  resolveOfficialRitualSymbol,
+} from '../../utils/officialRitualSymbols';
 
 const SAFE_BG_DATA_URI_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i;
 
@@ -402,9 +403,20 @@ export function generateRitualSketchCardSvg(
   const symbolBoxSide = Math.min(rightInnerW - 8, symbolAreaH - 8, 250);
   const symbolBoxX = splitX + Math.round((rightW - symbolBoxSide) / 2);
   const symbolBoxY = symbolAreaTop + Math.round((symbolAreaH - symbolBoxSide) / 2);
-  const hasCustomSymbol = Boolean(
-    data.symbolImageUri && validateRitualSymbolDataUri(data.symbolImageUri).valid
+  const resolvedSymbol = resolveOfficialRitualSymbol(
+    {
+      name: data.name,
+      element: data.element,
+      symbolImageUri: data.symbolImageUri,
+    },
+    isLight ? 'onLight' : 'onDark'
   );
+  const symbolUri = resolvedSymbol.uri;
+  const hasSymbolUri = Boolean(symbolUri);
+  const symbolCaption =
+    resolvedSymbol.source === 'official_element'
+      ? 'SIGILO ELEMENTAL'
+      : 'SÍMBOLO DO RITUAL';
 
   const textAttrs = `font-family="${FONT_FAMILY}"`;
   const wallWidth = isLight ? 4.5 : 3.2;
@@ -503,9 +515,9 @@ export function generateRitualSketchCardSvg(
       <text x="${splitX + rightW / 2}" y="${rightTopY + 52}" fill="${accentColor}" ${textAttrs} font-size="22" font-weight="900" letter-spacing="1.2" text-anchor="middle">${escapeXml(elementLabelText)}</text>
       <line x1="${splitX + 24}" y1="${rightTopY + 64}" x2="${W - pad - 24}" y2="${rightTopY + 64}" stroke="${frameStroke}" stroke-width="1.2" stroke-opacity="0.28" />
       ${
-        hasCustomSymbol && data.symbolImageUri
+        hasSymbolUri && symbolUri
           ? `<rect x="${symbolBoxX}" y="${symbolBoxY}" width="${symbolBoxSide}" height="${symbolBoxSide}" rx="10" fill="${isLight ? '#FFFFFF' : 'rgba(255,255,255,0.04)'}" stroke="${frameStroke}" stroke-width="1.2" stroke-opacity="0.25" />
-      <image href="${escapeXml(data.symbolImageUri)}" x="${symbolBoxX + 6}" y="${symbolBoxY + 6}" width="${symbolBoxSide - 12}" height="${symbolBoxSide - 12}" preserveAspectRatio="xMidYMid meet" clip-path="url(#ritual-symbol-clip)" />`
+      <image href="${escapeXml(symbolUri)}" x="${symbolBoxX + 6}" y="${symbolBoxY + 6}" width="${symbolBoxSide - 12}" height="${symbolBoxSide - 12}" preserveAspectRatio="xMidYMid meet" clip-path="url(#ritual-symbol-clip)" />`
           : renderElementalSigilSvgMarkup(
               data.element,
               isLight ? '#0F172A' : theme.colors.textColor,
@@ -515,7 +527,7 @@ export function generateRitualSketchCardSvg(
               Math.round(symbolBoxSide * 0.43)
             )
       }
-      <text x="${splitX + rightW / 2}" y="${rightTopY + rightTotalH - 12}" fill="${mutedColor}" ${textAttrs} font-size="10.5" font-weight="700" letter-spacing="1.2" text-anchor="middle">${hasCustomSymbol ? 'SÍMBOLO DO RITUAL' : 'SIGILO ELEMENTAL'}</text>
+      <text x="${splitX + rightW / 2}" y="${rightTopY + rightTotalH - 12}" fill="${mutedColor}" ${textAttrs} font-size="10.5" font-weight="700" letter-spacing="1.2" text-anchor="middle">${symbolCaption}</text>
     </g>
 
     <!-- 4. BLOCO AVANÇADOS (Base em Largura Total) -->
@@ -582,9 +594,21 @@ export function generateCardSvg(
   const badgeH = 32;
   const catLabel = truncateText(String(data.categoryLabel || data.category || 'REGISTRO').toUpperCase(), 22);
   const catBadgeW = Math.ceil(estimateTextWidth(catLabel, 12, 0.68, 1.2) + 28);
-  const elementLabel = data.element ? truncateText(`${theme.elementGlyph} ${data.element.toUpperCase()}`, 18) : '';
+  const elementSymbolUri = data.element ? resolveElementSymbolUri(data.element, 'onDark') : undefined;
+  const elementLabelText = data.element ? truncateText(data.element.toUpperCase(), 16) : '';
+  const elementLabel = data.element
+    ? elementSymbolUri
+      ? elementLabelText
+      : truncateText(`${theme.elementGlyph} ${data.element.toUpperCase()}`, 18)
+    : '';
   const elemBadgeX = contentX + catBadgeW + 10;
-  const elemBadgeW = elementLabel ? Math.ceil(estimateTextWidth(elementLabel, 12, 0.68, 1) + 28) : 0;
+  const elemIconSize = 16;
+  const elemBadgeW = elementLabel
+    ? Math.ceil(
+        estimateTextWidth(elementLabel, 12, 0.68, 1) +
+          (elementSymbolUri ? elemIconSize + 34 : 28)
+      )
+    : 0;
   const badgesEnd = elementLabel ? elemBadgeX + elemBadgeW : contentX + catBadgeW;
   const sourceRaw = `${data.bookTitle || 'Compêndio Paranormal'}${data.pageNumber ? ` • Pág. ${data.pageNumber}` : ''}`;
   const sourceAvail = W - contentX - badgesEnd - 16;
@@ -771,7 +795,11 @@ export function generateCardSvg(
     <text x="${contentX + catBadgeW / 2}" y="${headerBadgesY + 21}" fill="${colors.badgeText}" ${textAttrs} font-size="12" font-weight="800" letter-spacing="1.2" text-anchor="middle">${escapeXml(catLabel)}</text>
     ${
       elementLabel
-        ? `<rect x="${elemBadgeX}" y="${headerBadgesY}" width="${elemBadgeW}" height="${badgeH}" rx="6" fill="${colors.badgeBg}" stroke="${colors.accent}" stroke-width="1.5" />
+        ? elementSymbolUri
+          ? `<rect x="${elemBadgeX}" y="${headerBadgesY}" width="${elemBadgeW}" height="${badgeH}" rx="6" fill="${colors.badgeBg}" stroke="${colors.accent}" stroke-width="1.5" />
+    <image href="${escapeXml(elementSymbolUri)}" x="${elemBadgeX + 10}" y="${headerBadgesY + (badgeH - elemIconSize) / 2}" width="${elemIconSize}" height="${elemIconSize}" preserveAspectRatio="xMidYMid meet" />
+    <text x="${elemBadgeX + 10 + elemIconSize + 6}" y="${headerBadgesY + 21}" fill="${colors.accent}" ${textAttrs} font-size="12" font-weight="800" letter-spacing="1">${escapeXml(elementLabel)}</text>`
+          : `<rect x="${elemBadgeX}" y="${headerBadgesY}" width="${elemBadgeW}" height="${badgeH}" rx="6" fill="${colors.badgeBg}" stroke="${colors.accent}" stroke-width="1.5" />
     <text x="${elemBadgeX + elemBadgeW / 2}" y="${headerBadgesY + 21}" fill="${colors.accent}" ${textAttrs} font-size="12" font-weight="800" letter-spacing="1" text-anchor="middle">${escapeXml(elementLabel)}</text>`
         : ''
     }

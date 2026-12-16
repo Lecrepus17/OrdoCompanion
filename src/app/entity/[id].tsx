@@ -22,7 +22,7 @@ import {
 import { resolveNativePdfUri } from '../../utils/nativePdfSource';
 import { RecordImageExportModal } from '../../components/cardImage/RecordImageExportModal';
 import { RitualCardsBatchPrintModal } from '../../components/RitualCardsBatchPrintModal';
-import { validateRitualSymbolDataUri } from '../../utils/ritualSymbolImage';
+import { resolveOfficialRitualSymbol } from '../../utils/officialRitualSymbols';
 import { getRenderedPdfPageUrl } from '../../utils/pdfUrl';
 import { confirmAction } from '../../utils/alert';
 
@@ -47,7 +47,7 @@ export default function EntityDetailScreen() {
     openPdfAccessModal,
   } = useApp();
 
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const entity = getEntityById(id || '');
   const [pageViewerOpen, setPageViewerOpen] = useState(false);
@@ -249,17 +249,40 @@ export default function EntityDetailScreen() {
         </View>
 
         {/* Metadados Específicos por Categoria */}
-        {entity.category === 'ritual' && (
+        {entity.category === 'ritual' && (() => {
+          const resolvedRitualSymbol = resolveOfficialRitualSymbol(
+            {
+              name: entity.name,
+              element: entity.element,
+              symbolImageUri: entity.symbolImageUri,
+            },
+            isDark ? 'onDark' : 'onLight'
+          );
+          return (
           <View style={styles.statsCard}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
               <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Parâmetros do Ritual</Text>
-              {entity.symbolImageUri && validateRitualSymbolDataUri(entity.symbolImageUri).valid && (
-                <Image
-                  source={{ uri: entity.symbolImageUri }}
-                  style={{ width: 52, height: 52, borderRadius: 8, backgroundColor: '#FFFFFF' }}
-                  resizeMode="contain"
-                  testID="entity-detail-ritual-symbol"
-                />
+              {resolvedRitualSymbol.uri && (
+                <View
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: 10,
+                    padding: 4,
+                    backgroundColor: colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Image
+                    source={{ uri: resolvedRitualSymbol.uri }}
+                    style={{ width: '100%', height: '100%' }}
+                    resizeMode="contain"
+                    testID="entity-detail-ritual-symbol"
+                  />
+                </View>
               )}
             </View>
             <View style={styles.gridStats}>
@@ -271,7 +294,8 @@ export default function EntityDetailScreen() {
               <StatItem label="Resistência" value={entity.resistance || 'Nenhuma'} />
             </View>
           </View>
-        )}
+          );
+        })()}
 
         {entity.category === 'creature' && (
           <View style={styles.statsCard}>
@@ -739,7 +763,7 @@ const StatItem: React.FC<{
   highlight?: boolean;
   fullWidth?: boolean;
 }> = ({ label, value, highlight, fullWidth }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.statBox, fullWidth && { minWidth: '100%', width: '100%', flex: undefined }]}>

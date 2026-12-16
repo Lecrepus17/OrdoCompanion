@@ -3,10 +3,11 @@ import * as Print from 'expo-print';
 import { CharacterAbility, CompendiumEntity } from '../types/compendium';
 import { extractRitualUpgradeSection } from '../services/cardImage/cardDataExtractor';
 import { resolveRecordTheme } from '../services/cardImage/themeRegistry';
+import { renderElementalSigilSvgMarkup } from './ritualSymbolImage';
 import {
-  renderElementalSigilSvgMarkup,
-  validateRitualSymbolDataUri,
-} from './ritualSymbolImage';
+  isValidRitualSymbolValue,
+  resolveOfficialRitualSymbol,
+} from './officialRitualSymbols';
 
 export type RitualA4GridLayout = '2x2' | '2x3' | '3x3';
 export type RitualA4VisualMode = 'print_light' | 'elemental_dark';
@@ -14,7 +15,8 @@ export type RitualA4VisualMode = 'print_light' | 'elemental_dark';
 export interface RitualPrintSelectionItem {
   ritual: CompendiumEntity;
   copies?: number;
-  overrideSymbolUri?: string;
+  /** `null` limpa explicitamente um símbolo salvo anteriormente para voltar ao automático */
+  overrideSymbolUri?: string | null;
 }
 
 export interface ExpandedRitualCardSlot {
@@ -150,9 +152,12 @@ export function paginateRitualCardsForA4(
   for (const entry of items || []) {
     if (!entry?.ritual) continue;
     const copies = Math.max(1, Math.min(20, Math.floor(entry.copies ?? 1)));
-    const candidateSymbol = entry.overrideSymbolUri || entry.ritual.symbolImageUri;
+    const candidateSymbol =
+      entry.overrideSymbolUri === null
+        ? undefined
+        : entry.overrideSymbolUri || entry.ritual.symbolImageUri;
     const validSymbol =
-      candidateSymbol && validateRitualSymbolDataUri(candidateSymbol).valid
+      candidateSymbol && isValidRitualSymbolValue(candidateSymbol)
         ? candidateSymbol
         : undefined;
 
@@ -308,7 +313,16 @@ function renderSingleRitualCardHtml(
     upgrades.push({ title: sec.title, content: sec.content });
   }
 
-  const sigilSvg = !effectiveSymbolUri
+  const resolvedSymbol = resolveOfficialRitualSymbol(
+    {
+      name: ritual.name,
+      element: ritual.element,
+      symbolImageUri: effectiveSymbolUri,
+    },
+    isLight ? 'onLight' : 'onDark'
+  );
+  const symbolUri = resolvedSymbol.uri;
+  const sigilSvg = !symbolUri
     ? `<svg viewBox="0 0 200 200" class="ritual-sigil-svg" xmlns="http://www.w3.org/2000/svg">
         ${renderElementalSigilSvgMarkup(
           ritual.element,
@@ -320,6 +334,12 @@ function renderSingleRitualCardHtml(
         )}
       </svg>`
     : '';
+  const symbolCaptionText =
+    resolvedSymbol.source === 'official_element'
+      ? 'SÍMBOLO ELEMENTAL'
+      : resolvedSymbol.source === 'none'
+      ? 'SIGILO'
+      : 'SÍMBOLO';
 
   return `
     <div class="card-slot ${showCutGuides ? 'with-cut-guide' : ''}">
@@ -370,14 +390,14 @@ function renderSingleRitualCardHtml(
 
             <div class="symbol-box" style="background:${symbolBoxBg}; border-color:${wallColor};">
               ${
-                effectiveSymbolUri
-                  ? `<img src="${escapeHtml(effectiveSymbolUri)}" alt="Símbolo de ${escapeHtml(ritual.name)}" class="ritual-symbol-img" />`
+                symbolUri
+                  ? `<img src="${escapeHtml(symbolUri)}" alt="Símbolo de ${escapeHtml(ritual.name)}" class="ritual-symbol-img" />`
                   : sigilSvg
               }
             </div>
 
             <div class="micro-label symbol-caption" style="font-size:${typo.microPt}pt; color:${textMuted};">
-              ${effectiveSymbolUri ? 'SÍMBOLO' : 'SIGILO'}
+              ${symbolCaptionText}
             </div>
           </div>
         </div>

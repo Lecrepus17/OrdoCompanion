@@ -88,7 +88,7 @@ import {
   verifyAdminUnlockCode,
   verifyMasterUnlockPassword,
 } from '../services/pdf/PdfAccessService';
-import { clearPdfJsCache } from '../components/PdfViewerModal';
+import { clearPdfJsCache } from '../services/pdf/pdfJsCache';
 import { removePdfFilesFromCacheAndStorage } from '../services/pdf/PdfCacheService';
 
 interface AppContextValue {

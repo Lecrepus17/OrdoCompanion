@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import {
   BackHandler,
+  Image,
   Modal,
   Platform,
   ScrollView,
@@ -15,6 +16,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getThemesByMode, ThemeColors, ThemeDefinition, useTheme, useThemedStyles } from '../theme';
 import { useApp } from '../context/AppContext';
 import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
+import { resolveElementSymbolUri } from '../utils/officialRitualSymbols';
+
+const ELEMENTAL_THEME_IDS = new Set([
+  'sangue',
+  'morte',
+  'conhecimento',
+  'energia',
+  'medo',
+]);
 
 interface ThemeSelectorModalProps {
   visible: boolean;
@@ -180,7 +190,11 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
               <ScrollView contentContainerStyle={styles.scrollList} showsVerticalScrollIndicator={false}>
                 {displayedThemes.map((item: ThemeDefinition) => {
                   const isSelected = item.id === themeId || item.baseId === baseThemeId;
-                  const itemIcon = getThemeIcon(item.baseId || item.id);
+                  const baseKey = item.baseId || item.id;
+                  const itemIcon = getThemeIcon(baseKey);
+                  const elemSymbolUri = ELEMENTAL_THEME_IDS.has(baseKey)
+                    ? resolveElementSymbolUri(baseKey, item.isDark ? 'onDark' : 'onLight')
+                    : undefined;
                   const checkColor = item.id === 'morte' ? '#09090B' : '#FFFFFF';
 
                   return (
@@ -216,7 +230,16 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ visible,
                               },
                             ]}
                           >
-                            <Ionicons name={itemIcon as any} size={18} color={item.colors.primary} />
+                            {elemSymbolUri ? (
+                              <Image
+                                source={{ uri: elemSymbolUri }}
+                                style={{ width: 22, height: 22 }}
+                                resizeMode="contain"
+                                testID={`theme-element-symbol-${baseKey}`}
+                              />
+                            ) : (
+                              <Ionicons name={itemIcon as any} size={18} color={item.colors.primary} />
+                            )}
                           </View>
                           <View style={styles.textWrap}>
                             <View style={styles.nameRow}>
