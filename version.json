@@ -1,13 +1,13 @@
 {
-  "version": "1.8.0-beta.7",
+  "version": "1.8.0-beta.8",
   "minVersion": "1.0.0-beta.1",
-  "releaseName": "Ordo Companion v1.8.0-beta.7",
-  "releaseDate": "2026-12-16",
-  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.8.0-beta.7",
-  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.8.0-beta.7/OrdoCompanion.apk",
+  "releaseName": "Ordo Companion v1.8.0-beta.8",
+  "releaseDate": "2026-12-18",
+  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.8.0-beta.8",
+  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.8.0-beta.8/OrdoCompanion.apk",
   "webUrl": "https://ordo-companion.expo.app",
   "changelog": [
-    "Símbolos Reais de Ordem Paranormal & Galeria Oficial nas Cartas"
+    "🔐 Login Google de Longa Duração (Android & PC/Web): Corrigida a perda da sessão ao reabrir o app ou ficar offline; agora a conexão com o Google Drive se renova automaticamente em segundo plano sem pedir login a cada acesso."
   ],
   "forceUpdate": false
 }
