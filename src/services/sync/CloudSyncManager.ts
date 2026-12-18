@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { defaultRepository } from '../../repositories/OfflineDataRepository';
 import {
   buildPdfPossessionProof,
@@ -40,6 +40,9 @@ export class CloudSyncManager {
   private isAutoSyncEnabled: boolean = true;
   private lastStats: MergeStats | null = null;
   private isSyncInProgress: boolean = false;
+  private authListenerRegistered: boolean = false;
+  private lifecycleListenersRegistered: boolean = false;
+  private lastForegroundCheckAt: number = 0;
 
   private constructor() {
     this.driveService = GoogleDriveService.getInstance();
@@ -52,10 +55,60 @@ export class CloudSyncManager {
     return CloudSyncManager.instance;
   }
 
+  private setupLifecycleListeners(): void {
+    if (!this.authListenerRegistered) {
+      this.authListenerRegistered = true;
+      this.driveService.addAuthStateListener(() => {
+        this.notifyStatus(this.currentStatus);
+      });
+    }
+
+    if (this.lifecycleListenersRegistered) return;
+    this.lifecycleListenersRegistered = true;
+
+    const handleResumeOrOnline = () => {
+      const now = Date.now();
+      if (now - this.lastForegroundCheckAt < 60_000) return;
+      this.lastForegroundCheckAt = now;
+
+      this.driveService
+        .refreshSessionIfNeeded()
+        .then((ok) => {
+          if (ok && this.isAutoSyncEnabled) {
+            this.syncNow({ quiet: true }).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    };
+
+    if (Platform.OS !== 'web') {
+      if (AppState && typeof AppState.addEventListener === 'function') {
+        AppState.addEventListener('change', (nextState) => {
+          if (nextState === 'active') {
+            handleResumeOrOnline();
+          }
+        });
+      }
+      return;
+    }
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
+      try {
+        window.addEventListener('online', handleResumeOrOnline);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            handleResumeOrOnline();
+          }
+        });
+      } catch {}
+    }
+  }
+
   /**
    * Inicializa o gerenciador de sincronização
    */
   public async initialize(): Promise<void> {
+    this.setupLifecycleListeners();
     await this.driveService.initialize();
 
     try {
@@ -76,9 +129,10 @@ export class CloudSyncManager {
     // Se estiver autenticado e auto-sync ativado, sincroniza em segundo plano no boot
     const auth = this.driveService.getAuthState();
     if (auth.isAuthenticated && this.isAutoSyncEnabled) {
-      setTimeout(() => {
+      const bootTimer = setTimeout(() => {
         this.syncNow({ quiet: true }).catch(() => {});
       }, 1500);
+      (bootTimer as unknown as { unref?: () => void })?.unref?.();
     }
   }
 

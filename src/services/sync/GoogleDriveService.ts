@@ -56,11 +56,34 @@ const DEFAULT_CLIENT_ID_MOBILE =
   process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID_MOBILE ||
   '556485656355-grsjjk5ol3keimcnn905f5vrd7lk0jos.apps.googleusercontent.com';
 
+const DEFAULT_OAUTH_BROKER_URL =
+  process.env.EXPO_PUBLIC_GOOGLE_OAUTH_BROKER_URL ||
+  (process.env.EXPO_PUBLIC_SUPABASE_URL
+    ? `${process.env.EXPO_PUBLIC_SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/google-oauth-broker`
+    : 'https://avkzalgedowqyjejmtql.supabase.co/functions/v1/google-oauth-broker');
+
+export const TOKEN_REFRESH_BUFFER_MS = 5 * 60 * 1000;
+const MAX_REFRESH_TIMER_MS = 24 * 60 * 60 * 1000;
+
+class OAuthRefreshError extends Error {
+  public readonly permanent: boolean;
+  constructor(message: string, permanent: boolean) {
+    super(message);
+    this.name = 'OAuthRefreshError';
+    this.permanent = permanent;
+  }
+}
+
 export class GoogleDriveService {
   private static instance: GoogleDriveService;
   private authState: SyncAuthState = { isAuthenticated: false };
   private customClientId: string = '';
   private redirectMode: GoogleOAuthRedirectMode = 'custom_scheme';
+  private sessionHandle?: string;
+  private refreshInFlight: Promise<string> | null = null;
+  private proactiveRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private authStateListeners: Set<(state: SyncAuthState) => void> = new Set();
+  private brokerAvailableCache: boolean | null = null;
 
   private constructor() {}
 
@@ -71,10 +94,77 @@ export class GoogleDriveService {
     return GoogleDriveService.instance;
   }
 
+  public addAuthStateListener(listener: (state: SyncAuthState) => void): () => void {
+    this.authStateListeners.add(listener);
+    return () => this.authStateListeners.delete(listener);
+  }
+
+  private notifyAuthStateListeners(): void {
+    const snapshot = this.getAuthState();
+    for (const listener of this.authStateListeners) {
+      try {
+        listener(snapshot);
+      } catch {}
+    }
+  }
+
+  public disposeTimers(): void {
+    if (this.proactiveRefreshTimer) {
+      clearTimeout(this.proactiveRefreshTimer);
+      this.proactiveRefreshTimer = null;
+    }
+  }
+
+  public static isPermanentOAuthError(
+    status?: number,
+    errorCode?: string,
+    message?: string
+  ): boolean {
+    const combined = `${errorCode || ''} ${message || ''}`.toLowerCase();
+    if (
+      combined.includes('invalid_grant') ||
+      combined.includes('invalid_token') ||
+      combined.includes('token_revoked') ||
+      combined.includes('unauthorized_client') ||
+      combined.includes('invalid_client')
+    ) {
+      return true;
+    }
+    if (status === 400 && combined.includes('expired or revoked')) {
+      return true;
+    }
+    return false;
+  }
+
+  private getBrokerUrl(): string {
+    return DEFAULT_OAUTH_BROKER_URL;
+  }
+
+  private probeBrokerAvailability(): void {
+    if (Platform.OS !== 'web' || this.hasCustomClientId()) return;
+    if (this.brokerAvailableCache !== null) return;
+    const initCodeClient = (
+      globalThis as unknown as {
+        google?: { accounts?: { oauth2?: { initCodeClient?: unknown } } };
+      }
+    )?.google?.accounts?.oauth2?.initCodeClient;
+    if (typeof initCodeClient !== 'function') return;
+
+    fetch(this.getBrokerUrl(), { method: 'GET' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.configured === 'boolean') {
+          this.brokerAvailableCache = data.configured;
+        }
+      })
+      .catch(() => {});
+  }
+
   /**
    * Inicializa o serviço carregando credenciais previamente salvas
    */
   public async initialize(): Promise<SyncAuthState> {
+    this.disposeTimers();
     try {
       const [
         savedAuth,
@@ -82,13 +172,17 @@ export class GoogleDriveService {
         savedRedirectMode,
         secureAccessToken,
         secureRefreshToken,
+        secureSessionHandle,
       ] = await Promise.all([
         AsyncStorage.getItem(STORAGE_KEYS.AUTH_STATE),
         AsyncStorage.getItem(STORAGE_KEYS.CLIENT_ID),
         AsyncStorage.getItem(STORAGE_KEYS.REDIRECT_MODE),
-        getSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN, 'session'),
-        getSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN, 'memory'),
+        getSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN, 'session_vault'),
+        getSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN, 'vault'),
+        getSecureItem(SECURE_STORAGE_KEYS.GOOGLE_SESSION_HANDLE, 'vault'),
       ]);
+
+      this.sessionHandle = secureSessionHandle || undefined;
 
       if (savedRedirectMode === 'reverse_client_id' || savedRedirectMode === 'custom_scheme') {
         this.redirectMode = savedRedirectMode;
@@ -96,6 +190,12 @@ export class GoogleDriveService {
 
       if (savedClientId && !savedClientId.includes('ordemparanormal.apps.googleusercontent.com')) {
         this.customClientId = savedClientId;
+      } else {
+        this.customClientId = '';
+      }
+
+      if (Platform.OS === 'web') {
+        this.probeBrokerAvailability();
       }
 
       if (savedAuth) {
@@ -113,44 +213,61 @@ export class GoogleDriveService {
           await this.persistAuthState();
         }
 
-        // Verifica se o token expirou
-        if (hydratedAuth.expiresAt && Date.now() > hydratedAuth.expiresAt) {
-          if (hydratedAuth.refreshToken) {
-            // Tenta renovar a sessão em segundo plano usando o refresh_token
-            this.authState = hydratedAuth;
+        const hasLongLivedCred = Boolean(hydratedAuth.refreshToken || this.sessionHandle);
+        const needsRefresh =
+          !hydratedAuth.accessToken ||
+          !hydratedAuth.expiresAt ||
+          Date.now() >= hydratedAuth.expiresAt - TOKEN_REFRESH_BUFFER_MS;
+
+        if (hasLongLivedCred) {
+          // Mantém sessão conectada mesmo se o token de acesso estiver expirado ou o aparelho estiver offline
+          this.authState = {
+            ...hydratedAuth,
+            isAuthenticated: true,
+            error: undefined,
+          };
+
+          if (needsRefresh) {
             try {
               await this.ensureValidToken();
             } catch {
-              this.authState = {
-                isAuthenticated: false,
-                userEmail: hydratedAuth.userEmail,
-                userName: hydratedAuth.userName,
-                userPhoto: hydratedAuth.userPhoto,
-                error: 'Sessão expirada. Reconecte o Google Drive.',
-              };
-              await this.persistAuthState();
+              // Erros transitórios/offline mantêm isAuthenticated: true e preservam o refreshToken/sessionHandle.
+              // Erros permanentes (invalid_grant) já limpam os tokens e marcam isAuthenticated: false dentro de ensureValidToken().
             }
           } else {
-            // Sem refresh token, requer reconexão
-            this.authState = {
-              isAuthenticated: false,
-              userEmail: hydratedAuth.userEmail,
-              userName: hydratedAuth.userName,
-              userPhoto: hydratedAuth.userPhoto,
-              error: 'Sessão expirada. Reconecte o Google Drive.',
-            };
-            await this.persistAuthState();
+            this.scheduleProactiveRefresh();
           }
+        } else if (
+          hydratedAuth.accessToken &&
+          (!hydratedAuth.expiresAt || Date.now() < hydratedAuth.expiresAt)
+        ) {
+          this.authState = {
+            ...hydratedAuth,
+            isAuthenticated: true,
+            error: undefined,
+          };
+        } else if (hydratedAuth.userEmail || hydratedAuth.isAuthenticated) {
+          // Sem refresh token/handle e access token ausente/expirado: limpa estado zumbi mantendo e-mail para 1-clique
+          this.authState = {
+            isAuthenticated: false,
+            userEmail: hydratedAuth.userEmail,
+            userName: hydratedAuth.userName,
+            userPhoto: hydratedAuth.userPhoto,
+            error: 'Sessão expirada. Toque em Reconectar para continuar com sua conta Google.',
+          };
+          await this.persistAuthState();
         } else {
-          this.authState = hydratedAuth;
+          this.authState = { isAuthenticated: false };
         }
       } else {
+        this.sessionHandle = undefined;
         this.authState = { isAuthenticated: false };
       }
     } catch (err) {
       console.warn('Erro ao restaurar sessão Google Drive:', err);
       this.authState = { isAuthenticated: false };
     }
+    this.notifyAuthStateListeners();
     return this.authState;
   }
 
@@ -240,6 +357,9 @@ export class GoogleDriveService {
   }
 
   public getOAuthDiagnostics() {
+    const tokenExpiresInSeconds = this.authState.expiresAt
+      ? Math.max(0, Math.floor((this.authState.expiresAt - Date.now()) / 1000))
+      : 0;
     return {
       platform: Platform.OS,
       clientId: this.getClientId(),
@@ -248,6 +368,10 @@ export class GoogleDriveService {
       reverseScheme: this.getReverseClientIdScheme(),
       hasCustomClientId: this.hasCustomClientId(),
       isConfigured: this.isConfigured(),
+      hasRefreshToken: Boolean(this.authState.refreshToken),
+      hasSessionHandle: Boolean(this.sessionHandle),
+      brokerAvailable: this.brokerAvailableCache,
+      tokenExpiresInSeconds,
       lastError: this.authState.error,
     };
   }
@@ -305,30 +429,42 @@ export class GoogleDriveService {
     try {
       const clientId = this.getClientId();
       const redirectUri = this.getRedirectUri();
+      const prevEmail = this.authState.userEmail;
+      const prevRefreshToken = this.authState.refreshToken;
 
       if (!this.isConfigured()) {
         this.authState = {
           isAuthenticated: false,
           error: `Client ID do Google não configurado. Adicione seu Client ID do Google Cloud Console em "Configuração Avançada de Client ID". Redirect URI: ${redirectUri}`,
         };
+        this.notifyAuthStateListeners();
         return this.authState;
       }
 
-            if (Platform.OS !== 'web' && (Constants as any)?.appOwnership === 'expo') {
+      if (Platform.OS !== 'web' && (Constants as any)?.appOwnership === 'expo') {
         this.authState = {
           isAuthenticated: false,
           error:
             'O Google OAuth não é suportado dentro do Expo Go no celular, pois o Expo Go não pode registrar esquemas nativos (com.ordemparanormal.ordo) no Android. Para testar no celular, instale o APK compilado ou use um Development Build. Para testar localmente agora, abra no navegador Web (npm run web) ou utilize o Backup JSON.',
         };
+        this.notifyAuthStateListeners();
         return this.authState;
       }
 
       const isWeb = Platform.OS === 'web';
       const clientSecret = this.getClientSecret();
 
+      // No Web com broker server-side ativo, prefere Authorization Code flow para obter refresh_token duradouro
+      if (isWeb && !clientSecret && !this.hasCustomClientId() && this.brokerAvailableCache === true) {
+        const brokerResult = await this.tryWebBrokerCodeSignIn(clientId, prevEmail);
+        if (brokerResult !== null) {
+          return brokerResult;
+        }
+      }
+
       // No Web sem backend para client_secret, prefere Google Identity Services (GIS) quando disponível
       if (isWeb && !clientSecret) {
-        const gisResult = await this.tryWebGisSignIn(clientId);
+        const gisResult = await this.tryWebGisSignIn(clientId, prevEmail);
         if (gisResult !== null) {
           return gisResult;
         }
@@ -347,9 +483,13 @@ export class GoogleDriveService {
         prompt: AuthSession.Prompt.Consent,
         usePKCE: !useTokenFlow,
         extraParams: useTokenFlow
-          ? {}
+          ? prevEmail
+            ? { login_hint: prevEmail }
+            : {}
           : {
               access_type: 'offline',
+              include_granted_scopes: 'true',
+              ...(prevEmail ? { login_hint: prevEmail } : {}),
             },
       });
 
@@ -397,6 +537,11 @@ export class GoogleDriveService {
         // Busca dados do perfil do usuário no Google
         const userInfo = await this.fetchUserInfo(accessToken);
 
+        // Se o Google não devolveu um novo refresh_token em reconexão da mesma conta, preserva o existente
+        if (!refreshToken && prevRefreshToken && (!prevEmail || !userInfo.email || prevEmail === userInfo.email)) {
+          refreshToken = prevRefreshToken;
+        }
+
         this.authState = {
           isAuthenticated: true,
           accessToken,
@@ -408,6 +553,8 @@ export class GoogleDriveService {
         };
 
         await this.persistAuthState();
+        this.scheduleProactiveRefresh();
+        this.notifyAuthStateListeners();
         return this.authState;
       } else if (result.type === 'cancel' || result.type === 'dismiss') {
         return {
@@ -424,6 +571,7 @@ export class GoogleDriveService {
           ...this.authState,
           error: formattedError,
         };
+        this.notifyAuthStateListeners();
         return this.authState;
       }
     } catch (err: any) {
@@ -434,82 +582,346 @@ export class GoogleDriveService {
         ...this.authState,
         error: errorMsg,
       };
+      this.notifyAuthStateListeners();
       return this.authState;
     }
   }
 
+  private async refreshTokenWithGoogle(refreshToken: string): Promise<{
+    accessToken: string;
+    refreshToken?: string;
+    expiresIn: number;
+  }> {
+    const params = new URLSearchParams({
+      client_id: this.getClientId(),
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    });
+    const clientSecret = this.getClientSecret();
+    if (clientSecret) {
+      params.set('client_secret', clientSecret);
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(GOOGLE_DISCOVERY.tokenEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString(),
+      });
+    } catch (networkErr: any) {
+      throw new OAuthRefreshError(
+        networkErr?.message || 'Falha de rede ao renovar token Google.',
+        false
+      );
+    }
+
+    const body = (await res.json().catch(() => ({}))) as Record<string, any>;
+    if (!res.ok || !body?.access_token) {
+      const permanent = GoogleDriveService.isPermanentOAuthError(
+        res.status,
+        typeof body?.error === 'string' ? body.error : undefined,
+        typeof body?.error_description === 'string' ? body.error_description : undefined
+      );
+      throw new OAuthRefreshError(
+        String(body?.error_description || body?.error || `HTTP ${res.status}`),
+        permanent
+      );
+    }
+
+    return {
+      accessToken: String(body.access_token),
+      refreshToken: typeof body.refresh_token === 'string' ? body.refresh_token : undefined,
+      expiresIn: Number(body.expires_in) || 3600,
+    };
+  }
+
+  private async refreshViaOAuthBroker(sessionHandle: string): Promise<{
+    accessToken: string;
+    sessionHandle: string;
+    expiresIn: number;
+  }> {
+    let res: Response;
+    try {
+      res = await fetch(this.getBrokerUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'refresh',
+          session_handle: sessionHandle,
+        }),
+      });
+    } catch (networkErr: any) {
+      throw new OAuthRefreshError(
+        networkErr?.message || 'Falha de rede ao contatar o broker OAuth.',
+        false
+      );
+    }
+
+    const body = (await res.json().catch(() => ({}))) as Record<string, any>;
+    if (!res.ok || !body?.access_token) {
+      const permanent =
+        body?.permanent === true ||
+        GoogleDriveService.isPermanentOAuthError(
+          res.status,
+          typeof body?.error === 'string' ? body.error : undefined,
+          typeof body?.error_description === 'string' ? body.error_description : undefined
+        );
+      throw new OAuthRefreshError(
+        String(body?.error_description || body?.error || `HTTP ${res.status}`),
+        permanent
+      );
+    }
+
+    return {
+      accessToken: String(body.access_token),
+      sessionHandle:
+        typeof body.session_handle === 'string' && body.session_handle
+          ? body.session_handle
+          : sessionHandle,
+      expiresIn: Number(body.expires_in) || 3600,
+    };
+  }
+
+  private async performTokenRefresh(): Promise<string> {
+    try {
+      if (this.authState.refreshToken) {
+        const refreshed = await this.refreshTokenWithGoogle(this.authState.refreshToken);
+        this.authState.accessToken = refreshed.accessToken;
+        if (refreshed.refreshToken) {
+          this.authState.refreshToken = refreshed.refreshToken;
+        }
+        this.authState.expiresAt = Date.now() + refreshed.expiresIn * 1000;
+        this.authState.isAuthenticated = true;
+        this.authState.error = undefined;
+        await this.persistAuthState();
+        this.scheduleProactiveRefresh();
+        this.notifyAuthStateListeners();
+        return this.authState.accessToken;
+      }
+
+      if (this.sessionHandle) {
+        const refreshed = await this.refreshViaOAuthBroker(this.sessionHandle);
+        this.authState.accessToken = refreshed.accessToken;
+        this.sessionHandle = refreshed.sessionHandle;
+        this.authState.expiresAt = Date.now() + refreshed.expiresIn * 1000;
+        this.authState.isAuthenticated = true;
+        this.authState.error = undefined;
+        await this.persistAuthState();
+        this.scheduleProactiveRefresh();
+        this.notifyAuthStateListeners();
+        return this.authState.accessToken;
+      }
+
+      throw new OAuthRefreshError('Nenhuma credencial de renovação disponível.', true);
+    } catch (err: any) {
+      const permanent =
+        err instanceof OAuthRefreshError
+          ? err.permanent
+          : GoogleDriveService.isPermanentOAuthError(undefined, undefined, err?.message);
+
+      if (permanent) {
+        console.warn('[GoogleDriveService] Sessão Google revogada ou expirada permanentemente:', err?.message);
+        this.disposeTimers();
+        this.sessionHandle = undefined;
+        this.authState = {
+          isAuthenticated: false,
+          userEmail: this.authState.userEmail,
+          userName: this.authState.userName,
+          userPhoto: this.authState.userPhoto,
+          error: 'Sessão Google expirada ou revogada. Reconecte sua conta.',
+        };
+        await this.persistAuthState();
+        this.notifyAuthStateListeners();
+        throw new Error('Sessão Google expirada ou revogada. Reconecte sua conta.');
+      }
+
+      // Falha transitória (offline / timeout / 5xx): NÃO apaga refreshToken nem sessionHandle!
+      console.warn('[GoogleDriveService] Falha transitória ao renovar token Google (mantendo sessão):', err?.message);
+      throw new Error('Sem conexão para renovar a sessão Google agora. Tentaremos novamente automaticamente.');
+    }
+  }
+
   /**
-   * Garante a validade do token de acesso, renovando-o automaticamente se expirado
+   * Garante a validade do token de acesso, renovando-o proativamente 5 min antes de expirar
+   * ou sob demanda quando expirado. Nunca descarta refresh_token em falhas de rede/offline.
    */
-  public async ensureValidToken(): Promise<string> {
-    if (!this.authState.isAuthenticated || !this.authState.accessToken) {
+  public async ensureValidToken(options?: { forceRefresh?: boolean }): Promise<string> {
+    const hasRefreshCapability = Boolean(this.authState.refreshToken || this.sessionHandle);
+    if (!this.authState.isAuthenticated || (!this.authState.accessToken && !hasRefreshCapability)) {
       throw new Error('Google Drive não está autenticado.');
     }
 
-    if (this.authState.expiresAt && Date.now() > this.authState.expiresAt) {
-      if (this.authState.refreshToken) {
-        try {
-          const refreshed = await AuthSession.refreshAsync(
-            {
-              clientId: this.getClientId(),
-              clientSecret: this.getClientSecret() || undefined,
-              refreshToken: this.authState.refreshToken,
-            },
-            GOOGLE_DISCOVERY
-          );
+    const forceRefresh = Boolean(options?.forceRefresh);
+    const isNearExpiry =
+      !this.authState.accessToken ||
+      (typeof this.authState.expiresAt === 'number' &&
+        Date.now() >= this.authState.expiresAt - TOKEN_REFRESH_BUFFER_MS);
 
-          this.authState.accessToken = refreshed.accessToken;
-          if (refreshed.refreshToken) {
-            this.authState.refreshToken = refreshed.refreshToken;
-          }
-          const expiresIn = refreshed.expiresIn || 3600;
-          this.authState.expiresAt = Date.now() + expiresIn * 1000;
-          await this.persistAuthState();
-          return this.authState.accessToken;
-        } catch (refreshErr) {
-          console.warn('[GoogleDriveService] Falha ao renovar token com refresh_token:', refreshErr);
-          this.authState.isAuthenticated = false;
-          await this.persistAuthState();
-          throw new Error('Sessão expirada. Reconecte o Google Drive.');
-        }
+    if (!forceRefresh && !isNearExpiry && this.authState.accessToken) {
+      return this.authState.accessToken;
+    }
+
+    if (!hasRefreshCapability) {
+      if (
+        !forceRefresh &&
+        this.authState.accessToken &&
+        (!this.authState.expiresAt || Date.now() < this.authState.expiresAt)
+      ) {
+        return this.authState.accessToken;
       }
+      this.authState = {
+        isAuthenticated: false,
+        userEmail: this.authState.userEmail,
+        userName: this.authState.userName,
+        userPhoto: this.authState.userPhoto,
+        error: 'Sessão expirada. Toque em Reconectar para continuar com sua conta Google.',
+      };
+      await this.persistAuthState();
+      this.notifyAuthStateListeners();
       throw new Error('Sessão expirada. Reconecte o Google Drive.');
     }
 
-    return this.authState.accessToken;
+    if (!this.refreshInFlight) {
+      this.refreshInFlight = this.performTokenRefresh().finally(() => {
+        this.refreshInFlight = null;
+      });
+    }
+
+    try {
+      return await this.refreshInFlight;
+    } catch (err) {
+      // Se falhou de forma transitória na janela preventiva, mas o token atual ainda não venceu, permite uso imediato
+      if (
+        !forceRefresh &&
+        this.authState.isAuthenticated &&
+        this.authState.accessToken &&
+        this.authState.expiresAt &&
+        Date.now() < this.authState.expiresAt
+      ) {
+        return this.authState.accessToken;
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Renova silenciosamente a sessão quando próximo de expirar (seguro para chamar ao voltar ao foreground/online).
+   */
+  public async refreshSessionIfNeeded(): Promise<boolean> {
+    if (!this.authState.isAuthenticated) return false;
+    if (!this.authState.refreshToken && !this.sessionHandle) return false;
+    try {
+      await this.ensureValidToken();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private scheduleProactiveRefresh(): void {
+    this.disposeTimers();
+    if (!this.authState.isAuthenticated) return;
+    if (!this.authState.refreshToken && !this.sessionHandle) return;
+    if (!this.authState.expiresAt) return;
+
+    const msUntilRefresh = Math.min(
+      MAX_REFRESH_TIMER_MS,
+      Math.max(30_000, this.authState.expiresAt - TOKEN_REFRESH_BUFFER_MS - Date.now())
+    );
+
+    this.proactiveRefreshTimer = setTimeout(() => {
+      this.refreshSessionIfNeeded().catch(() => {});
+    }, msUntilRefresh);
+
+    // Evita manter processos Node.js de teste abertos por causa do timer em background
+    (this.proactiveRefreshTimer as unknown as { unref?: () => void })?.unref?.();
   }
 
   /**
    * Desconecta e limpa as credenciais salvas
    */
   public async signOut(): Promise<void> {
+    this.disposeTimers();
+    const currentAccessToken = this.authState.accessToken;
+    const currentRefreshToken = this.authState.refreshToken;
+    const currentSessionHandle = this.sessionHandle;
     try {
-      if (this.authState.accessToken) {
+      if (currentAccessToken) {
         try {
           await fetch(
-            `${GOOGLE_DISCOVERY.revocationEndpoint}?token=${this.authState.accessToken}`,
+            `${GOOGLE_DISCOVERY.revocationEndpoint}?token=${currentAccessToken}`,
             { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
           );
         } catch {}
       }
-      if (this.authState.refreshToken) {
+      if (currentRefreshToken) {
         try {
           await fetch(
-            `${GOOGLE_DISCOVERY.revocationEndpoint}?token=${this.authState.refreshToken}`,
+            `${GOOGLE_DISCOVERY.revocationEndpoint}?token=${currentRefreshToken}`,
             { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
           );
+        } catch {}
+      }
+      if (currentSessionHandle) {
+        try {
+          await fetch(this.getBrokerUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'revoke',
+              session_handle: currentSessionHandle,
+            }),
+          });
         } catch {}
       }
     } finally {
+      this.sessionHandle = undefined;
       this.authState = { isAuthenticated: false };
       await Promise.all([
         AsyncStorage.removeItem(STORAGE_KEYS.AUTH_STATE),
         AsyncStorage.removeItem(STORAGE_KEYS.REMOTE_FILE_ID),
         deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN),
         deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN),
+        deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_SESSION_HANDLE),
       ]);
       this.cleanupWebOAuthResidualStorage();
+      this.notifyAuthStateListeners();
     }
+  }
+
+  private async fetchDriveAuthorized(url: string, init?: RequestInit): Promise<Response> {
+    const token = await this.ensureValidToken();
+    const buildHeaders = (bearer: string) => ({
+      ...(init?.headers && !(init.headers instanceof Headers) ? (init.headers as Record<string, string>) : {}),
+      Authorization: `Bearer ${bearer}`,
+    });
+
+    let res = await fetch(url, {
+      ...init,
+      headers: buildHeaders(token),
+    });
+
+    if (res.status === 401 && (this.authState.refreshToken || this.sessionHandle)) {
+      const refreshedToken = await this.ensureValidToken({ forceRefresh: true });
+      res = await fetch(url, {
+        ...init,
+        headers: buildHeaders(refreshedToken),
+      });
+    }
+
+    if (res.status === 401) {
+      this.authState = {
+        ...this.authState,
+        isAuthenticated: false,
+        accessToken: undefined,
+        error: 'Sessão expirada. Por favor, conecte o Google Drive novamente.',
+      };
+      await this.persistAuthState();
+      this.notifyAuthStateListeners();
+    }
+
+    return res;
   }
 
   /**
@@ -531,18 +943,13 @@ export class GoogleDriveService {
    * Localiza o arquivo de backup na pasta oculta do app (appDataFolder)
    */
   public async findBackupFile(): Promise<DriveFileInfo | null> {
-    const token = await this.ensureValidToken();
     const query = encodeURIComponent(`name = '${BACKUP_FILE_NAME}' and trashed = false`);
     const url = `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name,modifiedTime,size)&q=${query}`;
 
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await this.fetchDriveAuthorized(url);
 
     if (!res.ok) {
       if (res.status === 401) {
-        this.authState.isAuthenticated = false;
-        await this.persistAuthState();
         throw new Error('Sessão expirada. Por favor, conecte o Google Drive novamente.');
       }
       throw new Error(`Falha ao consultar Google Drive: HTTP ${res.status}`);
@@ -561,12 +968,9 @@ export class GoogleDriveService {
    * Baixa o conteúdo do backup remoto do Google Drive
    */
   public async downloadBackup(fileId: string): Promise<UserDataBackupPayload> {
-    const token = await this.ensureValidToken();
     const url = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`;
 
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await this.fetchDriveAuthorized(url);
 
     if (!res.ok) {
       throw new Error(`Erro ao baixar backup do Drive: HTTP ${res.status}`);
@@ -583,7 +987,6 @@ export class GoogleDriveService {
     payload: UserDataBackupPayload,
     existingFileId?: string
   ): Promise<DriveFileInfo> {
-    const token = await this.ensureValidToken();
     const jsonStr = JSON.stringify(payload, null, 2);
 
     let targetFileId = existingFileId;
@@ -597,10 +1000,9 @@ export class GoogleDriveService {
     if (targetFileId) {
       // Atualiza arquivo existente via PATCH media
       const updateUrl = `https://www.googleapis.com/upload/drive/v3/files/${targetFileId}?uploadType=media`;
-      const res = await fetch(updateUrl, {
+      const res = await this.fetchDriveAuthorized(updateUrl, {
         method: 'PATCH',
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json; charset=UTF-8',
         },
         body: jsonStr,
@@ -610,7 +1012,7 @@ export class GoogleDriveService {
         throw new Error(`Erro ao atualizar arquivo no Drive: HTTP ${res.status}`);
       }
 
-      const updated = await res.json();
+      await res.json();
       return {
         id: targetFileId,
         name: BACKUP_FILE_NAME,
@@ -636,10 +1038,9 @@ export class GoogleDriveService {
         `--${boundary}--`;
 
       const createUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-      const res = await fetch(createUrl, {
+      const res = await this.fetchDriveAuthorized(createUrl, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': `multipart/related; boundary=${boundary}`,
         },
         body: multipartBody,
@@ -665,13 +1066,10 @@ export class GoogleDriveService {
    * Lista todos os arquivos PDF do acervo salvos na pasta oculta (appDataFolder) do Google Drive do usuário
    */
   public async listDrivePdfFiles(): Promise<DriveFileInfo[]> {
-    const token = await this.ensureValidToken();
     const query = encodeURIComponent(`name contains 'ordo_pdf__' and trashed = false`);
     const url = `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name,modifiedTime,size)&q=${query}`;
 
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await this.fetchDriveAuthorized(url);
 
     if (!res.ok) {
       return [];
@@ -690,7 +1088,6 @@ export class GoogleDriveService {
     pdfBytes: Uint8Array,
     existingFileId?: string
   ): Promise<DriveFileInfo> {
-    const token = await this.ensureValidToken();
     const driveName = `ordo_pdf__${bookId}.pdf`;
 
     let targetFileId = existingFileId;
@@ -704,10 +1101,9 @@ export class GoogleDriveService {
 
     if (targetFileId) {
       const updateUrl = `https://www.googleapis.com/upload/drive/v3/files/${targetFileId}?uploadType=media`;
-      const res = await fetch(updateUrl, {
+      const res = await this.fetchDriveAuthorized(updateUrl, {
         method: 'PATCH',
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/pdf',
         },
         body: pdfBytes as any,
@@ -725,10 +1121,9 @@ export class GoogleDriveService {
       };
     } else {
       // Cria metadados primeiro e envia o binário via PATCH media para suportar PDFs de qualquer tamanho
-      const createMetaRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+      const createMetaRes = await this.fetchDriveAuthorized('https://www.googleapis.com/drive/v3/files', {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json; charset=UTF-8',
         },
         body: JSON.stringify({
@@ -746,12 +1141,11 @@ export class GoogleDriveService {
       const createdMeta = await createMetaRes.json();
       const newFileId = createdMeta.id;
 
-      const uploadRes = await fetch(
+      const uploadRes = await this.fetchDriveAuthorized(
         `https://www.googleapis.com/upload/drive/v3/files/${newFileId}?uploadType=media`,
         {
           method: 'PATCH',
           headers: {
-            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/pdf',
           },
           body: pdfBytes as any,
@@ -782,12 +1176,9 @@ export class GoogleDriveService {
       );
     }
 
-    const token = await this.ensureValidToken();
     const url = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`;
 
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await this.fetchDriveAuthorized(url);
 
     if (!res.ok) {
       throw new Error(`Erro ao baixar PDF do Google Drive: HTTP ${res.status}`);
@@ -818,10 +1209,8 @@ export class GoogleDriveService {
    */
   public async deleteDriveFile(fileId: string): Promise<boolean> {
     if (!fileId) return false;
-    const token = await this.ensureValidToken();
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
+    const res = await this.fetchDriveAuthorized(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
     });
     if (res.ok || res.status === 204 || res.status === 404) {
       return true;
@@ -877,16 +1266,6 @@ export class GoogleDriveService {
     return { deletedCount, failedCount };
   }
 
-  private getValidToken(): string {
-    if (!this.authState.isAuthenticated || !this.authState.accessToken) {
-      throw new Error('Google Drive não está autenticado.');
-    }
-    if (this.authState.expiresAt && Date.now() > this.authState.expiresAt) {
-      throw new Error('Sessão expirada. Reconecte o Google Drive.');
-    }
-    return this.authState.accessToken;
-  }
-
   private cleanupWebOAuthResidualStorage(): void {
     if (Platform.OS !== 'web') return;
     try {
@@ -904,7 +1283,173 @@ export class GoogleDriveService {
     } catch {}
   }
 
-  private async tryWebGisSignIn(clientId: string): Promise<SyncAuthState | null> {
+  private async tryWebBrokerCodeSignIn(
+    clientId: string,
+    prevEmail?: string
+  ): Promise<SyncAuthState | null> {
+    if (Platform.OS !== 'web') return null;
+
+    type GisCodeResponse = {
+      code?: string;
+      error?: string;
+      error_description?: string;
+    };
+    type GisInitCodeClient = (config: {
+      client_id: string;
+      scope: string;
+      ux_mode?: 'popup' | 'redirect';
+      access_type?: 'offline' | 'online';
+      prompt?: string;
+      login_hint?: string;
+      callback: (resp: GisCodeResponse) => void;
+      error_callback?: (err: { type?: string; message?: string }) => void;
+    }) => { requestCode: () => void };
+
+    const initCodeClient: GisInitCodeClient | undefined = (
+      globalThis as unknown as {
+        google?: { accounts?: { oauth2?: { initCodeClient?: GisInitCodeClient } } };
+      }
+    )?.google?.accounts?.oauth2?.initCodeClient;
+
+    if (typeof initCodeClient !== 'function') {
+      return null;
+    }
+
+    const effectivePrompt = prevEmail ? '' : 'consent';
+    const codeResp = await new Promise<{
+      status: 'success' | 'cancel' | 'error';
+      code?: string;
+      error?: string;
+    }>((resolve) => {
+      let settled = false;
+      const finish = (payload: {
+        status: 'success' | 'cancel' | 'error';
+        code?: string;
+        error?: string;
+      }) => {
+        if (settled) return;
+        settled = true;
+        resolve(payload);
+      };
+
+      try {
+        const client = initCodeClient({
+          client_id: clientId,
+          scope: DRIVE_SCOPES.join(' '),
+          ux_mode: 'popup',
+          access_type: 'offline',
+          prompt: effectivePrompt,
+          ...(prevEmail ? { login_hint: prevEmail } : {}),
+          callback: (resp) => {
+            if (resp?.error) {
+              if (resp.error === 'access_denied') {
+                finish({ status: 'cancel' });
+              } else {
+                finish({
+                  status: 'error',
+                  error: resp.error_description || resp.error,
+                });
+              }
+              return;
+            }
+            if (!resp?.code) {
+              finish({ status: 'error', error: 'Nenhum código OAuth retornado pelo Google.' });
+              return;
+            }
+            finish({ status: 'success', code: resp.code });
+          },
+          error_callback: (err) => {
+            if (err?.type === 'popup_closed') {
+              finish({ status: 'cancel' });
+            } else {
+              finish({
+                status: 'error',
+                error: err?.message || err?.type || 'Falha no popup Google Identity Services.',
+              });
+            }
+          },
+        });
+        client.requestCode();
+      } catch (err: any) {
+        finish({ status: 'error', error: err?.message || 'Erro ao iniciar Google Code Client.' });
+      }
+    });
+
+    if (codeResp.status === 'cancel') {
+      return {
+        ...this.authState,
+        error: 'Conexão cancelada pelo usuário.',
+      };
+    }
+
+    if (codeResp.status === 'error' || !codeResp.code) {
+      this.authState = {
+        ...this.authState,
+        error: GoogleDriveService.formatGoogleOAuthError(codeResp.error),
+      };
+      this.notifyAuthStateListeners();
+      return this.authState;
+    }
+
+    try {
+      const exchangeRes = await fetch(this.getBrokerUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'exchange',
+          code: codeResp.code,
+          redirect_uri: 'postmessage',
+        }),
+      });
+
+      if (exchangeRes.status === 503) {
+        this.brokerAvailableCache = false;
+        return null;
+      }
+
+      const payload = (await exchangeRes.json().catch(() => ({}))) as Record<string, any>;
+      if (!exchangeRes.ok || !payload?.access_token) {
+        this.authState = {
+          ...this.authState,
+          error: GoogleDriveService.formatGoogleOAuthError(
+            String(payload?.error_description || payload?.error || `HTTP ${exchangeRes.status}`)
+          ),
+        };
+        this.notifyAuthStateListeners();
+        return this.authState;
+      }
+
+      const expiresIn = Number(payload.expires_in) || 3600;
+      const expiresAt = Date.now() + expiresIn * 1000;
+      const accessToken = String(payload.access_token);
+      if (typeof payload.session_handle === 'string' && payload.session_handle) {
+        this.sessionHandle = payload.session_handle;
+      }
+
+      const userInfo = await this.fetchUserInfo(accessToken);
+      this.authState = {
+        isAuthenticated: true,
+        accessToken,
+        refreshToken: undefined,
+        expiresAt,
+        userEmail: userInfo.email,
+        userName: userInfo.name,
+        userPhoto: userInfo.picture,
+      };
+      await this.persistAuthState();
+      this.scheduleProactiveRefresh();
+      this.cleanupWebOAuthResidualStorage();
+      this.notifyAuthStateListeners();
+      return this.authState;
+    } catch {
+      return null;
+    }
+  }
+
+  private async tryWebGisSignIn(
+    clientId: string,
+    prevEmail?: string
+  ): Promise<SyncAuthState | null> {
     if (Platform.OS !== 'web') return null;
     type GisTokenResponse = {
       access_token?: string;
@@ -916,9 +1461,12 @@ export class GoogleDriveService {
       client_id: string;
       scope: string;
       prompt?: string;
+      login_hint?: string;
       callback: (resp: GisTokenResponse) => void;
       error_callback?: (err: { type?: string; message?: string }) => void;
-    }) => { requestAccessToken: (overrideConfig?: { prompt?: string }) => void };
+    }) => {
+      requestAccessToken: (overrideConfig?: { prompt?: string; login_hint?: string }) => void;
+    };
 
     const initTokenClient: GisInitTokenClient | undefined = (
       globalThis as unknown as {
@@ -929,6 +1477,8 @@ export class GoogleDriveService {
     if (typeof initTokenClient !== 'function') {
       return null;
     }
+
+    const effectivePrompt = prevEmail ? '' : 'consent';
 
     const tokenResp = await new Promise<{
       status: 'success' | 'cancel' | 'error';
@@ -952,7 +1502,8 @@ export class GoogleDriveService {
         const client = initTokenClient({
           client_id: clientId,
           scope: DRIVE_SCOPES.join(' '),
-          prompt: 'consent',
+          prompt: effectivePrompt,
+          ...(prevEmail ? { login_hint: prevEmail } : {}),
           callback: (resp) => {
             if (resp?.error) {
               if (resp.error === 'access_denied') {
@@ -986,7 +1537,10 @@ export class GoogleDriveService {
             }
           },
         });
-        client.requestAccessToken({ prompt: 'consent' });
+        client.requestAccessToken({
+          prompt: effectivePrompt,
+          ...(prevEmail ? { login_hint: prevEmail } : {}),
+        });
       } catch (err: any) {
         finish({ status: 'error', error: err?.message || 'Erro ao iniciar Google GIS.' });
       }
@@ -1004,6 +1558,7 @@ export class GoogleDriveService {
         ...this.authState,
         error: GoogleDriveService.formatGoogleOAuthError(tokenResp.error),
       };
+      this.notifyAuthStateListeners();
       return this.authState;
     }
 
@@ -1020,6 +1575,7 @@ export class GoogleDriveService {
     };
     await this.persistAuthState();
     this.cleanupWebOAuthResidualStorage();
+    this.notifyAuthStateListeners();
     return this.authState;
   }
 
@@ -1028,14 +1584,19 @@ export class GoogleDriveService {
       const { accessToken, refreshToken, ...nonSecretState } = this.authState;
       await AsyncStorage.setItem(STORAGE_KEYS.AUTH_STATE, JSON.stringify(nonSecretState));
       if (accessToken) {
-        await setSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN, accessToken, 'session');
+        await setSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN, accessToken, 'session_vault');
       } else {
         await deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN);
       }
       if (refreshToken) {
-        await setSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN, refreshToken, 'memory');
+        await setSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN, refreshToken, 'vault');
       } else {
         await deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN);
+      }
+      if (this.sessionHandle) {
+        await setSecureItem(SECURE_STORAGE_KEYS.GOOGLE_SESSION_HANDLE, this.sessionHandle, 'vault');
+      } else {
+        await deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_SESSION_HANDLE);
       }
     } catch {}
   }

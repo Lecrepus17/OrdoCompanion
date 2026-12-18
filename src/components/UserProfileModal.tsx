@@ -1554,6 +1554,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
                             Conecte sua conta do Google para sincronizar suas fichas automaticamente entre seu celular Android e navegador Web sem risco de perder dados.
                           </Text>
 
+                          {syncAuthState.userEmail && (
+                            <Text style={styles.fieldHint}>
+                              Conta lembrada: {syncAuthState.userEmail}
+                            </Text>
+                          )}
+
                           <TouchableOpacity
                             style={styles.googleLoginBtn}
                             onPress={handleConnectDrive}
@@ -1566,7 +1572,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
                               <Ionicons name="logo-google" size={18} color="#FFF" />
                             )}
                             <Text style={styles.googleLoginBtnText}>
-                              {isConnectingDrive ? 'Conectando ao Google...' : 'Conectar com Conta Google'}
+                              {isConnectingDrive
+                                ? 'Conectando ao Google...'
+                                : syncAuthState.userEmail
+                                  ? 'Reconectar Conta Google'
+                                  : 'Conectar com Conta Google'}
                             </Text>
                           </TouchableOpacity>
 
@@ -1630,6 +1640,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
                                   Defina o <Text style={styles.oauthTroubleshootBold}>Google Chrome</Text> como navegador padrão do celular (evite navegadores internos/Mini).
                                 </Text>
                               )}
+
+                              <Text style={styles.oauthTroubleshootStep}>
+                                <Text style={styles.oauthTroubleshootBold}>4. Duração da Sessão Google: </Text>
+                                No Android, o app renova a sessão automaticamente pelo cofre do aparelho. Se o projeto OAuth no Google Cloud ainda estiver em modo <Text style={styles.oauthTroubleshootBold}>Teste</Text>, o Google expira a autorização após 7 dias; em <Text style={styles.oauthTroubleshootBold}>Produção</Text>, a sessão permanece contínua.
+                              </Text>
 
                               {!isWeb && (
                                 <View style={styles.oauthModeBlock}>

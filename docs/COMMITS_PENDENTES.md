@@ -6,7 +6,26 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Símbolos Ocultistas Reais de Ordem Paranormal nas Cartas & Interface + Higienização de Governança:
+### 1. Persistência de Longa Duração do Login Google (Android APK + Web/PC PWA):
+
+#### Título:
+`fix(sync,auth,web): garante persistencia de longa duracao do login Google no Android e Web/PWA`
+
+#### Descrição (Body):
+- Impede perda do `GOOGLE_REFRESH_TOKEN` em falhas transitórias/offline no `GoogleDriveService.ts`, distinguindo revogação permanente (`invalid_grant`) de erro de rede e preservando o refresh token quando omitido na rotação
+- Adiciona janela de renovação proativa (5 min), lock contra refresh concorrente (`refreshInFlight`), timer preventivo, retry automático em HTTP `401` na Drive API e `login_hint` + `prompt: ''` na reconexão Web GIS
+- Implementa cofre cifrado AES-GCM 256-bit em IndexedDB (`vault` e `session_vault`) em `src/utils/secureStorage.ts` para manter sessão entre fechamentos de janela no PWA sem gravar tokens em `localStorage`
+- Cria e implanta Edge Function `supabase/functions/google-oauth-broker/index.ts` (troca/refresh/revogação com `session_handle` cifrado e CORS restritivo) e configura `EXPO_PUBLIC_GOOGLE_OAUTH_BROKER_URL` em `eas.json` e `.env.example`
+- Conecta renovação automática ao voltar ao foreground/online em `CloudSyncManager.ts` e botão `Reconectar Conta Google` com e-mail lembrado em `UserProfileModal.tsx`
+- Adiciona `tests/googleAuthPersistence.test.ts` (7 testes) e valida `npm run test:all` (1201 testes) + `npm run build:pc`
+
+#### Comando Git Pronto:
+```bash
+git add .env.example eas.json src/utils/secureStorage.ts src/services/sync/GoogleDriveService.ts src/services/sync/CloudSyncManager.ts src/components/UserProfileModal.tsx supabase/functions/google-oauth-broker/index.ts tests/googleAuthPersistence.test.ts docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "fix(sync,auth,web): garante persistencia de longa duracao do login Google no Android e Web/PWA" -m "- Preserva refresh_token em falhas offline/transitorias e distingue revogacao permanente invalid_grant em GoogleDriveService" -m "- Adiciona renovacao proativa (5 min), lock de concorrencia, retry automatico em 401 e prompt inteligente no Web GIS" -m "- Adiciona cofre cifrado AES-GCM em IndexedDB (vault/session_vault) em secureStorage.ts sem gravar em localStorage" -m "- Cria Edge Function google-oauth-broker e integra renovacao em foreground/online no CloudSyncManager e UI" -m "- Adiciona tests/googleAuthPersistence.test.ts e valida npm run test:all (1201 testes) e npm run build:pc"
+```
+
+### 2. Símbolos Ocultistas Reais de Ordem Paranormal nas Cartas & Interface + Higienização de Governança:
 
 #### Título:
 `feat(rituals,cards,themes): integra simbolos reais de Ordem Paranormal nas cartas A4, exportacao e UI`
@@ -24,7 +43,7 @@ git add .gitignore scripts/sync_ritual_symbols.py src/data/officialRitualSymbols
 git commit -m "feat(rituals,cards,themes): integra simbolos reais de Ordem Paranormal nas cartas A4, galeria e UI" -m "- Cria scripts/sync_ritual_symbols.py e gera bundle otimizado officialRitualSymbols.json (onLight/onDark) mantendo originais do Drive em data/simbolos_drive/ no .gitignore" -m "- Implementa resolveOfficialRitualSymbol, resolveElementSymbolUri e referencias leves official:<secao>:<chave> com prioridade sobre fallback automatico" -m "- Cria galeria RitualSymbolPickerModal (busca, abas, upload manual e reset) conectada ao Editor, Lote A4 e Exportacao de Carta" -m "- Atualiza impressao A4, exportacao SVG/PNG, preview de cards, detalhes de rituais e ThemeSelectorModal; amplia testes e governanca"
 ```
 
-### 2. Atualização de Dependências do Expo SDK 58 & Remoção de Require Cycle (`AppContext` ↔ `PdfViewerModal`):
+### 3. Atualização de Dependências do Expo SDK 58 & Remoção de Require Cycle (`AppContext` ↔ `PdfViewerModal`):
 
 #### Título:
 `chore(deps,pdf): atualiza dependencias do Expo SDK 58 e remove require cycle de AppContext/PdfViewerModal`
