@@ -1,9 +1,14 @@
-# 🩸 Ordo Companion v1.8.0-beta.9
+# 🩸 Ordo Companion v1.8.0-beta.10
 
-## 🚀 Principais Novidades da v1.8.0-beta.9
+## 🚀 Principais Novidades da v1.8.0-beta.10
 
-- **Evolução Assistida sem poderes repetidos**: Ao subir de NEX no modo assistido, poderes de classe, gerais e paranormais que seu agente já possui ficam ocultos automaticamente (mantendo visíveis os que permitem escolha repetida, como *Transcender*, *Treinamento em Perícia*, *Aprender Ritual*, *Foco em Perícia* e *\<Habilidade\> Aprimorada*).
-- **Recálculo Interativo de Status**: O botão **Recalcular Status** (também acessível direto no card **Status Vital**) agora abre um popup detalhando como cada valor foi calculado — incluindo poderes paranormais adicionados manualmente, ajustes de transcendência na Sanidade, origens, trilhas, máscara e itens — permitindo selecionar todos ou apenas os atributos desejados e escolher se restaura os valores atuais.
+* **Compêndio — Linhas de Filtro Separadas**:
+  * Elementos Paranormais agora ficam em uma linha própria e dedicada, separados dos chips contextuais de **Círculos de Ritual** (+ impressão A4) e **Tipos de Poder**.
+* **Compêndio — Filtros Avançados & Filtro por Agente**:
+  * Novo filtro **por Agente** no botão de Filtros Avançados (à direita da busca), permitindo visualizar **tudo vinculado ao agente** (classe, trilha, origem, perícias treinadas, poderes, rituais, armas, itens e condições ativas, ignorando exclusões globais) ou alternar para **Compatível (Classe/NEX)**.
+  * Novos filtros avançados: **Ordenar Resultados** (Relevância, Nome A→Z/Z→A, Círculo, VD), **Elemento Paranormal**, **Execução (Rituais)**, **Com Rolagem de Dados** e **Com Página no Livro**, além de badge numérico de filtros ativos e banner rápido do agente selecionado.
+* **Sinalização Visual de Scroll Lateral em Todo o App**:
+  * Novo indicador intuitivo (`‹ ━━━ ›`) abaixo de todas as barras roláveis horizontalmente (filtros do Compêndio, ações da ficha do agente como Interlúdio/Recalcular, abas de Perícias/Habilidades/Inventário, Armaria, Mestre, Mesa Virtual, Oráculo, Livros e modais), exibindo automaticamente quando há conteúdo lateral, a proporção visível e a posição atual — com setas clicáveis no PC/mobile.
 
 ---
 
