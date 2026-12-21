@@ -30,6 +30,13 @@
 - `scripts/build_web_pc.js`: adicionados `SAFE_PUBLIC_WEB_ENV_KEYS`, `EXPO_NO_DOTENV=1` em `buildExportEnv()` e scanner pós-export `scanWebDistForLeakedSecrets()` bloqueando vazamentos de chaves/webhooks/Drive em `dist/`.
 - `TEST_READY.md` removido da raiz; `README.md`, `video/src/copy.ts` e `video/LEGENDAS_POSTS.md` alinhados aos números reais e re-renderização dos vídeos promocionais em `video/out/`.
 
+### 🐛 Correções de Bugs (Fixes)
+- `src/app/(tabs)/_layout.tsx`: corrigido `headerTitle` da aba Livros de `'Acervo de Livros (10 PDFs)'` para `'Acervo de Livros (11 PDFs)'` (alinhado com `src/types/compendium.ts`).
+
+### 🎨 Mídia, Galeria & Vídeo Promocional
+- `docs/screenshots/01..10.png` + `docs/screenshots/README.md`: todos os 10 prints da galeria do `README.md` recapturados da build real com os 11 packs hidratados (`1.766` entidades, `1.389` páginas), novos símbolos oficiais, toggle Escuro/Claro, Combate VTT, Armaria modificada e `Acervo de Livros (11 PDFs)`.
+- `video/public/screenshots/*.png`, `video/scripts/capture_web_screenshots.mjs` (suporte `--only=books` e hidratação IndexedDB dos 11 packs), `video/src/Promo.tsx` (`12 Paletas`) e `video/src/components/EndCard.tsx` (`1.766 ITENS`), com re-renderização completa de `video/out/`.
+
 ### 🧪 Testes Automatizados
 - `tests/demoAgent.test.tsx` (novo): valida cálculos canônicos da ficha demo e abertura em 1 clique em `characters.tsx`.
 - `tests/pdfUrl.test.ts` e `tests/compendiumPdfIntegration.test.tsx`: garantem ausência de chaves/Drive em `eas.json` e fallback seguro vazio em `pdfUrl.ts`.

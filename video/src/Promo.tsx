@@ -756,7 +756,7 @@ export const ThumbnailStill: React.FC = () => {
               fontFamily: "'Segoe UI', sans-serif",
             }}
           >
-            11 livros oficiais • Fichas + PDF • Armaria • Rolador • 7 Temas • IA Paranormal Offline
+            11 livros oficiais • Fichas + PDF • Armaria • Rolador • 12 Paletas • IA Paranormal Offline
           </div>
 
           <CtaBadge delay={0} staticPreview />

@@ -110,7 +110,7 @@ export const EndCard: React.FC = () => {
           {[
             'WEB & PC (PWA OFFLINE)',
             'ANDROID APK GRÁTIS',
-            '11 LIVROS • 1.768 ITENS',
+            '11 LIVROS • 1.766 ITENS',
             'OPEN SOURCE (GPL-3.0)',
           ].map((pill) => (
             <span

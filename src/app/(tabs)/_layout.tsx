@@ -252,7 +252,7 @@ export default function TabsLayout() {
           name="books"
           options={{
             title: 'Livros',
-            headerTitle: 'Acervo de Livros (10 PDFs)',
+            headerTitle: 'Acervo de Livros (11 PDFs)',
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="library" size={size} color={String(color)} />
             ),

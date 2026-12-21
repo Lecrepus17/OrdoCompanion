@@ -10,6 +10,7 @@ const __dirname = path.dirname(__filename);
 const VIDEO_DIR = path.resolve(__dirname, '..');
 const ROOT_DIR = path.resolve(VIDEO_DIR, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
+const PACKS_DIR = path.join(ROOT_DIR, 'data', 'packs');
 const SCREENSHOTS_OUT = path.join(VIDEO_DIR, 'public', 'screenshots');
 const DOCS_SCREENSHOTS = path.join(ROOT_DIR, 'docs', 'screenshots');
 
@@ -40,6 +41,29 @@ function startStaticServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       const urlPath = (req.url || '/').split('?')[0];
+
+      // Rota temporária local para hidratar os 11 packs curados no IndexedDB durante a captura
+      if (urlPath.startsWith('/__demo_packs/')) {
+        const relName = path.basename(decodeURIComponent(urlPath.slice('/__demo_packs/'.length)));
+        const packPath = path.join(PACKS_DIR, relName);
+        if (
+          packPath.startsWith(PACKS_DIR) &&
+          relName.endsWith('.json') &&
+          fs.existsSync(packPath) &&
+          fs.statSync(packPath).isFile()
+        ) {
+          res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+          });
+          fs.createReadStream(packPath).pipe(res);
+          return;
+        }
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+
       let filePath = path.join(DIST_DIR, urlPath === '/' ? 'index.html' : urlPath);
 
       if (!filePath.startsWith(DIST_DIR)) {
@@ -49,7 +73,6 @@ function startStaticServer() {
       }
 
       if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        // Check .html variant or SPA fallback
         const htmlPath = `${filePath}.html`;
         if (fs.existsSync(htmlPath) && fs.statSync(htmlPath).isFile()) {
           filePath = htmlPath;
@@ -167,8 +190,8 @@ function buildDemoState() {
       {
         bookId,
         unlockedAt: now,
-        method: 'master_code',
-        localPdfStored: true,
+        method: 'pdf_upload',
+        localPdfStored: false,
       },
     ])
   );
@@ -224,14 +247,15 @@ function buildDemoState() {
         special: 'Corte • Ritualística',
       },
       {
-        id: 'atk-descarnar',
-        name: 'Ritual Descarnar',
-        test: 'Ocultismo (4d20+12)',
-        skillName: 'Ocultismo',
-        damage: '6d8',
-        critical: '20/x2',
-        range: 'Toque',
-        special: 'Sangue • 2º Círculo • DT 21',
+        id: 'atk-pistola-arthur',
+        name: 'Pistola Tática — Rubra',
+        test: 'Pontaria (2d20+5)',
+        skillName: 'Pontaria',
+        attackBonus: 2,
+        damage: '2d12',
+        critical: '16/x3',
+        range: 'Curto',
+        special: 'Balístico • Mira Laser • Calibre Grosso • Dum Dum',
       },
     ],
     abilities: [
@@ -299,6 +323,249 @@ function buildDemoState() {
     updatedAt: now,
   };
 
+  const veronica = {
+    id: 'demo-veronica-dias',
+    name: 'Agente Verônica Dias',
+    player: 'Visitante',
+    nex: 15,
+    rank: 'Operador',
+    originId: '',
+    classId: 'class__livro_base__combatente',
+    trackId: '',
+    affinity: 'Nenhum',
+    attributes: { AGI: 2, FOR: 2, INT: 1, PRE: 2, VIG: 2 },
+    pvCurrent: 32,
+    pvMax: 32,
+    peCurrent: 12,
+    peMax: 12,
+    sanCurrent: 18,
+    sanMax: 18,
+    useDeterminationPoints: false,
+    defenseBonus: 0,
+    defenseEquip: 5,
+    defenseOther: 0,
+    protection: 'Proteção Leve (+5)',
+    resistances: '',
+    displacement: '9m',
+    peRound: 3,
+    dtRituals: 15,
+    prestige: 20,
+    creditLimit: 'Médio',
+    skills: {
+      Luta: { degree: 5, bonus: 0 },
+      Pontaria: { degree: 5, bonus: 0 },
+      Fortitude: { degree: 5, bonus: 0 },
+      Reflexos: { degree: 5, bonus: 0 },
+      Investigação: { degree: 5, bonus: 0 },
+      Percepção: { degree: 5, bonus: 0 },
+    },
+    attacks: [
+      {
+        id: 'atk-pistola-veronica',
+        name: 'Pistola Tática',
+        test: 'Pontaria (2d20+5)',
+        skillName: 'Pontaria',
+        damage: '1d12',
+        critical: '18/x2',
+        range: 'Curto',
+        special: 'Balístico',
+      },
+    ],
+    abilities: [],
+    inventory: [
+      { id: 'inv-v-1', name: 'Proteção Leve', category: 'I', spaces: 2, equipped: true },
+      { id: 'inv-v-2', name: 'Pistola Tática', category: 'I', spaces: 1, equipped: true },
+    ],
+    entityIds: [],
+    notes: 'Operadora de campo — Equipe E',
+    updatedAt: now,
+  };
+
+  const customWeapons = [
+    {
+      id: 'wpn-demo-pistola',
+      name: 'Pistola Tática — Rubra',
+      baseWeaponName: 'Pistola',
+      weaponType: 'Arma de Fogo',
+      proficiency: 'Tática',
+      handedness: 'Leve',
+      baseDamage: '1d12',
+      baseCritical: '18/x2',
+      baseRange: 'Curto',
+      baseDamageType: 'Balístico',
+      baseSpaces: 1,
+      baseCategory: 'I',
+      ammoType: 'Balas curtas',
+      baseAmmoCategory: '0',
+      ammoCategory: 'I',
+      ammoName: 'Balas curtas (Dum Dum)',
+      modifications: ['mira_laser', 'calibre_grosso', 'dum_dum'],
+      finalDamage: '2d12',
+      finalCritical: '16/x3',
+      finalRange: 'Curto',
+      finalCategory: 'III',
+      weaponCategory: 'III',
+      finalSpaces: 1,
+      attackBonus: 2,
+      damageBonus: 0,
+      element: 'Sangue',
+      specialRules: 'Mira Laser (+2 margem) • Calibre Grosso (+1 dado) • Dum Dum (+1 mult.)',
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'wpn-demo-katana',
+      name: 'Katana Sanguinária',
+      baseWeaponName: 'Katana',
+      weaponType: 'Corpo a Corpo',
+      proficiency: 'Tática',
+      handedness: 'Duas Mãos',
+      baseDamage: '1d10',
+      baseCritical: '19/x2',
+      baseRange: 'Corpo a corpo',
+      baseDamageType: 'Corte',
+      baseSpaces: 2,
+      baseCategory: 'I',
+      ammoType: 'Nenhuma',
+      modifications: ['cruel', 'sanguinaria'],
+      finalDamage: '1d10+2',
+      finalCritical: '19/x2',
+      finalRange: 'Corpo a corpo',
+      finalCategory: 'IV',
+      weaponCategory: 'IV',
+      finalSpaces: 2,
+      attackBonus: 0,
+      damageBonus: 2,
+      element: 'Sangue',
+      specialRules: 'Cruel (+2 dano) • Sanguinária (sangramento cumulativo em acertos)',
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'wpn-demo-fuzil',
+      name: 'Fuzil de Assalto Tático',
+      baseWeaponName: 'Fuzil de assalto',
+      weaponType: 'Arma de Fogo',
+      proficiency: 'Tática',
+      handedness: 'Duas Mãos',
+      baseDamage: '2d10',
+      baseCritical: '19/x3',
+      baseRange: 'Médio',
+      baseDamageType: 'Balístico',
+      baseSpaces: 2,
+      baseCategory: 'II',
+      ammoType: 'Balas longas',
+      baseAmmoCategory: 'I',
+      ammoCategory: 'I',
+      ammoName: 'Balas longas',
+      modifications: ['alongada', 'compensador'],
+      finalDamage: '2d10',
+      finalCritical: '19/x3',
+      finalRange: 'Médio',
+      finalCategory: 'IV',
+      weaponCategory: 'IV',
+      finalSpaces: 2,
+      attackBonus: 2,
+      damageBonus: 0,
+      element: 'Nenhum',
+      specialRules: 'Alongada (+2 ataque) • Compensador (anula penalidade de rajada)',
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
+  const campaigns = [
+    {
+      id: 'camp-demo-sinal-vermelho',
+      title: 'Operação: Sinal Vermelho',
+      subtitle: 'Investigação em estação ferroviária abandonada',
+      description: 'Relatos de desaparecimentos e distorções de áudio na antiga Estação Central.',
+      masterNotes: 'Manter a tensão crescente; revelar o Existido somente após o blecaute.',
+      threatLevel: 'Veterano',
+      recommendedRank: 'Operador',
+      stories: [
+        {
+          id: 'scene-1',
+          title: 'Plataforma Subterrânea B',
+          summary: 'Os alto-falantes emitem chiados rítmicos enquanto a temperatura cai drasticamente.',
+          details: 'Símbolos recentes de Sangue foram riscados nas paredes de concreto atrás dos painéis.',
+          clues: [
+            { id: 'c1', text: 'Bilhete rasgado com data de 1998 e assinatura da Ordo.', isFound: true },
+            { id: 'c2', text: 'Fita cassete contendo gravação de um ritual de Medo.', isFound: false },
+          ],
+          isCompleted: false,
+          order: 1,
+        },
+        {
+          id: 'scene-2',
+          title: 'Cabine de Controle',
+          summary: 'Alavancas travadas e um monitor CRT ainda piscando com coordenadas.',
+          details: 'Permite restaurar a energia da ala oeste mediante teste de Tecnologia DT 20.',
+          clues: [
+            { id: 'c3', text: 'Registro de manutenção assinado pelo agente desaparecido.', isFound: true },
+          ],
+          isCompleted: false,
+          order: 2,
+        },
+      ],
+      monsters: [
+        {
+          id: 'mon-demo-zumbi',
+          name: 'Zumbi de Sangue Bestial',
+          vd: 100,
+          pvCurrent: 138,
+          pvMax: 160,
+          defense: 23,
+          element: 'Sangue',
+          disturbingPresence: 'DT 20 • 4d6 mental',
+          displacement: '12m',
+          attacks: 'Garras (2x) 2d10+10 corte • Mordida 2d8+10 perfuração',
+          abilities: 'Instinto Predatório • Afinidade com Sangue',
+        },
+        {
+          id: 'mon-demo-existido',
+          name: 'Existido',
+          vd: 20,
+          pvCurrent: 36,
+          pvMax: 36,
+          defense: 13,
+          element: 'Conhecimento',
+          disturbingPresence: 'DT 15 • 2d6 mental',
+          displacement: '9m',
+          attacks: 'Pancada 1d4+1 impacto',
+          abilities: 'Brilho Enlouquecedor • Inscrições pelo corpo',
+        },
+      ],
+      agents: [
+        {
+          id: 'agl-arthur',
+          sourceType: 'local_char',
+          characterSheet: arthur,
+          originalPlayerName: 'Guaxi',
+          linkedAt: now,
+          lastSyncedAt: now,
+        },
+        {
+          id: 'agl-veronica',
+          sourceType: 'local_char',
+          characterSheet: veronica,
+          originalPlayerName: 'Visitante',
+          linkedAt: now,
+          lastSyncedAt: now,
+        },
+      ],
+      initiatives: [
+        { id: 'init-1', name: 'Arthur Cervero', type: 'agent', refId: 'agl-arthur', initiative: 21 },
+        { id: 'init-2', name: 'Zumbi de Sangue Bestial', type: 'monster', refId: 'mon-demo-zumbi', initiative: 18 },
+        { id: 'init-3', name: 'Agente Verônica Dias', type: 'agent', refId: 'agl-veronica', initiative: 14 },
+        { id: 'init-4', name: 'Existido', type: 'monster', refId: 'mon-demo-existido', initiative: 9 },
+      ],
+      currentTurnIndex: 0,
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
   const profile = {
     playerName: 'Guaxi',
     rolePreference: 'Jogador',
@@ -320,7 +587,7 @@ function buildDemoState() {
       id: 'msg-user-1',
       role: 'user',
       content: 'Qual o cálculo da DT de rituais e como potencializar o ritual Descarnar no NEX 35%?',
-      timestamp: now,
+      timestamp: '01:15',
     },
     {
       id: 'msg-ai-1',
@@ -331,7 +598,7 @@ function buildDemoState() {
         '• **DT de Rituais**: `10 + Limite de PE/turno + PRE`. Em **NEX 35%**, seu limite é **7 PE/turno**. Com **PRE 4**, sua DT é **21** *(Livro Base, pág. 121)*.\n' +
         '• **Descarnar (Sangue • 2º Círculo)**: causa **6d8 de dano** (metade corte, metade Sangue) e hemorragia severa *(pág. 131)*.\n' +
         '• **Discente (+3 PE)**: eleva o dano brutal para **10d8** e aplica **2d8 de sangramento contínuo**.',
-      timestamp: now,
+      timestamp: '01:15',
       citations: [
         { bookId: 'livro_base', bookTitle: 'Livro Base', pageNumber: 121, section: 'Conjurando Rituais' },
         { bookId: 'livro_base', bookTitle: 'Livro Base', pageNumber: 131, section: 'Descarnar' },
@@ -351,7 +618,38 @@ function buildDemoState() {
     },
   ];
 
-  return { unlockedBooks, characters: [arthur], profile, aiConfig, aiHistory };
+  const aiConversationsStore = {
+    activeConversationId: 'conv-demo-1',
+    conversations: [
+      {
+        id: 'conv-demo-1',
+        title: 'DT e Descarnar (NEX 35%)',
+        messages: aiHistory,
+        createdAt: now,
+        updatedAt: now,
+        relicPersona: 'diabo',
+        agentId: 'demo-arthur-cervero',
+      },
+    ],
+  };
+
+  const onboarding = {
+    completed: true,
+    skipped: false,
+    completedAt: now,
+  };
+
+  return {
+    unlockedBooks,
+    characters: [arthur, veronica],
+    customWeapons,
+    campaigns,
+    profile,
+    aiConfig,
+    aiHistory,
+    aiConversationsStore,
+    onboarding,
+  };
 }
 
 const CLICK_BY_TEXT_FN = `
@@ -359,7 +657,6 @@ function clickByText(needle, exact = false) {
   const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim();
   const target = norm(needle).toLowerCase();
   const els = Array.from(document.querySelectorAll('button, [role="button"], a, div, span'));
-  // Prefer smallest clickable / matching leaf first
   const matches = els.filter((el) => {
     const txt = norm(el.innerText || el.textContent);
     if (!txt) return false;
@@ -390,6 +687,7 @@ async function main() {
   }
 
   fs.mkdirSync(SCREENSHOTS_OUT, { recursive: true });
+  fs.mkdirSync(DOCS_SCREENSHOTS, { recursive: true });
   const tempUserDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ordo-cdp-'));
   const server = await startStaticServer();
   let chrome = null;
@@ -417,25 +715,89 @@ async function main() {
     await client.send('Page.enable');
     await client.send('Runtime.enable');
 
-    // Wait initial app mount and seed localStorage
-    await sleep(2200);
+    await sleep(2000);
     const demo = buildDemoState();
+    const hasLocalPacks = fs.existsSync(path.join(PACKS_DIR, 'manifest.json'));
 
-    async function setViewportAndStorage(width, height, themeId, routePath) {
+    if (hasLocalPacks) {
+      console.log('Hydrating all 11 curated packs into IndexedDB...');
+      const hydrateRes = await client.evalExpr(`
+        (async () => {
+          const manifestRes = await fetch('/__demo_packs/manifest.json');
+          const manifest = await manifestRes.json();
+          const packsObj = manifest.packs || {};
+          const bookIds = Object.keys(packsObj);
+          const db = await new Promise((resolve, reject) => {
+            const req = indexedDB.open('ordo_companion_curated_packs_db_v1', 1);
+            req.onupgradeneeded = () => {
+              const d = req.result;
+              if (!d.objectStoreNames.contains('curated_packs')) {
+                d.createObjectStore('curated_packs', { keyPath: 'bookId' });
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          const now = new Date().toISOString();
+          const metaMap = {};
+          let totalEntities = 0;
+          let totalPages = 0;
+          for (const bookId of bookIds) {
+            const meta = packsObj[bookId];
+            const packRes = await fetch('/__demo_packs/' + encodeURIComponent(meta.packFile));
+            const pack = await packRes.json();
+            await new Promise((resolve, reject) => {
+              const tx = db.transaction('curated_packs', 'readwrite');
+              tx.objectStore('curated_packs').put({ bookId, pack, installedAt: now });
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+            });
+            metaMap[bookId] = {
+              bookId,
+              packVersion: pack.packVersion || meta.packVersion || '1',
+              packSource: 'curated_server',
+              installedAt: now,
+              entityCount: (pack.entities || []).length,
+              pageCount: (pack.pages || []).length,
+              contentSha256: pack.contentSha256 || meta.contentSha256,
+            };
+            totalEntities += metaMap[bookId].entityCount;
+            totalPages += metaMap[bookId].pageCount;
+          }
+          localStorage.setItem('@ordem_paranormal:curated_packs_meta_v1', JSON.stringify(metaMap));
+          db.close();
+          return { count: bookIds.length, totalEntities, totalPages };
+        })()
+      `);
+      console.log('IndexedDB hydrated:', hydrateRes);
+    } else {
+      console.warn('data/packs/manifest.json not found — running with core seed only.');
+    }
+
+    async function setViewportAndStorage(width, height, scale, themeId, routePath) {
       await client.send('Emulation.setDeviceMetricsOverride', {
         width,
         height,
-        deviceScaleFactor: 2,
+        deviceScaleFactor: scale,
         mobile: width < 600,
       });
 
       await client.evalExpr(`
         (() => {
+          localStorage.setItem('@ordem_paranormal:onboarding_completed_v1', ${JSON.stringify(
+            JSON.stringify(demo.onboarding)
+          )});
           localStorage.setItem('@ordem_paranormal:unlocked_books_v1', ${JSON.stringify(
             JSON.stringify(demo.unlockedBooks)
           )});
           localStorage.setItem('@ordem_paranormal:characters_v1', ${JSON.stringify(
             JSON.stringify(demo.characters)
+          )});
+          localStorage.setItem('@ordem_paranormal:custom_weapons_v1', ${JSON.stringify(
+            JSON.stringify(demo.customWeapons)
+          )});
+          localStorage.setItem('@ordem_paranormal:campaigns_v1', ${JSON.stringify(
+            JSON.stringify(demo.campaigns)
           )});
           localStorage.setItem('@ordem_paranormal:user_profile_v1', ${JSON.stringify(
             JSON.stringify({ ...demo.profile, defaultTheme: themeId })
@@ -446,6 +808,9 @@ async function main() {
           localStorage.setItem('@ordem_paranormal:ai_chat_history_v1', ${JSON.stringify(
             JSON.stringify(demo.aiHistory)
           )});
+          localStorage.setItem('@ordem_paranormal:ai_conversations_v2', ${JSON.stringify(
+            JSON.stringify(demo.aiConversationsStore)
+          )});
           localStorage.setItem('@guia_ordem_theme_id', ${JSON.stringify(themeId)});
         })()
       `);
@@ -453,122 +818,202 @@ async function main() {
       await client.send('Page.navigate', {
         url: `http://127.0.0.1:${HTTP_PORT}${routePath}`,
       });
-      await sleep(2200);
+      await sleep(2400);
     }
 
-    async function saveScreenshot(fileName) {
+    async function saveScreenshot(dir, fileName) {
       const { data } = await client.send('Page.captureScreenshot', {
         format: 'png',
       });
-      const outPath = path.join(SCREENSHOTS_OUT, fileName);
+      const outPath = path.join(dir, fileName);
       fs.writeFileSync(outPath, Buffer.from(data, 'base64'));
-      console.log(`Saved ${fileName} (${Math.round(fs.statSync(outPath).size / 1024)} KB)`);
+      const rel = path.relative(ROOT_DIR, outPath).replace(/\\/g, '/');
+      console.log(`Saved ${rel} (${Math.round(fs.statSync(outPath).size / 1024)} KB)`);
     }
 
-    // 1. Mobile Compendio (390x844 @2x, dark)
-    await setViewportAndStorage(390, 844, 'dark', '/');
-    await saveScreenshot('mobile-compendio.png');
+    async function openThemeModal() {
+      const clicked = await client.evalExpr(`
+        (() => {
+          const btn = document.querySelector('[aria-label="Trocar Tema"]');
+          if (btn) { btn.click(); return 'aria-label'; }
+          return null;
+        })()
+      `);
+      console.log('Opened theme modal:', clicked);
+      await sleep(700);
+    }
 
-    // 2. Mobile Agentes - Arthur Cervero (390x844 @2x, dark)
-    await setViewportAndStorage(390, 844, 'dark', '/characters');
-    const clickedChar = await client.evalExpr(`
-      (() => {
-        ${CLICK_BY_TEXT_FN}
-        return clickByText('Arthur Cervero');
-      })()
-    `);
-    console.log('Clicked character:', clickedChar);
+    async function performDiceRoll() {
+      await client.evalExpr(`
+        (() => {
+          ${CLICK_BY_TEXT_FN}
+          clickByText('4d20', true);
+          clickByText('Veterano (+10)');
+        })()
+      `);
+      await sleep(350);
+      await client.evalExpr(`
+        (() => {
+          ${CLICK_BY_TEXT_FN}
+          return clickByText('Rolar Teste');
+        })()
+      `);
+      await sleep(900);
+    }
+
+    async function openPrintPreview() {
+      await client.evalExpr(`
+        (() => {
+          ${CLICK_BY_TEXT_FN}
+          return clickByText('Arthur Cervero');
+        })()
+      `);
+      await sleep(1000);
+      const clickedPrint = await client.evalExpr(`
+        (() => {
+          ${CLICK_BY_TEXT_FN}
+          return clickByText('Imprimir Ficha');
+        })()
+      `);
+      console.log('Clicked print:', clickedPrint);
+      await sleep(2200);
+      return await client.evalExpr(`
+        (() => {
+          const iframe = document.querySelector('iframe');
+          if (!iframe) return false;
+          const rect = iframe.getBoundingClientRect();
+          return rect.width > 200 && rect.height > 200;
+        })()
+      `);
+    }
+
+    const onlyBooks = process.argv.includes('--only=books');
+
+    if (onlyBooks) {
+      console.log('\n--- Recapturing only books screenshots (2 images) ---');
+      await setViewportAndStorage(1280, 800, 2, 'medo', '/books');
+      await saveScreenshot(SCREENSHOTS_OUT, 'desktop-livros.png');
+
+      await setViewportAndStorage(1280, 720, 1, 'medo', '/books');
+      await sleep(500);
+      await saveScreenshot(DOCS_SCREENSHOTS, '08-acervo-livros.png');
+      console.log('\nBooks screenshots recaptured successfully!');
+      return;
+    }
+
+    // ====================================================
+    // PARTE A: VIDEO PROMOCIONAL (9 imagens 2x Retina)
+    // ====================================================
+    console.log('\n--- Capturing video/public/screenshots/ (9 images) ---');
+
+    await setViewportAndStorage(390, 844, 2, 'dark', '/');
+    await saveScreenshot(SCREENSHOTS_OUT, 'mobile-compendio.png');
+
+    await setViewportAndStorage(390, 844, 2, 'dark', '/characters');
+    await client.evalExpr(`(() => { ${CLICK_BY_TEXT_FN}; return clickByText('Arthur Cervero'); })()`);
     await sleep(1200);
-    await saveScreenshot('mobile-agentes.png');
+    await saveScreenshot(SCREENSHOTS_OUT, 'mobile-agentes.png');
 
-    // 3. Mobile Dados (390x844 @2x, conhecimento)
-    await setViewportAndStorage(390, 844, 'conhecimento', '/dice');
-    const diceStatus = await client.evalExpr(`
-      (() => {
-        ${CLICK_BY_TEXT_FN}
-        const a = clickByText('4d20', true);
-        const b = clickByText('Veterano (+10)');
-        return { a, b };
-      })()
-    `);
-    await sleep(350);
-    const rolled = await client.evalExpr(`
-      (() => {
-        ${CLICK_BY_TEXT_FN}
-        return clickByText('Rolar Teste');
-      })()
-    `);
-    console.log('Dice actions:', diceStatus, 'rolled:', rolled);
-    await sleep(900);
-    await saveScreenshot('mobile-dados.png');
+    await setViewportAndStorage(390, 844, 2, 'conhecimento', '/dice');
+    await performDiceRoll();
+    await saveScreenshot(SCREENSHOTS_OUT, 'mobile-dados.png');
 
-    // 4. Desktop Compendio (1280x800 @2x, dark, 2 colunas)
-    await setViewportAndStorage(1280, 800, 'dark', '/');
-    await client.evalExpr(`
-      (() => {
-        ${CLICK_BY_TEXT_FN}
-        return clickByText('1 coluna');
-      })()
-    `);
+    await setViewportAndStorage(390, 844, 2, 'dark', '/');
+    await openThemeModal();
+    await saveScreenshot(SCREENSHOTS_OUT, 'mobile-temas.png');
+
+    await setViewportAndStorage(1280, 800, 2, 'dark', '/');
+    await client.evalExpr(`(() => { ${CLICK_BY_TEXT_FN}; return clickByText('1 coluna'); })()`);
     await sleep(600);
-    await saveScreenshot('desktop-compendio.png');
+    await saveScreenshot(SCREENSHOTS_OUT, 'desktop-compendio.png');
 
-    // 5. Desktop Livros (1280x800 @2x, medo)
-    await setViewportAndStorage(1280, 800, 'medo', '/books');
-    await saveScreenshot('desktop-livros.png');
+    await setViewportAndStorage(1280, 800, 2, 'medo', '/books');
+    await saveScreenshot(SCREENSHOTS_OUT, 'desktop-livros.png');
 
-    // 6. Desktop G.L.I.T.C.H. Paranormal (1280x800 @2x, dark)
-    await setViewportAndStorage(1280, 800, 'dark', '/oracle');
+    await setViewportAndStorage(1280, 800, 2, 'dark', '/weapons');
+    await sleep(500);
+    await saveScreenshot(SCREENSHOTS_OUT, 'desktop-armaria.png');
+
+    await setViewportAndStorage(1280, 800, 2, 'dark', '/oracle');
     await sleep(600);
-    await saveScreenshot('desktop-glitch.png');
+    await saveScreenshot(SCREENSHOTS_OUT, 'desktop-glitch.png');
 
-    // 7. Desktop Ficha PDF (1100x880 @2x, dark)
-    await setViewportAndStorage(1100, 880, 'dark', '/characters');
-    await client.evalExpr(`
-      (() => {
-        ${CLICK_BY_TEXT_FN}
-        return clickByText('Arthur Cervero');
-      })()
-    `);
-    await sleep(900);
-    const clickedPrint = await client.evalExpr(`
-      (() => {
-        ${CLICK_BY_TEXT_FN}
-        return clickByText('Imprimir Ficha');
-      })()
-    `);
-    console.log('Clicked print:', clickedPrint);
-    await sleep(1600);
-    const hasIframeContent = await client.evalExpr(`
-      (() => {
-        const iframe = document.querySelector('iframe');
-        if (!iframe) return false;
-        const rect = iframe.getBoundingClientRect();
-        return rect.width > 200 && rect.height > 200;
-      })()
-    `);
-    console.log('PDF print preview iframe visible:', hasIframeContent);
-    if (hasIframeContent) {
-      await saveScreenshot('desktop-ficha-pdf.png');
-    } else {
-      fs.copyFileSync(
-        path.join(DOCS_SCREENSHOTS, '10-exportacao-pdf.png'),
-        path.join(SCREENSHOTS_OUT, 'desktop-ficha-pdf.png')
-      );
-      console.log('Copied fallback 10-exportacao-pdf.png -> desktop-ficha-pdf.png');
-    }
+    await setViewportAndStorage(1100, 880, 2, 'dark', '/characters');
+    const pdfOkVideo = await openPrintPreview();
+    console.log('Video PDF preview iframe visible:', pdfOkVideo);
+    await saveScreenshot(SCREENSHOTS_OUT, 'desktop-ficha-pdf.png');
 
-    // 8. Copy curated screenshots from docs/screenshots/
-    const curatedCopies = [
-      ['04-armaria.png', 'desktop-armaria.png'],
-      ['09-temas-paranormais.png', 'mobile-temas.png'],
-    ];
-    for (const [srcName, dstName] of curatedCopies) {
-      const srcPath = path.join(DOCS_SCREENSHOTS, srcName);
-      const dstPath = path.join(SCREENSHOTS_OUT, dstName);
-      fs.copyFileSync(srcPath, dstPath);
-      console.log(`Copied ${srcName} -> ${dstName}`);
-    }
+    // ====================================================
+    // PARTE B: GALERIA README (10 imagens em docs/screenshots/)
+    // ====================================================
+    console.log('\n--- Capturing docs/screenshots/ (10 images) ---');
+
+    // 01 - Compêndio (1280x720 @1x, 2 colunas)
+    await setViewportAndStorage(1280, 720, 1, 'dark', '/');
+    await client.evalExpr(`(() => { ${CLICK_BY_TEXT_FN}; return clickByText('1 coluna'); })()`);
+    await sleep(600);
+    await saveScreenshot(DOCS_SCREENSHOTS, '01-compendio.png');
+
+    // 02 - Ficha do Agente (Arthur Cervero)
+    await setViewportAndStorage(1280, 720, 1, 'dark', '/characters');
+    await client.evalExpr(`(() => { ${CLICK_BY_TEXT_FN}; return clickByText('Arthur Cervero'); })()`);
+    await sleep(1200);
+    await saveScreenshot(DOCS_SCREENSHOTS, '02-ficha-agente.png');
+
+    // 03 - Central do Mestre & Combate
+    await setViewportAndStorage(1280, 720, 1, 'dark', '/master');
+    await sleep(600);
+    const clickedCamp = await client.evalExpr(`(() => { ${CLICK_BY_TEXT_FN}; return clickByText('Operação: Sinal Vermelho'); })()`);
+    await sleep(700);
+    const clickedCombat = await client.evalExpr(`(() => { ${CLICK_BY_TEXT_FN}; return clickByText('Combate'); })()`);
+    console.log('Master screen actions:', { clickedCamp, clickedCombat });
+    await sleep(700);
+    await saveScreenshot(DOCS_SCREENSHOTS, '03-central-mestre.png');
+
+    // 04 - Armaria
+    await setViewportAndStorage(1280, 720, 1, 'dark', '/weapons');
+    await sleep(500);
+    await saveScreenshot(DOCS_SCREENSHOTS, '04-armaria.png');
+
+    // 05 - Mesa Virtual VTT
+    await setViewportAndStorage(1280, 720, 1, 'dark', '/table');
+    await sleep(600);
+    const startedDemoVtt = await client.evalExpr(`(() => { ${CLICK_BY_TEXT_FN}; return clickByText('Iniciar Mesa de Demonstração'); })()`);
+    console.log('VTT demo room:', startedDemoVtt);
+    await sleep(1400);
+    await client.evalExpr(`(() => { ${CLICK_BY_TEXT_FN}; return clickByText('Combate'); })()`);
+    await sleep(600);
+    await client.evalExpr(`(() => { ${CLICK_BY_TEXT_FN}; return clickByText('Rolar Minha Iniciativa'); })()`);
+    await sleep(700);
+    await saveScreenshot(DOCS_SCREENSHOTS, '05-mesa-virtual.png');
+
+    // 06 - G.L.I.T.C.H. IA Paranormal (1280x800 para exibir pergunta + resposta completas)
+    await setViewportAndStorage(1280, 800, 1, 'dark', '/oracle');
+    await sleep(600);
+    await saveScreenshot(DOCS_SCREENSHOTS, '06-glitch-ia.png');
+
+    // 07 - Rolador de Dados
+    await setViewportAndStorage(1280, 720, 1, 'conhecimento', '/dice');
+    await performDiceRoll();
+    await saveScreenshot(DOCS_SCREENSHOTS, '07-rolador-dados.png');
+
+    // 08 - Acervo de Livros
+    await setViewportAndStorage(1280, 720, 1, 'medo', '/books');
+    await sleep(500);
+    await saveScreenshot(DOCS_SCREENSHOTS, '08-acervo-livros.png');
+
+    // 09 - Temas Paranormais (vertical 480x820 @1x)
+    await setViewportAndStorage(480, 820, 1, 'dark', '/');
+    await openThemeModal();
+    await saveScreenshot(DOCS_SCREENSHOTS, '09-temas-paranormais.png');
+
+    // 10 - Exportação PDF Oficial (1040x880 @1x)
+    await setViewportAndStorage(1040, 880, 1, 'dark', '/characters');
+    const pdfOkDocs = await openPrintPreview();
+    console.log('Docs PDF preview iframe visible:', pdfOkDocs);
+    await saveScreenshot(DOCS_SCREENSHOTS, '10-exportacao-pdf.png');
+
+    console.log('\nAll 19 screenshots captured successfully!');
   } finally {
     if (client) client.close();
     if (chrome && !chrome.killed) {

@@ -6,7 +6,24 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Preparação completa para publicação pública (segurança, Open Graph, demo em 1 clique, CI e docs):
+### 1. Correção do título `11 PDFs`, atualização dos 10 prints e re-renderização do vídeo promocional:
+
+#### Título:
+`fix(books,docs): corrige titulo para 11 PDFs e atualiza 10 prints e video promocional`
+
+#### Descrição (Body):
+- Corrige `headerTitle` em `src/app/(tabs)/_layout.tsx` de `Acervo de Livros (10 PDFs)` para `Acervo de Livros (11 PDFs)` e republica na Web (`npm run deploy:web`)
+- Atualiza `video/scripts/capture_web_screenshots.mjs` para hidratar os 11 packs curados no IndexedDB (`1.766` entidades, `1.389` páginas), ocultar onboarding, popular Armaria/Campanha/Conversa IA e suportar `--only=books`
+- Recaptura e audita visualmente todos os 10 prints de `docs/screenshots/` e os 9 prints 2x Retina de `video/public/screenshots/`, além de atualizar `docs/screenshots/README.md`
+- Corrige strings remanescentes em `video/src/Promo.tsx` (`12 Paletas`) e `video/src/components/EndCard.tsx` (`1.766 ITENS`) e re-renderiza os vídeos finais em `video/out/`
+
+#### Comando Git Pronto:
+```bash
+git add "src/app/(tabs)/_layout.tsx" docs/screenshots/ video/public/screenshots/ video/scripts/capture_web_screenshots.mjs video/src/Promo.tsx video/src/components/EndCard.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "fix(books,docs): corrige titulo para 11 PDFs e atualiza 10 prints e video promocional" -m "- Corrige headerTitle da aba Livros para Acervo de Livros (11 PDFs)" -m "- Atualiza script de captura com hidratacao dos 11 packs no IndexedDB e flag --only=books" -m "- Recaptura todos os 10 prints do README e 9 prints 2x Retina do video" -m "- Alinha textos de Promo.tsx (12 Paletas) e EndCard.tsx (1.766 ITENS) e re-renderiza videos"
+```
+
+### 2. Preparação completa para publicação pública (segurança, Open Graph, demo em 1 clique, CI e docs):
 
 #### Título:
 `chore(security,web,docs): blinda segredos e Drive, adiciona Open Graph, agente demo, CI e atualiza video/README`
