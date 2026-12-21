@@ -19,6 +19,83 @@ const { spawnSync } = require('child_process');
 const rootDir = path.resolve(__dirname, '..');
 
 /**
+ * Allowlist estrita de variáveis públicas `EXPO_PUBLIC_*` seguras para o bundle Web/PC.
+ * Qualquer outra variável (como chaves de IA, senha mestre, webhook do Discord ou pasta
+ * do Drive no `.env` local) é removida antes do export estático.
+ */
+const SAFE_PUBLIC_WEB_ENV_KEYS = new Set([
+  'EXPO_PUBLIC_GOOGLE_CLIENT_ID',
+  'EXPO_PUBLIC_GOOGLE_CLIENT_ID_WEB',
+  'EXPO_PUBLIC_GOOGLE_CLIENT_ID_ANDROID',
+  'EXPO_PUBLIC_SUPABASE_URL',
+  'EXPO_PUBLIC_SUPABASE_ANON_KEY',
+  'EXPO_PUBLIC_SUPPORT_PROXY_URL',
+  'EXPO_PUBLIC_CURATED_PACK_URL',
+  'EXPO_PUBLIC_GOOGLE_OAUTH_BROKER_URL',
+  'EXPO_PUBLIC_SUPPORT_DISCORD_INVITE',
+  'EXPO_PUBLIC_SUPPORT_EMAIL',
+  'EXPO_PUBLIC_SUPPORT_DISCORD_HANDLE',
+]);
+
+const FORBIDDEN_DIST_PATTERNS = [
+  { label: 'ID de pasta privada do Google Drive', regex: /1OL9QXvphFLto/ },
+  {
+    label: 'URL de Webhook do Discord',
+    regex: /https?:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]{10,}/i,
+  },
+  { label: 'Chave de API do Google Gemini', regex: /AIzaSy[A-Za-z0-9_-]{20,}/ },
+  { label: 'Chave de API do Groq', regex: /gsk_[A-Za-z0-9]{20,}/ },
+  { label: 'Payload ofuscado (obf:v1:...)', regex: /obf:v1:[A-Za-z0-9+/=]{16,}/ },
+];
+
+/**
+ * Varre os bundles JS em `dist/_expo/static/js/web/` e `dist/index.html` para garantir
+ * que nenhum segredo, chave de IA, webhook ou link restrito vazou para o build público.
+ */
+function scanWebDistForLeakedSecrets(distDir) {
+  const findings = [];
+  const targets = [];
+
+  const indexPath = path.join(distDir, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    targets.push(indexPath);
+  }
+
+  const webJsDir = path.join(distDir, '_expo', 'static', 'js', 'web');
+  if (fs.existsSync(webJsDir)) {
+    const stack = [webJsDir];
+    while (stack.length > 0) {
+      const current = stack.pop();
+      const entries = fs.readdirSync(current, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(current, entry.name);
+        if (entry.isDirectory()) {
+          stack.push(fullPath);
+        } else if (entry.isFile() && entry.name.endsWith('.js')) {
+          targets.push(fullPath);
+        }
+      }
+    }
+  }
+
+  for (const filePath of targets) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    const relPath = path.relative(distDir, filePath).replace(/\\/g, '/');
+    for (const pattern of FORBIDDEN_DIST_PATTERNS) {
+      if (pattern.regex.test(content)) {
+        findings.push({ file: relPath, reason: pattern.label });
+      }
+    }
+  }
+
+  return {
+    ok: findings.length === 0,
+    scannedFiles: targets.length,
+    findings,
+  };
+}
+
+/**
  * Remove `dist/pdfs/` do bundle de publicação, salvo quando `includeLocalPdfs: true`.
  */
 function sanitizeDistForHosting(distDir, options = {}) {
@@ -47,6 +124,7 @@ function verifyWebDistArtifacts(distDir) {
     'favicon.png',
     'icon-512.png',
     'icon.png',
+    'og-image.png',
     'oauthredirect.html',
     path.join('oauthredirect', 'index.html'),
   ];
@@ -119,26 +197,31 @@ function readEnvKeysFromDotEnv(envPath) {
 }
 
 /**
- * Carrega variáveis `EXPO_PUBLIC_*` de fallback definidas em `eas.json` (`build.production.env`)
- * para garantir que o bundle Web publicado em produção tenha paridade de serviços (Supabase VTT,
- * Support Proxy, OAuth Web) mesmo quando `.env` local estiver incompleto.
+ * Constrói o ambiente isolado para export Web/PC de produção:
+ * - Remove qualquer variável `EXPO_PUBLIC_*` fora da allowlist `SAFE_PUBLIC_WEB_ENV_KEYS`.
+ * - Ativa `EXPO_NO_DOTENV=1` para impedir o Expo CLI de recarregar segredos do `.env` local.
+ * - Preenche apenas variáveis públicas seguras ausentes a partir de `eas.json` (`build.production.env`).
  */
 function buildExportEnv() {
   const mergedEnv = { ...process.env };
-  const dotEnvKeys = readEnvKeysFromDotEnv(path.join(rootDir, '.env'));
-  const easPath = path.join(rootDir, 'eas.json');
+  for (const key of Object.keys(mergedEnv)) {
+    if (key.startsWith('EXPO_PUBLIC_') && !SAFE_PUBLIC_WEB_ENV_KEYS.has(key)) {
+      delete mergedEnv[key];
+    }
+  }
+  mergedEnv.EXPO_NO_DOTENV = '1';
 
+  const easPath = path.join(rootDir, 'eas.json');
   if (fs.existsSync(easPath)) {
     try {
       const easJson = JSON.parse(fs.readFileSync(easPath, 'utf8'));
       const prodEnv = easJson?.build?.production?.env || {};
       for (const [key, value] of Object.entries(prodEnv)) {
         if (
-          key.startsWith('EXPO_PUBLIC_') &&
+          SAFE_PUBLIC_WEB_ENV_KEYS.has(key) &&
           typeof value === 'string' &&
           value.trim() &&
-          !mergedEnv[key] &&
-          !dotEnvKeys.has(key)
+          !mergedEnv[key]
         ) {
           mergedEnv[key] = value;
         }
@@ -151,13 +234,11 @@ function buildExportEnv() {
     'EXPO_PUBLIC_SUPPORT_PROXY_URL',
   ];
 
-  const missing = requiredPublicVars.filter(
-    (key) => !mergedEnv[key] && !dotEnvKeys.has(key)
-  );
+  const missing = requiredPublicVars.filter((key) => !mergedEnv[key]);
 
   if (missing.length > 0) {
     console.warn(
-      `\n⚠️ [Web/PC Build] Variável(is) pública(s) ausente(s) no ambiente/.env/eas.json: ${missing.join(', ')}.\n` +
+      `\n⚠️ [Web/PC Build] Variável(is) pública(s) ausente(s) no ambiente/eas.json: ${missing.join(', ')}.\n` +
         '   Configure-as no provedor de hospedagem caso faça deploy em nuvem.'
     );
   }
@@ -227,6 +308,16 @@ function runCli() {
 
   console.log('✔ [Web/PC Build] Todos os artefatos PWA Desktop e /oauthredirect validados com sucesso!');
 
+  const secretScan = scanWebDistForLeakedSecrets(distDir);
+  if (!secretScan.ok) {
+    const details = secretScan.findings.map((f) => `${f.file}: ${f.reason}`).join('; ');
+    console.error(`❌ [Web/PC Build] Vazamento potencial detectado em dist/: ${details}`);
+    process.exit(1);
+  }
+  console.log(
+    `✔ [Web/PC Build] Varredura de segredos aprovada (${secretScan.scannedFiles} arquivo(s) verificado(s), 0 vazamentos).`
+  );
+
   if (shouldDeploy) {
     console.log('\n⏳ [EAS Hosting] Publicando bundle Web em produção (https://ordo-companion.expo.app/)...');
     const deployRes = spawnSync('npx', ['eas', 'deploy', '--prod', '--non-interactive'], {
@@ -247,6 +338,9 @@ if (require.main === module) {
 }
 
 module.exports = {
+  SAFE_PUBLIC_WEB_ENV_KEYS,
+  buildExportEnv,
   sanitizeDistForHosting,
+  scanWebDistForLeakedSecrets,
   verifyWebDistArtifacts,
 };

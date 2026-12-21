@@ -1,4 +1,6 @@
 import './setup';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -120,6 +122,27 @@ describe('Utilitários de URLs e Páginas PDF (pdfUrl.ts)', () => {
       const base = getEffectivePdfFileBaseUrl();
       assert.ok(typeof base === 'string');
       assert.ok(!base.includes('raw.githubusercontent.com'));
+      assert.ok(!base.includes('1OL9QXvphFLto'));
+    });
+
+    it('eas.json não deve conter chaves de IA nem URL pública de pasta do Drive', () => {
+      const easContent = fs.readFileSync(path.join(process.cwd(), 'eas.json'), 'utf8');
+      assert.ok(!easContent.includes('EXPO_PUBLIC_DEFAULT_GEMINI_API_KEY'));
+      assert.ok(!easContent.includes('EXPO_PUBLIC_DEFAULT_GROQ_API_KEY'));
+      assert.ok(!easContent.includes('EXPO_PUBLIC_GDRIVE_BOOKS_FOLDER_URL'));
+      assert.ok(!easContent.includes('1OL9QXvphFLto'));
+    });
+
+    it('getEffectivePdfFileBaseUrl com __DEV__ = false e sem servidor/pasta deve retornar string vazia', async () => {
+      const prevDev = (globalThis as any).__DEV__;
+      await setCustomPdfServerUrl('');
+      await setMasterGoogleDriveFolderUrl('');
+      (globalThis as any).__DEV__ = false;
+      try {
+        assert.strictEqual(getEffectivePdfFileBaseUrl(), '');
+      } finally {
+        (globalThis as any).__DEV__ = prevDev;
+      }
     });
 
     it('getCloudPdfUrl não deve usar GitHub Raw e sim Google Drive ou Servidor Local', async () => {

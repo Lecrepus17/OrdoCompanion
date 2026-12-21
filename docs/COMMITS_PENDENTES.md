@@ -6,7 +6,26 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Filtros separados no Compêndio, filtro avançado por agente e indicador visual de scroll horizontal:
+### 1. Preparação completa para publicação pública (segurança, Open Graph, demo em 1 clique, CI e docs):
+
+#### Título:
+`chore(security,web,docs): blinda segredos e Drive, adiciona Open Graph, agente demo, CI e atualiza video/README`
+
+#### Descrição (Body):
+- Remove `EXPO_PUBLIC_DEFAULT_GEMINI_API_KEY`, `EXPO_PUBLIC_DEFAULT_GROQ_API_KEY` e `EXPO_PUBLIC_GDRIVE_BOOKS_FOLDER_URL` dos 3 perfis de `eas.json` e elimina fallbacks hardcoded do Drive em `src/utils/pdfUrl.ts`
+- Blinda `scripts/build_web_pc.js` com `SAFE_PUBLIC_WEB_ENV_KEYS`, `EXPO_NO_DOTENV=1` e scanner pós-export `scanWebDistForLeakedSecrets` para impedir vazamento do `.env` local no bundle Web/PC
+- Adiciona `public/og-image.png` (`1200×630`), meta tags Open Graph/Twitter/SEO em `public/index.html` e `src/app/+html.tsx`, além de validação obrigatória no build Web (`deploy:web` publicado no EAS Hosting)
+- Cria `src/utils/demoAgent.ts` e integra o card **Explorar Agente de Demonstração** (`load-demo-agent-btn`) no estado vazio de `src/app/(tabs)/characters.tsx`
+- Adiciona workflow CI (`.github/workflows/ci.yml`), remove `TEST_READY.md`, atualiza `README.md`, `video/src/copy.ts` e `video/LEGENDAS_POSTS.md` com números reais (`1.226` testes / `105` arquivos, `1.766` entidades, `6` temas / `12` paletas)
+- Adiciona `tests/demoAgent.test.tsx` e amplia `tests/desktopPwaSupport.test.ts`, `tests/pdfUrl.test.ts`, `tests/compendiumPdfIntegration.test.tsx` e `tests/pdfViewerModes.test.tsx`
+
+#### Comando Git Pronto:
+```bash
+git add eas.json src/utils/pdfUrl.ts src/utils/demoAgent.ts "src/app/(tabs)/characters.tsx" src/app/+html.tsx public/index.html public/og-image.png scripts/build_web_pc.js .github/workflows/ci.yml README.md TEST_READY.md video/src/copy.ts video/LEGENDAS_POSTS.md tests/demoAgent.test.tsx tests/desktopPwaSupport.test.ts tests/pdfUrl.test.ts tests/compendiumPdfIntegration.test.tsx tests/pdfViewerModes.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(security,web,docs): blinda segredos e Drive, adiciona Open Graph, agente demo, CI e atualiza video/README" -m "- Remove chaves padrao de IA e URL do Drive de eas.json e fallbacks de pdfUrl.ts" -m "- Isola build_web_pc.js com allowlist, EXPO_NO_DOTENV=1 e scanner pos-export de segredos" -m "- Adiciona public/og-image.png e meta tags Open Graph/Twitter/SEO na Web" -m "- Adiciona Agente de Demonstracao em 1 clique no estado vazio de characters.tsx" -m "- Adiciona CI no GitHub Actions, remove TEST_READY.md e atualiza README e video promocional"
+```
+
+### 2. Filtros separados no Compêndio, filtro avançado por agente e indicador visual de scroll horizontal:
 
 #### Título:
 `feat(compendium,ui): separa linhas de filtro, adiciona filtro por agente e indicador de scroll horizontal`

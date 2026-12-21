@@ -73,10 +73,13 @@ describe('Integração de Leitura de PDFs e Páginas Referentes no Compêndio', 
     assert.match(res.message, /liberados/i);
   });
 
-  test('3. getEffectivePdfFileBaseUrl: deve garantir URL de base segura (servidor local ou pasta oficial do Google Drive)', () => {
+  test('3. getEffectivePdfFileBaseUrl: deve garantir URL de base segura (servidor local, pasta configurada ou vazio)', () => {
     const effective = getEffectivePdfFileBaseUrl();
-    assert.ok(typeof effective === 'string' && effective.length > 0);
-    assert.ok(effective.startsWith('http://') || effective.startsWith('https://'));
+    assert.ok(typeof effective === 'string');
+    if (effective.length > 0) {
+      assert.ok(effective.startsWith('http://') || effective.startsWith('https://'));
+      assert.ok(!effective.includes('1OL9QXvphFLto'));
+    }
   });
 
   test('4. openPdfDocument: deve executar sem erros e permitir visualização in-app no APK', async () => {

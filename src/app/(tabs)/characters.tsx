@@ -108,6 +108,7 @@ import {
 } from '../../utils/conditionsEffects';
 import { InterludeCalculationResult } from '../../utils/interlude';
 import { encodeAgentShareCode, formatAgentSummary } from '../../utils/agentSharing';
+import { createDemoCharacterSheet } from '../../utils/demoAgent';
 import {
   findUnresolvedCharacterEntityRefs,
   parseFallbackEntityRef,
@@ -818,6 +819,19 @@ export default function CharactersScreen() {
 
     await upsertCharacter(newSheet);
     setActiveCharId(newSheet.id);
+    setActiveTab('geral');
+  };
+
+  const handleLoadDemoAgent = async () => {
+    const combatenteClass = classesList.find((c) =>
+      c.name.toLowerCase().includes('combatente')
+    );
+    const demoSheet = createDemoCharacterSheet({
+      playerName: userProfile?.playerName,
+      classId: combatenteClass?.id || classesList[0]?.id || '',
+    });
+    await upsertCharacter(demoSheet);
+    setActiveCharId(demoSheet.id);
     setActiveTab('geral');
   };
 
@@ -2264,6 +2278,22 @@ export default function CharactersScreen() {
                   </Text>
                   <Text style={styles.emptyActionDesc}>
                     Guia passo a passo pelas regras oficiais: Origem, Classe, Atributos (4 pontos livres), Perícias e Habilidades de 5% NEX.
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  testID="load-demo-agent-btn"
+                  style={[styles.emptyActionCard, { borderColor: '#10B981' }]}
+                  onPress={handleLoadDemoAgent}
+                >
+                  <View style={[styles.emptyActionIconCircle, { backgroundColor: 'rgba(16, 185, 129, 0.16)' }]}>
+                    <Ionicons name="flash-outline" size={24} color="#10B981" />
+                  </View>
+                  <Text style={[styles.emptyActionTitle, { color: '#10B981' }]}>
+                    Explorar Agente de Demonstração
+                  </Text>
+                  <Text style={styles.emptyActionDesc}>
+                    Carregue uma ficha pronta em 1 clique para testar rolagens, combate, inventário, temas e exportação PDF/PNG sem precisar importar PDFs.
                   </Text>
                 </TouchableOpacity>
               </View>

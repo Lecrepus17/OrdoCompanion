@@ -345,6 +345,7 @@ describe('Desktop PC & PWA Support (SOL-MEL-001)', () => {
       fs.writeFileSync(path.join(tmpDist, 'favicon.png'), '');
       fs.writeFileSync(path.join(tmpDist, 'icon-512.png'), '');
       fs.writeFileSync(path.join(tmpDist, 'icon.png'), '');
+      fs.writeFileSync(path.join(tmpDist, 'og-image.png'), '');
       fs.writeFileSync(path.join(tmpDist, 'oauthredirect.html'), '<html></html>');
       fs.writeFileSync(path.join(tmpDist, 'oauthredirect', 'index.html'), '<html></html>');
 
@@ -379,6 +380,23 @@ describe('Desktop PC & PWA Support (SOL-MEL-001)', () => {
 
     const indexHtml = fs.readFileSync(path.join(rootDir, 'public', 'index.html'), 'utf8');
     assert.match(indexHtml, /<meta\s+name="theme-color"/i);
+    assert.match(indexHtml, /<meta\s+name="description"/i);
+    assert.match(indexHtml, /property="og:title"/i);
+    assert.match(indexHtml, /property="og:description"/i);
+    assert.match(indexHtml, /property="og:image"/i);
+    assert.match(indexHtml, /name="twitter:card"/i);
+
+    const plusHtml = fs.readFileSync(path.join(rootDir, 'src', 'app', '+html.tsx'), 'utf8');
+    assert.match(plusHtml, /name="description"/i);
+    assert.match(plusHtml, /property="og:title"/i);
+    assert.match(plusHtml, /property="og:description"/i);
+    assert.match(plusHtml, /property="og:image"/i);
+    assert.match(plusHtml, /name="twitter:card"/i);
+
+    const ogImgPath = path.join(rootDir, 'public', 'og-image.png');
+    assert.ok(fs.existsSync(ogImgPath), 'public/og-image.png deve existir');
+    const ogBuf = fs.readFileSync(ogImgPath);
+    assert.equal(`${ogBuf.readUInt32BE(16)}x${ogBuf.readUInt32BE(20)}`, '1200x630');
   });
 
   it('deve validar todos os assets de identidade visual do Lote 8 (SOL-MEL-011) para Expo, Web/PWA, Android e vídeo', () => {
@@ -446,5 +464,65 @@ describe('Desktop PC & PWA Support (SOL-MEL-001)', () => {
 
     const userProfile = fs.readFileSync(path.join(rootDir, 'src', 'components', 'UserProfileModal.tsx'), 'utf8');
     assert.ok(userProfile.includes("require('../../assets/icon.png')"));
+  });
+
+  it('scripts/build_web_pc.js deve isolar variáveis sensíveis via allowlist + EXPO_NO_DOTENV e detectar segredos em dist/', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { buildExportEnv, scanWebDistForLeakedSecrets } = require('../scripts/build_web_pc.js');
+    const sensitiveKeys = [
+      'EXPO_PUBLIC_DEFAULT_GEMINI_API_KEY',
+      'EXPO_PUBLIC_DEFAULT_GROQ_API_KEY',
+      'EXPO_PUBLIC_MASTER_PASSWORD',
+      'EXPO_PUBLIC_GDRIVE_BOOKS_FOLDER_URL',
+      'EXPO_PUBLIC_SUPPORT_DISCORD_WEBHOOK_URL',
+    ];
+    const saved: Record<string, string | undefined> = {};
+    for (const k of sensitiveKeys) {
+      saved[k] = process.env[k];
+      process.env[k] = 'should-be-stripped';
+    }
+    try {
+      const env = buildExportEnv();
+      assert.equal(env.EXPO_NO_DOTENV, '1');
+      for (const k of sensitiveKeys) {
+        assert.equal(env[k], undefined, `${k} não deve vazar para o export Web`);
+      }
+      assert.ok(env.EXPO_PUBLIC_SUPABASE_URL, 'EXPO_PUBLIC_SUPABASE_URL deve ser preservada');
+      assert.ok(env.EXPO_PUBLIC_SUPPORT_PROXY_URL, 'EXPO_PUBLIC_SUPPORT_PROXY_URL deve ser preservada');
+    } finally {
+      for (const k of sensitiveKeys) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    }
+
+    const tmpDist = fs.mkdtempSync(path.join(os.tmpdir(), 'ordo_scan_test_'));
+    try {
+      const jsDir = path.join(tmpDist, '_expo', 'static', 'js', 'web');
+      fs.mkdirSync(jsDir, { recursive: true });
+      fs.writeFileSync(path.join(tmpDist, 'index.html'), '<html></html>');
+      fs.writeFileSync(
+        path.join(jsDir, 'clean.js'),
+        "const prefix = 'obf:v1:'; export { prefix };"
+      );
+      assert.equal(scanWebDistForLeakedSecrets(tmpDist).ok, true);
+
+      const cases: Array<[string, string]> = [
+        ['obf.js', "const k = 'obf:v1:HxMFQL3x+MhWF2Fj+fzC0AkwBVwmxbLV';"],
+        ['drive.js', "const u = 'https://drive.google.com/drive/folders/1OL9QXvphFLto-dPf';"],
+        ['gemini.js', "const g = 'AIzaSyFakeKeyValue123456789012345';"],
+        ['groq.js', "const q = 'gsk_FakeGroqKeyValue123456789012345';"],
+        ['webhook.js', "const w = 'https://discord.com/api/webhooks/123456789/abcdefghijkl';"],
+      ];
+      for (const [name, code] of cases) {
+        const file = path.join(jsDir, name);
+        fs.writeFileSync(file, code);
+        const res = scanWebDistForLeakedSecrets(tmpDist);
+        assert.equal(res.ok, false, `Scanner deve detectar vazamento em ${name}`);
+        fs.unlinkSync(file);
+      }
+    } finally {
+      fs.rmSync(tmpDist, { recursive: true, force: true });
+    }
   });
 });

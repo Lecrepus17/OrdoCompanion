@@ -9,6 +9,22 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <title>Ordo Companion — Ordem Paranormal RPG</title>
+        <meta name="description" content="Compêndio, fichas automáticas com PDF oficial, armaria tática, mesa virtual (VTT), rolador de dados e IA G.L.I.T.C.H. offline para Ordem Paranormal RPG (Web/PC e Android)." />
+        <link rel="canonical" href="https://ordo-companion.expo.app/" />
+        <meta property="og:type" content="website" />
+        <meta property="og:locale" content="pt_BR" />
+        <meta property="og:site_name" content="Ordo Companion" />
+        <meta property="og:url" content="https://ordo-companion.expo.app/" />
+        <meta property="og:title" content="Ordo Companion — Grimório Tático & Fichas para Ordem Paranormal RPG" />
+        <meta property="og:description" content="Compêndio, fichas automáticas com PDF oficial, armaria tática, mesa virtual (VTT), rolador de dados e IA G.L.I.T.C.H. offline para Ordem Paranormal RPG (Web/PC e Android)." />
+        <meta property="og:image" content="https://ordo-companion.expo.app/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content="Ordo Companion — Compêndio, Fichas Assistidas e G.L.I.T.C.H. (IA)" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="Ordo Companion — Grimório Tático & Fichas para Ordem Paranormal RPG" />
+        <meta name="twitter:description" content="Compêndio, fichas automáticas com PDF oficial, armaria tática, mesa virtual (VTT), rolador de dados e IA G.L.I.T.C.H. offline para Ordem Paranormal RPG." />
+        <meta name="twitter:image" content="https://ordo-companion.expo.app/og-image.png" />
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"

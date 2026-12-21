@@ -198,8 +198,8 @@ describe('Features 11, 12, 13, 14: PDF Viewer Reading Modes & Resilient Fallback
     });
 
     it('4.2 Cenário: Usuário clica em Abrir PDF em livro com driveFileId no Google Drive', () => {
-      const viewUrl = getGoogleDriveFileViewUrl('1OL9QXvphFLto-dPf_test');
-      assert.strictEqual(viewUrl, 'https://drive.google.com/file/d/1OL9QXvphFLto-dPf_test/view');
+      const viewUrl = getGoogleDriveFileViewUrl('mock_drive_file_id_test');
+      assert.strictEqual(viewUrl, 'https://drive.google.com/file/d/mock_drive_file_id_test/view');
       assert.strictEqual(viewUrl.includes('folders'), false);
     });
 

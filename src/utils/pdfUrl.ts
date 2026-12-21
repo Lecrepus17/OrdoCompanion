@@ -53,7 +53,7 @@ export function getMasterGoogleDriveFolderUrl(): string {
   if (envUrl && typeof envUrl === 'string' && envUrl.trim().length > 0) {
     return envUrl.trim();
   }
-  return 'https://drive.google.com/drive/folders/1OL9QXvphFLto-dPf_18METkqWEVLCey_?hl=pt-br';
+  return '';
 }
 
 /**
@@ -287,7 +287,7 @@ export function getEffectivePdfFileBaseUrl(): string {
   if (serverBase) {
     return serverBase;
   }
-  return getMasterGoogleDriveFolderUrl() || 'https://drive.google.com/drive/folders/1OL9QXvphFLto-dPf_18METkqWEVLCey_?hl=pt-br';
+  return getMasterGoogleDriveFolderUrl();
 }
 
 /**

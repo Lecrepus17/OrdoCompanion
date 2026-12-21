@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate:
+    name: Typecheck, Testes e Integridade do Banco
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar tipagem TypeScript
+        run: npm run typecheck
+
+      - name: Executar testes automatizados
+        run: npm run test
+
+      - name: Validar integridade do núcleo do compêndio
+        run: npm run test:db
