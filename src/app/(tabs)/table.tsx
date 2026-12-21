@@ -50,6 +50,7 @@ import {
   getTensionPhase,
   resolveLiveTensionRemainingSeconds,
 } from '../../utils/tensionAudio';
+import { HorizontalScrollView } from '../../components/HorizontalScrollView';
 
 type TableTab = 'party' | 'combat' | 'rolls' | 'scenes';
 
@@ -633,7 +634,7 @@ export default function TableScreen() {
                 Nenhuma ficha criada. Crie um agente na aba "Agentes" para usá-lo na mesa.
               </Text>
             ) : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+              <HorizontalScrollView containerStyle={{ marginBottom: 14 }}>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {characters.map((char) => {
                     const isSelected = selectedCharId === char.id;
@@ -682,7 +683,7 @@ export default function TableScreen() {
                     );
                   })}
                 </View>
-              </ScrollView>
+              </HorizontalScrollView>
             )}
 
             <TouchableOpacity style={styles.primaryBtn} onPress={handleJoinTable}>
@@ -726,7 +727,7 @@ export default function TableScreen() {
             {campaigns.length > 0 && (
               <>
                 <Text style={styles.inputLabel}>Vincular Campanha (Opcional):</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+                <HorizontalScrollView containerStyle={{ marginBottom: 14 }}>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     {campaigns.map((camp) => {
                       const isSel = selectedCampaignId === camp.id;
@@ -748,7 +749,7 @@ export default function TableScreen() {
                       );
                     })}
                   </View>
-                </ScrollView>
+                </HorizontalScrollView>
               </>
             )}
 
@@ -786,11 +787,7 @@ export default function TableScreen() {
         <View style={{ flex: 1 }}>
           {/* Sub-Abas da Mesa */}
           <View style={styles.tabBarContainer}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.tabBar}
-            >
+            <HorizontalScrollView indicatorPaddingHorizontal={14} contentContainerStyle={styles.tabBar}>
               <TouchableOpacity
                 style={[styles.tabItem, activeTab === 'party' && styles.tabItemActive]}
                 onPress={() => setActiveTab('party')}
@@ -862,7 +859,7 @@ export default function TableScreen() {
                   Cena & Pistas
                 </Text>
               </TouchableOpacity>
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
 
           {/* SUB-ABA 1: EQUIPE (PARTY OVERVIEW) */}
@@ -1591,12 +1588,7 @@ export default function TableScreen() {
                 </TouchableOpacity>
 
                 {secretRollMode && isMaster && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={{ maxHeight: 32 }}
-                    testID="vtt-whisper-target-bar"
-                  >
+                  <HorizontalScrollView compact testID="vtt-whisper-target-bar">
                     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                       <TouchableOpacity
                         style={[
@@ -1641,7 +1633,7 @@ export default function TableScreen() {
                           );
                         })}
                     </View>
-                  </ScrollView>
+                  </HorizontalScrollView>
                 )}
 
                 <View style={styles.quickDiceRow}>
@@ -1744,11 +1736,7 @@ export default function TableScreen() {
                   </View>
 
                   <Text style={styles.inputLabel}>Destinatário:</Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={{ marginBottom: 10 }}
-                  >
+                  <HorizontalScrollView compact containerStyle={{ marginBottom: 10 }}>
                     <View style={{ flexDirection: 'row', gap: 6 }}>
                       <TouchableOpacity
                         style={[
@@ -1791,7 +1779,7 @@ export default function TableScreen() {
                           );
                         })}
                     </View>
-                  </ScrollView>
+                  </HorizontalScrollView>
 
                   <TextInput
                     style={styles.textInput}
@@ -1826,7 +1814,7 @@ export default function TableScreen() {
                       <Text style={styles.campaignQuickShareTitle}>
                         Atalho da Campanha ({linkedCampaign.title}):
                       </Text>
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      <HorizontalScrollView compact>
                         <View style={{ flexDirection: 'row', gap: 6 }}>
                           {linkedCampaign.stories.map((sc) => (
                             <TouchableOpacity
@@ -1850,7 +1838,7 @@ export default function TableScreen() {
                             </TouchableOpacity>
                           ))}
                         </View>
-                      </ScrollView>
+                      </HorizontalScrollView>
                     </View>
                   )}
                 </View>
@@ -2304,7 +2292,7 @@ export default function TableScreen() {
                 <Text style={styles.campaignQuickShareTitle}>
                   Importar da Campanha ({linkedCampaign.title}):
                 </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <HorizontalScrollView compact>
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     {linkedCampaign.monsters.map((m) => (
                       <TouchableOpacity
@@ -2330,7 +2318,7 @@ export default function TableScreen() {
                       </TouchableOpacity>
                     ))}
                   </View>
-                </ScrollView>
+                </HorizontalScrollView>
               </View>
             )}
 

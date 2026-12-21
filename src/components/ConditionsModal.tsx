@@ -20,6 +20,7 @@ import {
   TacticalConditionCategory,
   toggleOrEscalateCondition,
 } from '../utils/conditionsEffects';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 export interface ConditionsModalProps {
   visible: boolean;
@@ -157,9 +158,7 @@ export const ConditionsModal: React.FC<ConditionsModalProps> = ({
               ) : null}
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView
               contentContainerStyle={styles.catChipsRow}
             >
               {CATEGORY_FILTERS.map((cat) => {
@@ -177,7 +176,7 @@ export const ConditionsModal: React.FC<ConditionsModalProps> = ({
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
 
           {summary.summaryTags.length > 0 ? (

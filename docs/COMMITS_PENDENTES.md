@@ -6,7 +6,24 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Ocultar poderes já possuídos no NEX assistido + popup interativo de recálculo de atributos:
+### 1. Filtros separados no Compêndio, filtro avançado por agente e indicador visual de scroll horizontal:
+
+#### Título:
+`feat(compendium,ui): separa linhas de filtro, adiciona filtro por agente e indicador de scroll horizontal`
+
+#### Descrição (Body):
+- Separa a 3ª linha de filtros em `src/app/(tabs)/index.tsx` mantendo Elementos Paranormais em linha própria e exibindo Círculos de Ritual / Tipos de Poder em uma 4ª linha contextual dedicada
+- Adiciona filtro por Agente (modos `Tudo do agente` ignorando exclusões globais e `Compatível (Classe/NEX)`), ordenação, execução de ritual e filtros rápidos (`onlyWithDice`, `onlyWithPageRef`) em `src/types/compendium.ts`, `src/utils/compendiumAgentFilter.ts`, `OfflineDataRepository.ts`, `AppContext.tsx` e no modal de Filtros Avançados
+- Cria `src/utils/horizontalScrollMetrics.ts` e `src/components/HorizontalScrollView.tsx` com trilho proporcional e setas clicáveis (tema claro/escuro e sincronização Web/Desktop isolada do Hermes Android) e migra todos os 52 scrolls horizontais do app em 22 arquivos (incluindo barras de ações e abas de `characters.tsx`)
+- Adiciona `tests/horizontalScrollMetrics.test.ts` e `tests/compendiumAdvancedFilters.test.tsx`; validado com `npm run typecheck`, 50/50 testes direcionados e `npm run test:front` (344/344)
+
+#### Comando Git Pronto:
+```bash
+git add src/utils/horizontalScrollMetrics.ts src/components/HorizontalScrollView.tsx src/utils/compendiumAgentFilter.ts src/types/compendium.ts src/repositories/IDataRepository.ts src/repositories/OfflineDataRepository.ts src/context/AppContext.tsx "src/app/(tabs)/index.tsx" "src/app/(tabs)/characters.tsx" "src/app/(tabs)/weapons.tsx" "src/app/(tabs)/master.tsx" "src/app/(tabs)/oracle.tsx" "src/app/(tabs)/table.tsx" "src/app/(tabs)/books.tsx" src/app/entity/editor.tsx src/components/AnnotationToolbar.tsx src/components/AppManualModal.tsx src/components/BookWhatsNewModal.tsx src/components/ConditionsModal.tsx src/components/CreateAgentModal.tsx src/components/ItemEditorModal.tsx src/components/LevelUpModal.tsx src/components/MasterScreenModal.tsx src/components/PdfViewerModal.tsx src/components/ProtectionModal.tsx src/components/RitualCardsBatchPrintModal.tsx src/components/RitualSymbolPickerModal.tsx src/components/ThreatCreatorModal.tsx src/components/WeaponEditorModal.tsx src/components/cardImage/RecordImageExportModal.tsx tests/horizontalScrollMetrics.test.ts tests/compendiumAdvancedFilters.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "feat(compendium,ui): separa linhas de filtro, adiciona filtro por agente e indicador de scroll horizontal" -m "- Separa Elementos Paranormais de Circulos de Ritual e Tipos de Poder em linhas distintas no Compendio" -m "- Adiciona filtro por Agente (modos Tudo do agente e Compativel), ordenacao, execucao e flags rapidas nos Filtros Avancados" -m "- Cria HorizontalScrollView com indicador proporcional e setas clicaveis e migra todos os scrolls horizontais do app" -m "- Adiciona testes unitarios/UI e valida typecheck e npm run test:front (344/344)"
+```
+
+### 2. Ocultar poderes já possuídos no NEX assistido + popup interativo de recálculo de atributos:
 
 #### Título:
 `feat(characters,progression): oculta poderes repetidos no avanco assistido e adiciona popup de recalculo`

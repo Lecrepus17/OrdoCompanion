@@ -50,6 +50,7 @@ import {
   isNativePdfReaderAvailable,
 } from './pdf/NativePdfReader';
 import { resolveNativePdfUri } from '../utils/nativePdfSource';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 export type PdfViewerMode = 'pdf_scroll' | 'pdf_page' | 'pdf_native' | 'text';
 
@@ -2230,9 +2231,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         {/* Faixa rápida de capítulos */}
         {!isMaximized && book.toc && book.toc.length > 0 && !showTocList && !showInBookSearch && (
           <View style={styles.tocStrip}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView compact indicatorPaddingHorizontal={12}
               contentContainerStyle={styles.tocStripScroll}
             >
               {book.toc.map((t, i) => {
@@ -2249,7 +2248,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
         )}
 

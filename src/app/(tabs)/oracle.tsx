@@ -56,6 +56,7 @@ import {
   getSecureItem,
   setSecureItem,
 } from '../../utils/secureStorage';
+import { HorizontalScrollView } from '../../components/HorizontalScrollView';
 
 const QUICK_PROMPTS = [
   'Como funciona teste de atributo e penalidade?',
@@ -856,7 +857,7 @@ export default function OracleScreen() {
 
         {/* ABAS DE CATEGORIA DE PERSONAS */}
         <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 2 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+          <HorizontalScrollView contentContainerStyle={{ gap: 6 }}>
             {ORACLE_CATEGORY_TABS.map((tab) => {
               const isTabActive = personaTab === tab.id;
               return (
@@ -910,14 +911,12 @@ export default function OracleScreen() {
                 Curtas
               </Text>
             </TouchableOpacity>
-          </ScrollView>
+          </HorizontalScrollView>
         </View>
 
         {/* SELETOR RÁPIDO DE PERSONA / AGENTE */}
         <View style={styles.relicSelectorRow}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
+          <HorizontalScrollView indicatorPaddingHorizontal={14}
             contentContainerStyle={styles.relicScrollContent}
           >
             {ALL_PERSONA_OPTIONS
@@ -961,7 +960,7 @@ export default function OracleScreen() {
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+          </HorizontalScrollView>
         </View>
 
         {/* Alternador: Compromisso com a Realidade (Regras) vs Roleplay Livre */}
@@ -1021,9 +1020,7 @@ export default function OracleScreen() {
         {isRoleplayActive && (
           <View style={styles.secondaryPersonaRow} testID="secondary-persona-selector">
             <Text style={[styles.secondaryPersonaLabel, { color: colors.textMuted }]}>2ª:</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView
               contentContainerStyle={{ gap: 6, alignItems: 'center' }}
             >
               <TouchableOpacity
@@ -1080,7 +1077,7 @@ export default function OracleScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
         )}
 

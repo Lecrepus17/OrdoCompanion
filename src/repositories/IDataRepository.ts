@@ -8,6 +8,7 @@ import {
   CharacterSheet,
   CompendiumEntity,
   CompendiumFilters,
+  CompendiumSearchOptions,
   CuratedBookPack,
   CustomCatalogItem,
   CustomWeapon,
@@ -25,7 +26,11 @@ import {
 export interface IDataRepository {
   initialize(): Promise<void>;
   getAllEntities(): CompendiumEntity[];
-  searchEntities(filters: CompendiumFilters, favoriteIds?: Set<string>): CompendiumEntity[];
+  searchEntities(
+    filters: CompendiumFilters,
+    favoriteIds?: Set<string>,
+    options?: CompendiumSearchOptions
+  ): CompendiumEntity[];
   getEntityById(id: string): CompendiumEntity | undefined;
   hasOriginalSeedVersion(id: string): boolean;
 

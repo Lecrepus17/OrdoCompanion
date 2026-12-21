@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeColors, useTheme, useThemedStyles } from '../theme';
 import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 export type MasterScreenSectionId =
   | 'dts'
@@ -444,9 +445,7 @@ export const MasterScreenModal: React.FC<MasterScreenModalProps> = ({
           {/* Chips de Categorias */}
           {!normalizedQuery && (
             <View style={styles.tabsContainer}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
+              <HorizontalScrollView indicatorPaddingHorizontal={14}
                 contentContainerStyle={styles.tabsRow}
               >
                 {MASTER_SCREEN_SECTIONS.map((sec) => {
@@ -475,7 +474,7 @@ export const MasterScreenModal: React.FC<MasterScreenModalProps> = ({
                     </TouchableOpacity>
                   );
                 })}
-              </ScrollView>
+              </HorizontalScrollView>
             </View>
           )}
 

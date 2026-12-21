@@ -24,6 +24,7 @@ import { getRawPdfUrl, getRenderedPdfPageUrl, isPdfServerConfigured, openPdfDocu
 import { sortBooksCanonical } from '../../repositories/OfflineDataRepository';
 import { confirmAction } from '../../utils/alert';
 import { localPdfStorage } from '../../services/pdf/PdfAccessService';
+import { HorizontalScrollView } from '../../components/HorizontalScrollView';
 
 interface BookThemeMeta {
   badge: string;
@@ -466,9 +467,7 @@ export default function BooksScreen() {
                 </View>
 
                 {book.toc && book.toc.length > 0 && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
+                  <HorizontalScrollView
                     contentContainerStyle={styles.tocChipsRow}
                   >
                     {book.toc
@@ -488,7 +487,7 @@ export default function BooksScreen() {
                           </Text>
                         </TouchableOpacity>
                       ))}
-                  </ScrollView>
+                  </HorizontalScrollView>
                 )}
               </View>
             );

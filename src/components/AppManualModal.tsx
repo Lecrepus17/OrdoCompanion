@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeColors, useTheme, useThemedStyles } from '../theme';
 import { MANUAL_SECTIONS, ManualFeatureItem, ManualSection, searchManual } from '../data/manualData';
 import { useWebEscapeClose } from '../utils/webKeyboardShortcuts';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 interface AppManualModalProps {
   visible: boolean;
@@ -159,9 +160,7 @@ export const AppManualModal: React.FC<AppManualModalProps> = ({
 
         {/* Carrossel de Pílulas / Seções */}
         <View style={styles.pillsWrap}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
+          <HorizontalScrollView indicatorPaddingHorizontal={14}
             contentContainerStyle={styles.pillsContent}
           >
             <TouchableOpacity
@@ -205,7 +204,7 @@ export const AppManualModal: React.FC<AppManualModalProps> = ({
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+          </HorizontalScrollView>
         </View>
 
         {/* Conteúdo Principal do Manual */}

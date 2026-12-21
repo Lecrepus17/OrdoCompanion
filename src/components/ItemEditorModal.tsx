@@ -42,6 +42,7 @@ import {
 import { areElementsIncompatible } from '../utils/protections';
 import { BANNED_ITEM_SKILLS } from '../utils/inventorySkills';
 import { OFFICIAL_SKILLS_LIST } from '../utils/progression';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 const ITEM_TYPE_OPTIONS: Array<{
   value: 'geral' | 'vestimenta' | 'utensilio' | 'protecao' | 'escudo';
@@ -653,12 +654,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                 onChangeText={setBaseItemSearch}
               />
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterPillsRow}
-              style={{ maxHeight: 42 }}
-            >
+            <HorizontalScrollView compact containerStyle={{ flexGrow: 0 }} contentContainerStyle={styles.filterPillsRow}>
               <TouchableOpacity
                 style={[styles.filterPill, baseItemFilter === 'all' && styles.filterPillActive]}
                 onPress={() => setBaseItemFilter('all')}
@@ -680,7 +676,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                   </Text>
                 </TouchableOpacity>
               ))}
-            </ScrollView>
+            </HorizontalScrollView>
             <ScrollView contentContainerStyle={styles.pickerListContent} keyboardShouldPersistTaps="handled">
               {filteredBaseItems.map((it) => (
                 <TouchableOpacity
@@ -937,7 +933,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                   <Text style={styles.fieldLabel}>
                     Perícia Principal ({selectedMods.includes('mod_acc_aprimorado') ? '+5 Aprimorado' : '+2 padrão'})
                   </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <HorizontalScrollView compact contentContainerStyle={{ gap: 6 }}>
                     {ELIGIBLE_ITEM_SKILLS.map((sk) => (
                       <TouchableOpacity
                         key={sk}
@@ -954,12 +950,12 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         </Text>
                       </TouchableOpacity>
                     ))}
-                  </ScrollView>
+                  </HorizontalScrollView>
 
                   <Text style={styles.fieldLabel}>
                     Segunda Perícia (Opcional • Função Adicional +{secondaryBonus || '2'})
                   </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <HorizontalScrollView compact contentContainerStyle={{ gap: 6 }}>
                     {ELIGIBLE_ITEM_SKILLS.map((sk) => (
                       <TouchableOpacity
                         key={`sec_${sk}`}
@@ -983,7 +979,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         </Text>
                       </TouchableOpacity>
                     ))}
-                  </ScrollView>
+                  </HorizontalScrollView>
                   {(selectedMods.includes('mod_acc_funcao_adicional') || Boolean(secondarySkill)) && (
                     <View style={styles.smallPillsRow}>
                       {['2', '5'].map((val) => (
@@ -1122,7 +1118,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
               {selectedMods.includes('mod_acc_instrumental') ? (
                 <View style={styles.nestedCard}>
                   <Text style={styles.fieldLabel}>Kit de Perícia Embutido (Instrumental)</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <HorizontalScrollView compact contentContainerStyle={{ gap: 6 }}>
                     {OFFICIAL_SKILLS_LIST.map((sk) => (
                       <TouchableOpacity
                         key={sk.name}
@@ -1141,7 +1137,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         </Text>
                       </TouchableOpacity>
                     ))}
-                  </ScrollView>
+                  </HorizontalScrollView>
                 </View>
               ) : null}
 

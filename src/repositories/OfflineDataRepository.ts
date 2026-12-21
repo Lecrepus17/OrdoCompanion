@@ -9,6 +9,7 @@ import {
   CharacterSheet,
   CompendiumEntity,
   CompendiumFilters,
+  CompendiumSearchOptions,
   CuratedBookPack,
   CustomCatalogItem,
   CustomWeapon,
@@ -35,6 +36,7 @@ import {
   resetRuntimeCompendiumStore,
   unregisterRuntimePackEntities,
 } from '../data/compendiumRuntimeStore';
+import { isEntityCompatibleWithAgent } from '../utils/compendiumAgentFilter';
 
 export const UNLOCKED_BOOKS_STORAGE_KEY = '@ordem_paranormal:unlocked_books_v1';
 
@@ -923,17 +925,25 @@ export class OfflineDataRepository implements IDataRepository {
     );
   }
 
-  searchEntities(filters: CompendiumFilters, favoriteIds?: Set<string>): CompendiumEntity[] {
+  searchEntities(
+    filters: CompendiumFilters,
+    favoriteIds?: Set<string>,
+    options?: CompendiumSearchOptions
+  ): CompendiumEntity[] {
     const all = this.getAllEntities();
     const qNorm = normalizeText(filters.query);
     const qTokens = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
 
+    const hasAgentFilter = Boolean(filters.agentId && filters.agentId !== 'all');
+    const isAgentCompatibleMode = hasAgentFilter && filters.agentFilterMode === 'compatible';
     const hasCategory = filters.category !== 'all';
     const hasBookId = filters.bookId !== 'all';
     const isCustomBook = filters.bookId === 'custom';
     const hasElement = filters.element !== 'all';
     const lowerElement = hasElement ? filters.element.toLowerCase() : '';
     const hasCircle = filters.circle !== 'all';
+    const hasExecution = Boolean(filters.executionFilter && filters.executionFilter !== 'all');
+    const execNorm = hasExecution ? normalizeText(filters.executionFilter!) : '';
     const hasItemCategory = filters.itemCategory !== 'all';
     const hasClasses = Boolean(filters.classes && filters.classes.length > 0);
     const hasExclusions = Boolean(filters.excludedTypes && filters.excludedTypes.length > 0);
@@ -941,9 +951,23 @@ export class OfflineDataRepository implements IDataRepository {
     const hasMaxVd = typeof filters.maxVd === 'number';
     const onlyFavorites = Boolean(filters.onlyFavorites && favoriteIds);
     const onlyCustomOrEdited = Boolean(filters.onlyCustomOrEdited);
+    const onlyWithDice = Boolean(filters.onlyWithDice);
+    const onlyWithPageRef = Boolean(filters.onlyWithPageRef);
     const hasTokens = qTokens.length > 0;
 
     const filtered = all.filter((ent) => {
+      if (hasAgentFilter) {
+        if (isAgentCompatibleMode && options?.agentSheet) {
+          if (!isEntityCompatibleWithAgent(ent, options.agentSheet, options.agentClassName)) {
+            return false;
+          }
+        } else {
+          if (!options?.agentEntityIds?.has(ent.id)) {
+            return false;
+          }
+        }
+      }
+
       if (hasCategory) {
         if (filters.category === 'weapon') {
           if (ent.category !== 'weapon' && !(ent.category === 'item' && Boolean(ent.damage))) {
@@ -972,6 +996,12 @@ export class OfflineDataRepository implements IDataRepository {
         if (ent.circle !== filters.circle) return false;
       }
 
+      if (hasExecution) {
+        if (!ent.execution || !normalizeText(ent.execution).includes(execNorm)) {
+          return false;
+        }
+      }
+
       if (hasItemCategory && (ent.category === 'weapon' || ent.category === 'item')) {
         if (ent.itemCategory !== filters.itemCategory) return false;
       }
@@ -991,7 +1021,8 @@ export class OfflineDataRepository implements IDataRepository {
         if (!matches) return false;
       }
 
-      if (hasExclusions) {
+      // Quando filtrando tudo de um agente (modo 'owned'), não aplicar exclusões globais
+      if (hasExclusions && !(hasAgentFilter && !isAgentCompatibleMode)) {
         if (filters.category === 'all' || filters.category !== ent.category) {
           if (isEntityExcluded(ent, filters.excludedTypes)) return false;
         }
@@ -1013,6 +1044,17 @@ export class OfflineDataRepository implements IDataRepository {
         if (!ent.isCustom && !ent.isEdited) return false;
       }
 
+      if (onlyWithDice) {
+        const hasDice =
+          (Array.isArray(ent.diceFormulas) && ent.diceFormulas.length > 0) ||
+          Boolean(ent.damage && ent.damage.trim().length > 0);
+        if (!hasDice) return false;
+      }
+
+      if (onlyWithPageRef) {
+        if (!(typeof ent.pageNumber === 'number' && ent.pageNumber > 0)) return false;
+      }
+
       if (hasTokens) {
         const searchable = this.getNormalizedSearchText(ent);
         for (let i = 0; i < qTokens.length; i++) {
@@ -1023,8 +1065,42 @@ export class OfflineDataRepository implements IDataRepository {
       return true;
     });
 
+    const applySort = (list: CompendiumEntity[]): CompendiumEntity[] => {
+      const sortBy = filters.sortBy;
+      if (!sortBy || sortBy === 'default') return list;
+      const copy = [...list];
+      copy.sort((a, b) => {
+        if (sortBy === 'name_asc') {
+          return a.name.localeCompare(b.name, 'pt-BR');
+        }
+        if (sortBy === 'name_desc') {
+          return b.name.localeCompare(a.name, 'pt-BR');
+        }
+        if (sortBy === 'circle_asc') {
+          const ca = typeof a.circle === 'number' ? a.circle : 99;
+          const cb = typeof b.circle === 'number' ? b.circle : 99;
+          if (ca !== cb) return ca - cb;
+          return a.name.localeCompare(b.name, 'pt-BR');
+        }
+        if (sortBy === 'vd_asc') {
+          const va = typeof a.vd === 'number' ? a.vd : Number.MAX_SAFE_INTEGER;
+          const vb = typeof b.vd === 'number' ? b.vd : Number.MAX_SAFE_INTEGER;
+          if (va !== vb) return va - vb;
+          return a.name.localeCompare(b.name, 'pt-BR');
+        }
+        if (sortBy === 'vd_desc') {
+          const va = typeof a.vd === 'number' ? a.vd : -1;
+          const vb = typeof b.vd === 'number' ? b.vd : -1;
+          if (va !== vb) return vb - va;
+          return a.name.localeCompare(b.name, 'pt-BR');
+        }
+        return 0;
+      });
+      return copy;
+    };
+
     if (!hasTokens) {
-      return filtered;
+      return applySort(filtered);
     }
 
     const scored = filtered.map((ent, originalIndex) => {
@@ -1102,6 +1178,10 @@ export class OfflineDataRepository implements IDataRepository {
       }
       return a.originalIndex - b.originalIndex;
     });
+
+    if (filters.sortBy && filters.sortBy !== 'default') {
+      return applySort(scored.map((s) => s.ent));
+    }
 
     return scored.map((s) => s.ent);
   }

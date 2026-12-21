@@ -42,6 +42,7 @@ import { DEFAULT_LONG_PRESS_DELAY } from '../types/recordPreview';
 import { confirmAction } from '../utils/alert';
 import { resolveEffectiveCreditLimit } from '../utils/characterEffectiveStats';
 import PrerequisiteAlertModal from './PrerequisiteAlertModal';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 interface CreateAgentModalProps {
   visible: boolean;
@@ -2428,9 +2429,7 @@ export default function CreateAgentModal({
                     />
                   </View>
 
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
+                  <HorizontalScrollView
                     contentContainerStyle={styles.elementFilterRow}
                   >
                     {(['all', 'Sangue', 'Morte', 'Conhecimento', 'Energia', 'Medo'] as const).map((el) => {
@@ -2454,7 +2453,7 @@ export default function CreateAgentModal({
                         </TouchableOpacity>
                       );
                     })}
-                  </ScrollView>
+                  </HorizontalScrollView>
 
                   <TextInput
                     style={styles.searchInput}

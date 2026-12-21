@@ -29,6 +29,7 @@ import {
   ProtectionItem,
   resolveProtectionInventoryEntry,
 } from '../utils/protections';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 export interface EquippedProtectionItemPayload {
   name: string;
@@ -903,9 +904,7 @@ export default function ProtectionModal({
                   <Ionicons name="archive-outline" size={16} color={colors.warning} />
                   <Text style={styles.sectionTitle}>Importar do Depósito ({depotProtections.length})</Text>
                 </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
+                <HorizontalScrollView
                   contentContainerStyle={{ gap: 8, paddingTop: 4 }}
                 >
                   {depotProtections.map((item) => (
@@ -923,7 +922,7 @@ export default function ProtectionModal({
                       </Text>
                     </TouchableOpacity>
                   ))}
-                </ScrollView>
+                </HorizontalScrollView>
               </View>
             )}
 

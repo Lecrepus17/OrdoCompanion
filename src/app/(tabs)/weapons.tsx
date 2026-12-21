@@ -42,6 +42,7 @@ import {
   getCharacterProficiencies,
   checkWeaponProficiency,
 } from '../../utils/proficiencies';
+import { HorizontalScrollView } from '../../components/HorizontalScrollView';
 
 export default function WeaponsScreen() {
   const { colors } = useTheme();
@@ -484,7 +485,7 @@ export default function WeaponsScreen() {
         </View>
 
         {activeSection === 'weapons' ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeFilterRow}>
+          <HorizontalScrollView contentContainerStyle={styles.typeFilterRow}>
             {['all', 'Fogo', 'Corpo a corpo', 'Disparo'].map((t) => (
               <TouchableOpacity
                 key={t}
@@ -496,10 +497,10 @@ export default function WeaponsScreen() {
                 </Text>
               </TouchableOpacity>
             ))}
-          </ScrollView>
+          </HorizontalScrollView>
         ) : (
           <View style={{ gap: 6 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeFilterRow}>
+            <HorizontalScrollView contentContainerStyle={styles.typeFilterRow}>
               <TouchableOpacity
                 style={[styles.typePill, { borderColor: colors.elements.Medo.border, backgroundColor: colors.elements.Medo.bg }]}
                 onPress={() => openNewCatalogItemByType('protecao', 'protecao', 'Nova Proteção')}
@@ -521,8 +522,8 @@ export default function WeaponsScreen() {
               >
                 <Text style={[styles.typePillText, { color: colors.elements.Variável.text }]}>+ Utensílio</Text>
               </TouchableOpacity>
-            </ScrollView>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeFilterRow}>
+            </HorizontalScrollView>
+            <HorizontalScrollView contentContainerStyle={styles.typeFilterRow}>
             {(
               [
                 { value: 'all', label: 'Todos os Itens' },
@@ -550,7 +551,7 @@ export default function WeaponsScreen() {
                 </Text>
               </TouchableOpacity>
             ))}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
         )}
       </View>
@@ -1443,12 +1444,7 @@ export default function WeaponsScreen() {
               ) : null}
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ flexGrow: 0, maxHeight: 42, marginTop: 4 }}
-              contentContainerStyle={styles.typeFilterRow}
-            >
+            <HorizontalScrollView compact containerStyle={{ flexGrow: 0, marginTop: 4 }} contentContainerStyle={styles.typeFilterRow}>
               {(
                 [
                   { value: 'all', label: `Todos (${curatedCompendiumItems.length})` },
@@ -1476,7 +1472,7 @@ export default function WeaponsScreen() {
                   </Text>
                 </TouchableOpacity>
               ))}
-            </ScrollView>
+            </HorizontalScrollView>
 
             <ScrollView style={{ marginTop: 8 }} contentContainerStyle={{ gap: 8, paddingBottom: 12 }} keyboardShouldPersistTaps="handled">
               {filteredCompendiumItems.map((it) => {

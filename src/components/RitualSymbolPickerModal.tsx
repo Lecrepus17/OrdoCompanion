@@ -27,6 +27,7 @@ import {
   resolveOfficialRitualSymbol,
 } from '../utils/officialRitualSymbols';
 import { pickRitualSymbolImage } from '../utils/ritualSymbolImage';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 export interface RitualSymbolPickerModalProps {
   visible: boolean;
@@ -300,9 +301,7 @@ export const RitualSymbolPickerModal: React.FC<RitualSymbolPickerModalProps> = (
               )}
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView compact indicatorPaddingHorizontal={12}
               contentContainerStyle={styles.tabsRow}
             >
               {SECTION_TABS.map((tab) => {
@@ -325,7 +324,7 @@ export const RitualSymbolPickerModal: React.FC<RitualSymbolPickerModalProps> = (
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
 
           {/* Grade de Símbolos */}

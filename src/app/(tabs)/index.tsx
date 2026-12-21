@@ -20,9 +20,11 @@ import { useApp } from '../../context/AppContext';
 import { CATEGORY_LABELS, ThemeColors, useTheme, useThemedStyles } from '../../theme';
 import { BookInfo, CompendiumEntity, EntityCategory, EntityClassFilter, ExcludableType } from '../../types/compendium';
 import { EntityCard } from '../../components/EntityCard';
+import { HorizontalScrollView } from '../../components/HorizontalScrollView';
 import { PdfViewerModal } from '../../components/PdfViewerModal';
 import { ThreatCreatorModal } from '../../components/ThreatCreatorModal';
 import { RitualCardsBatchPrintModal } from '../../components/RitualCardsBatchPrintModal';
+import { collectAgentCompendiumEntityIds } from '../../utils/compendiumAgentFilter';
 
 const CATEGORIES_ORDER: Array<EntityCategory | 'all'> = [
   'all',
@@ -46,6 +48,24 @@ const POWER_TYPE_OPTIONS: Array<{ id: 'all' | 'class' | 'paranormal' | 'general'
   { id: 'class', label: 'Poderes de Classe', icon: 'shield' },
   { id: 'paranormal', label: 'Poderes Paranormais', icon: 'eye' },
   { id: 'general', label: 'Poderes Gerais', icon: 'star' },
+];
+
+const SORT_OPTIONS: Array<{ id: 'default' | 'name_asc' | 'name_desc' | 'circle_asc' | 'vd_asc' | 'vd_desc'; label: string }> = [
+  { id: 'default', label: 'Padrão (Relevância)' },
+  { id: 'name_asc', label: 'Nome (A → Z)' },
+  { id: 'name_desc', label: 'Nome (Z → A)' },
+  { id: 'circle_asc', label: 'Círculo (1º → 4º)' },
+  { id: 'vd_asc', label: 'VD (Menor → Maior)' },
+  { id: 'vd_desc', label: 'VD (Maior → Menor)' },
+];
+
+const EXECUTION_OPTIONS: Array<{ id: string; label: string }> = [
+  { id: 'all', label: 'Todas' },
+  { id: 'padrão', label: 'Padrão' },
+  { id: 'movimento', label: 'Movimento' },
+  { id: 'completa', label: 'Completa' },
+  { id: 'reação', label: 'Reação' },
+  { id: 'livre', label: 'Livre' },
 ];
 
 interface ClassOption {
@@ -178,6 +198,9 @@ export default function CompendiumScreen() {
     toggleFavorite,
     rollFormula,
     createEntity,
+    characters,
+    customWeapons,
+    customItems,
   } = useApp();
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = listingColumns === 2 ? Math.floor((windowWidth - 28 - 10) / 2) : undefined;
@@ -193,6 +216,22 @@ export default function CompendiumScreen() {
   const [pdfModalVisible, setPdfModalVisible] = useState<boolean>(false);
 
   const unlockedBookIdSet = useMemo(() => new Set(books.map((b) => b.id)), [books]);
+
+  const selectedFilterAgent = useMemo(() => {
+    if (!filters.agentId || filters.agentId === 'all') return null;
+    return characters.find((c) => c.id === filters.agentId) || null;
+  }, [characters, filters.agentId]);
+
+  const agentEntityCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of characters) {
+      map.set(
+        c.id,
+        collectAgentCompendiumEntityIds(c, entities, customWeapons, customItems).size
+      );
+    }
+    return map;
+  }, [characters, entities, customWeapons, customItems]);
 
   const filterableBooks = useMemo(
     () => catalogBooks.filter((b) => b.isUnlocked || (b.unlockedEntityCount || 0) > 0),
@@ -393,29 +432,32 @@ export default function CompendiumScreen() {
     filters.category !== 'all' ||
     (Boolean(filters.classes) && filters.classes!.length > 0) ||
     filters.element !== 'all' ||
-    filters.circle !== 'all';
+    filters.circle !== 'all' ||
+    Boolean(filters.powerType && filters.powerType !== 'all');
+
+  const activeAdvancedFiltersCount = [
+    Boolean(filters.agentId && filters.agentId !== 'all'),
+    Boolean(filters.sortBy && filters.sortBy !== 'default'),
+    filters.bookId !== 'all',
+    filters.circle !== 'all',
+    Boolean(filters.executionFilter && filters.executionFilter !== 'all'),
+    filters.itemCategory !== 'all',
+    typeof filters.minVd === 'number' || typeof filters.maxVd === 'number',
+    !isDefaultExclusions,
+    Boolean(filters.onlyFavorites),
+    Boolean(filters.onlyCustomOrEdited),
+    Boolean(filters.onlyWithDice),
+    Boolean(filters.onlyWithPageRef),
+  ].filter(Boolean).length;
 
   const hasModalActiveFilters =
-    filters.bookId !== 'all' ||
-    filters.circle !== 'all' ||
-    filters.itemCategory !== 'all' ||
-    (Boolean(filters.classes) && filters.classes!.length > 0) ||
-    !isDefaultExclusions ||
-    filters.onlyFavorites ||
-    filters.onlyCustomOrEdited ||
-    typeof filters.minVd === 'number' ||
-    typeof filters.maxVd === 'number';
+    activeAdvancedFiltersCount > 0 ||
+    (Boolean(filters.classes) && filters.classes!.length > 0);
 
   const hasActiveFilters =
     filters.query.trim() !== '' ||
     hasActiveDirectFilters ||
-    filters.bookId !== 'all' ||
-    filters.itemCategory !== 'all' ||
-    !isDefaultExclusions ||
-    typeof filters.minVd === 'number' ||
-    typeof filters.maxVd === 'number' ||
-    Boolean(filters.onlyFavorites) ||
-    Boolean(filters.onlyCustomOrEdited);
+    activeAdvancedFiltersCount > 0;
 
   return (
     <View style={styles.container}>
@@ -443,10 +485,15 @@ export default function CompendiumScreen() {
             hasModalActiveFilters && styles.iconBtnActive,
           ]}
           onPress={() => setFilterModalVisible(true)}
+          testID="btn-compendium-advanced-filters"
           accessibilityLabel="Filtros avançados"
         >
-          <Ionicons name="options-outline" size={20} color={colors.text} />
-          {!isDefaultExclusions && excludedCount > 0 && <View style={styles.filterDotBadge} />}
+          <Ionicons name="options-outline" size={20} color={hasModalActiveFilters ? colors.primary : colors.text} />
+          {activeAdvancedFiltersCount > 0 && (
+            <View style={styles.filterCountPillBadge}>
+              <Text style={styles.filterCountPillBadgeText}>{activeAdvancedFiltersCount}</Text>
+            </View>
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -468,12 +515,16 @@ export default function CompendiumScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Seção de Filtros (Chips de Categoria, Classe e Elementos) */}
+      {/* Seção de Filtros (Chips de Categoria, Classe, Elementos e Sub-filtros contextuais) */}
       {!filtersCollapsed && (
         <View style={styles.collapsibleFiltersWrap}>
-          {/* Chips de Categoria */}
+          {/* Linha 1: Chips de Categoria */}
           <View style={styles.chipsSection}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+            <HorizontalScrollView
+              testID="compendium-category-chips"
+              indicatorPaddingHorizontal={14}
+              contentContainerStyle={styles.chipsScroll}
+            >
               {CATEGORIES_ORDER.map((cat) => {
                 const active = filters.category === cat;
                 const info = CATEGORY_LABELS[cat] || CATEGORY_LABELS.all;
@@ -492,12 +543,16 @@ export default function CompendiumScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
 
-          {/* Chips de Classe */}
+          {/* Linha 2: Chips de Classe */}
           <View style={styles.classChipsSection}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+            <HorizontalScrollView
+              testID="compendium-class-chips"
+              indicatorPaddingHorizontal={14}
+              contentContainerStyle={styles.chipsScroll}
+            >
               {CLASS_OPTIONS.map((item) => {
                 const isAll = item.id === 'all';
                 const selectedClasses = filters.classes || [];
@@ -533,39 +588,16 @@ export default function CompendiumScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
 
-          {/* Chips de Elemento Paranormal + Círculo quando Ritual + Tipo de Poder */}
+          {/* Linha 3: Somente Elemento Paranormal */}
           <View style={styles.subChipsSection}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-              {filters.category === 'power' &&
-                POWER_TYPE_OPTIONS.map((opt) => {
-                  const active = (filters.powerType || 'all') === opt.id;
-                  return (
-                    <TouchableOpacity
-                      key={opt.id}
-                      style={[
-                        styles.subChip,
-                        active && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-                      ]}
-                      onPress={() =>
-                        setFilters((prev) => ({ ...prev, powerType: opt.id }))
-                      }
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Ionicons
-                          name={opt.icon as any}
-                          size={12}
-                          color={active ? colors.primary : colors.textMuted}
-                        />
-                        <Text style={[styles.subChipText, active && { color: colors.primary, fontWeight: '800' }]}>
-                          {opt.label}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
+            <HorizontalScrollView
+              testID="compendium-element-chips"
+              indicatorPaddingHorizontal={14}
+              contentContainerStyle={styles.chipsScroll}
+            >
               {ELEMENTS_ORDER.map((el) => {
                 const active = filters.element === el;
                 return (
@@ -583,51 +615,111 @@ export default function CompendiumScreen() {
                   </TouchableOpacity>
                 );
               })}
-
-              {filters.category === 'ritual' && (
-                <>
-                  {[1, 2, 3, 4].map((c) => {
-                    const active = filters.circle === c;
-                    return (
-                      <TouchableOpacity
-                        key={`circle_${c}`}
-                        style={[
-                          styles.subChip,
-                          active && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-                        ]}
-                        onPress={() =>
-                          setFilters((prev) => ({ ...prev, circle: prev.circle === c ? 'all' : c }))
-                        }
-                      >
-                        <Text style={[styles.subChipText, active && { color: colors.primary, fontWeight: '800' }]}>
-                          {c}º Círculo
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  <TouchableOpacity
-                    style={[
-                      styles.subChip,
-                      {
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
-                        backgroundColor: colors.primarySoft,
-                        borderColor: colors.primary,
-                      },
-                    ]}
-                    onPress={() => setRitualBatchPrintVisible(true)}
-                    testID="btn-compendium-print-ritual-cards"
-                  >
-                    <Ionicons name="print-outline" size={12} color={colors.primary} />
-                    <Text style={[styles.subChipText, { color: colors.primary, fontWeight: '800' }]}>
-                      Imprimir Cartas (A4)
-                    </Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
+
+          {/* Linha 4 (separada): Tipo de Poder ou Círculos de Ritual + Impressão A4 */}
+          {filters.category === 'power' && (
+            <View style={styles.contextualSubChipsSection}>
+              <HorizontalScrollView
+                testID="compendium-power-type-chips"
+                indicatorPaddingHorizontal={14}
+                contentContainerStyle={styles.chipsScroll}
+              >
+                {POWER_TYPE_OPTIONS.map((opt) => {
+                  const active = (filters.powerType || 'all') === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[
+                        styles.subChip,
+                        active && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+                      ]}
+                      onPress={() => setFilters((prev) => ({ ...prev, powerType: opt.id }))}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Ionicons
+                          name={opt.icon as any}
+                          size={12}
+                          color={active ? colors.primary : colors.textMuted}
+                        />
+                        <Text style={[styles.subChipText, active && { color: colors.primary, fontWeight: '800' }]}>
+                          {opt.label}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </HorizontalScrollView>
+            </View>
+          )}
+
+          {filters.category === 'ritual' && (
+            <View style={styles.contextualSubChipsSection}>
+              <HorizontalScrollView
+                testID="compendium-ritual-circle-chips"
+                indicatorPaddingHorizontal={14}
+                contentContainerStyle={styles.chipsScroll}
+              >
+                <TouchableOpacity
+                  style={[
+                    styles.subChip,
+                    filters.circle === 'all' && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+                  ]}
+                  onPress={() => setFilters((prev) => ({ ...prev, circle: 'all' }))}
+                >
+                  <Text
+                    style={[
+                      styles.subChipText,
+                      filters.circle === 'all' && { color: colors.primary, fontWeight: '800' },
+                    ]}
+                  >
+                    Todos os Círculos
+                  </Text>
+                </TouchableOpacity>
+
+                {[1, 2, 3, 4].map((c) => {
+                  const active = filters.circle === c;
+                  return (
+                    <TouchableOpacity
+                      key={`circle_${c}`}
+                      style={[
+                        styles.subChip,
+                        active && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+                      ]}
+                      onPress={() =>
+                        setFilters((prev) => ({ ...prev, circle: prev.circle === c ? 'all' : c }))
+                      }
+                    >
+                      <Text style={[styles.subChipText, active && { color: colors.primary, fontWeight: '800' }]}>
+                        {c}º Círculo
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+
+                <TouchableOpacity
+                  style={[
+                    styles.subChip,
+                    {
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      backgroundColor: colors.primarySoft,
+                      borderColor: colors.primary,
+                    },
+                  ]}
+                  onPress={() => setRitualBatchPrintVisible(true)}
+                  testID="btn-compendium-print-ritual-cards"
+                >
+                  <Ionicons name="print-outline" size={12} color={colors.primary} />
+                  <Text style={[styles.subChipText, { color: colors.primary, fontWeight: '800' }]}>
+                    Imprimir Cartas (A4)
+                  </Text>
+                </TouchableOpacity>
+              </HorizontalScrollView>
+            </View>
+          )}
         </View>
       )}
 
@@ -739,12 +831,61 @@ export default function CompendiumScreen() {
         </View>
       </View>
 
+      {/* Banner de Filtro por Agente Ativo */}
+      {selectedFilterAgent && (
+        <View style={styles.activeAgentBanner} testID="compendium-active-agent-banner">
+          <View style={styles.activeAgentBannerLeft}>
+            <Ionicons name="person" size={15} color={colors.primary} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.activeAgentBannerTitle} numberOfLines={1}>
+                Agente: {selectedFilterAgent.name}
+              </Text>
+              <Text style={styles.activeAgentBannerSub} numberOfLines={1}>
+                {filters.agentFilterMode === 'compatible'
+                  ? `Compatível c/ Classe e NEX ${selectedFilterAgent.nex}%`
+                  : `Tudo do agente (${agentEntityCounts.get(selectedFilterAgent.id) ?? 0} registros vinculados)`}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.activeAgentBannerActions}>
+            <TouchableOpacity
+              style={styles.activeAgentModeBtn}
+              onPress={() =>
+                setFilters((prev) => ({
+                  ...prev,
+                  agentFilterMode: prev.agentFilterMode === 'compatible' ? 'owned' : 'compatible',
+                }))
+              }
+            >
+              <Text style={styles.activeAgentModeBtnText}>
+                {filters.agentFilterMode === 'compatible' ? 'Ver só dele' : 'Ver compatíveis'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.activeAgentClearBtn}
+              onPress={() =>
+                setFilters((prev) => ({
+                  ...prev,
+                  agentId: 'all',
+                  agentFilterMode: 'owned',
+                }))
+              }
+              testID="btn-clear-agent-filter"
+              accessibilityLabel="Limpar filtro por agente"
+            >
+              <Ionicons name="close" size={15} color={colors.text} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       {/* Chips de Conteúdos Ocultados Ativos */}
       {!filtersCollapsed &&
+        !selectedFilterAgent &&
         Boolean(filters.excludedTypes && filters.excludedTypes.length > 0) &&
         !isDefaultExclusions && (
           <View style={styles.activeExclusionsBar}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.activeExclusionsScroll}>
+            <HorizontalScrollView compact contentContainerStyle={styles.activeExclusionsScroll}>
               <Text style={styles.activeExclusionsLabel}>Ocultando:</Text>
               {filters.excludedTypes!.map((t) => {
                 const opt = EXCLUDABLE_OPTIONS.find((o) => o.id === t);
@@ -760,7 +901,7 @@ export default function CompendiumScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
         )}
 
@@ -865,7 +1006,126 @@ export default function CompendiumScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalScroll}>
+            <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
+              <Text style={styles.filterGroupLabel}>👤 Filtrar por Agente</Text>
+              <Text style={styles.filterGroupSub}>
+                Mostra tudo vinculado ao agente selecionado (classe, trilha, origem, perícias, poderes, rituais, armas, itens e condições) ou itens compatíveis com sua ficha.
+              </Text>
+              <View style={styles.filterWrapGrid}>
+                <TouchableOpacity
+                  testID="filter-agent-all"
+                  style={[
+                    styles.filterOptionPill,
+                    (!filters.agentId || filters.agentId === 'all') && styles.filterOptionPillActive,
+                  ]}
+                  onPress={() =>
+                    setFilters((p) => ({
+                      ...p,
+                      agentId: 'all',
+                      agentFilterMode: 'owned',
+                    }))
+                  }
+                >
+                  <Text style={styles.filterOptionText}>Todos os registros</Text>
+                </TouchableOpacity>
+
+                {characters.map((char) => {
+                  const active = filters.agentId === char.id;
+                  const count = agentEntityCounts.get(char.id) ?? 0;
+                  return (
+                    <TouchableOpacity
+                      key={`filter_agent_${char.id}`}
+                      testID={`filter-agent-${char.id}`}
+                      style={[
+                        styles.filterOptionPill,
+                        active && styles.filterOptionPillActive,
+                      ]}
+                      onPress={() =>
+                        setFilters((p) => ({
+                          ...p,
+                          agentId: char.id,
+                          agentFilterMode: p.agentFilterMode || 'owned',
+                        }))
+                      }
+                    >
+                      <View style={styles.chipInner}>
+                        <Ionicons
+                          name="person"
+                          size={12}
+                          color={active ? colors.primary : colors.textMuted}
+                          style={{ marginRight: 5 }}
+                        />
+                        <Text
+                          style={[
+                            styles.filterOptionText,
+                            active && { color: colors.primary, fontWeight: '800' },
+                          ]}
+                        >
+                          {char.name}
+                        </Text>
+                        <Text style={styles.filterCountBadgeText}>
+                          (NEX {char.nex}% • {count})
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {characters.length === 0 && (
+                <Text style={[styles.filterGroupSub, { marginTop: 6 }]}>
+                  Nenhum agente criado ainda. Crie um agente na aba Agentes para filtrar tudo da ficha aqui.
+                </Text>
+              )}
+
+              {selectedFilterAgent && (
+                <View style={{ marginTop: 8 }}>
+                  <Text style={styles.filterGroupSub}>Modo do filtro de agente:</Text>
+                  <View style={styles.filterWrapGrid}>
+                    <TouchableOpacity
+                      testID="filter-agent-mode-owned"
+                      style={[
+                        styles.filterOptionPill,
+                        (filters.agentFilterMode || 'owned') === 'owned' && styles.filterOptionPillActive,
+                      ]}
+                      onPress={() => setFilters((p) => ({ ...p, agentFilterMode: 'owned' }))}
+                    >
+                      <Text style={styles.filterOptionText}>Tudo do agente</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      testID="filter-agent-mode-compatible"
+                      style={[
+                        styles.filterOptionPill,
+                        filters.agentFilterMode === 'compatible' && styles.filterOptionPillActive,
+                      ]}
+                      onPress={() => setFilters((p) => ({ ...p, agentFilterMode: 'compatible' }))}
+                    >
+                      <Text style={styles.filterOptionText}>Compatível (Classe/NEX)</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              <Text style={styles.filterGroupLabel}>↕️ Ordenar Resultados</Text>
+              <View style={styles.filterWrapGrid}>
+                {SORT_OPTIONS.map((opt) => {
+                  const active = (filters.sortBy || 'default') === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={`sort_${opt.id}`}
+                      testID={`filter-sort-${opt.id}`}
+                      style={[
+                        styles.filterOptionPill,
+                        active && styles.filterOptionPillActive,
+                      ]}
+                      onPress={() => setFilters((p) => ({ ...p, sortBy: opt.id }))}
+                    >
+                      <Text style={styles.filterOptionText}>{opt.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
               <View style={styles.filterSectionHeaderRow}>
                 <Text style={styles.filterGroupLabel}>🚫 Ocultar da Pesquisa / Visualização</Text>
                 {Boolean(filters.excludedTypes && filters.excludedTypes.length > 0) && (
@@ -877,7 +1137,9 @@ export default function CompendiumScreen() {
                 )}
               </View>
               <Text style={styles.filterGroupSub}>
-                Toque nos tipos de conteúdo que não deseja listar nos resultados:
+                {selectedFilterAgent && (filters.agentFilterMode || 'owned') === 'owned'
+                  ? 'No modo "Tudo do agente", todas as categorias do agente selecionado são exibidas integralmente.'
+                  : 'Toque nos tipos de conteúdo que não deseja listar nos resultados:'}
               </Text>
               <View style={styles.filterWrapGrid}>
                 {excludableOptionsWithCounts.map((opt) => {
@@ -918,6 +1180,24 @@ export default function CompendiumScreen() {
                     </TouchableOpacity>
                   );
                 })}
+              </View>
+
+              <Text style={styles.filterGroupLabel}>✨ Elemento Paranormal</Text>
+              <View style={styles.filterWrapGrid}>
+                {ELEMENTS_ORDER.map((el) => (
+                  <TouchableOpacity
+                    key={`modal_el_${el}`}
+                    style={[
+                      styles.filterOptionPill,
+                      filters.element === el && styles.filterOptionPillActive,
+                    ]}
+                    onPress={() => setFilters((p) => ({ ...p, element: el }))}
+                  >
+                    <Text style={styles.filterOptionText}>
+                      {el === 'all' ? 'Todos' : el}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
 
               <Text style={styles.filterGroupLabel}>Classe (Múltipla Seleção)</Text>
@@ -1007,6 +1287,26 @@ export default function CompendiumScreen() {
                 ))}
               </View>
 
+              <Text style={styles.filterGroupLabel}>Execução (Rituais)</Text>
+              <View style={styles.filterWrapGrid}>
+                {EXECUTION_OPTIONS.map((exec) => {
+                  const active = (filters.executionFilter || 'all') === exec.id;
+                  return (
+                    <TouchableOpacity
+                      key={`exec_${exec.id}`}
+                      testID={`filter-exec-${exec.id}`}
+                      style={[
+                        styles.filterOptionPill,
+                        active && styles.filterOptionPillActive,
+                      ]}
+                      onPress={() => setFilters((p) => ({ ...p, executionFilter: exec.id }))}
+                    >
+                      <Text style={styles.filterOptionText}>{exec.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
               <Text style={styles.filterGroupLabel}>Categoria de Equipamento / Arma</Text>
               <View style={styles.filterWrapGrid}>
                 {['all', '0', 'I', 'II', 'III', 'IV'].map((cat) => (
@@ -1081,6 +1381,38 @@ export default function CompendiumScreen() {
                   }
                 >
                   <Text style={styles.filterOptionText}>Apenas Criados / Editados</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  testID="filter-quick-dice"
+                  style={[
+                    styles.filterOptionPill,
+                    filters.onlyWithDice && styles.filterOptionPillActive,
+                  ]}
+                  onPress={() =>
+                    setFilters((p) => ({
+                      ...p,
+                      onlyWithDice: !p.onlyWithDice,
+                    }))
+                  }
+                >
+                  <Text style={styles.filterOptionText}>Com Rolagem de Dados</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  testID="filter-quick-pageref"
+                  style={[
+                    styles.filterOptionPill,
+                    filters.onlyWithPageRef && styles.filterOptionPillActive,
+                  ]}
+                  onPress={() =>
+                    setFilters((p) => ({
+                      ...p,
+                      onlyWithPageRef: !p.onlyWithPageRef,
+                    }))
+                  }
+                >
+                  <Text style={styles.filterOptionText}>Com Página no Livro</Text>
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -1211,6 +1543,86 @@ const createStyles = (colors: ThemeColors) =>
     },
     subChipsSection: {
       paddingBottom: 6,
+    },
+    contextualSubChipsSection: {
+      paddingBottom: 6,
+    },
+    filterCountPillBadge: {
+      position: 'absolute',
+      top: 4,
+      right: 4,
+      minWidth: 16,
+      height: 16,
+      paddingHorizontal: 4,
+      borderRadius: 8,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: colors.surface,
+    },
+    filterCountPillBadgeText: {
+      color: '#FFF',
+      fontSize: 9,
+      fontWeight: '800',
+    },
+    activeAgentBanner: {
+      marginHorizontal: 14,
+      marginBottom: 8,
+      paddingHorizontal: 11,
+      paddingVertical: 8,
+      borderRadius: 10,
+      backgroundColor: colors.primarySoft,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    activeAgentBannerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flex: 1,
+      minWidth: 0,
+    },
+    activeAgentBannerTitle: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    activeAgentBannerSub: {
+      color: colors.textSecondary,
+      fontSize: 11,
+    },
+    activeAgentBannerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    activeAgentModeBtn: {
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+      borderRadius: 8,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    activeAgentModeBtnText: {
+      color: colors.primary,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    activeAgentClearBtn: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     chipInner: {
       flexDirection: 'row',
@@ -1462,7 +1874,10 @@ const createStyles = (colors: ThemeColors) =>
       borderTopRightRadius: 22,
       borderTopWidth: 1,
       borderColor: colors.border,
-      maxHeight: '82%',
+      maxHeight: '86%',
+      maxWidth: 640,
+      width: '100%',
+      alignSelf: 'center',
       padding: 18,
     },
     modalHeader: {

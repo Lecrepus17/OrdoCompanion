@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { AnnotationToolType } from '../types/annotations';
 import { ThemeColors, useTheme } from '../theme';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 export interface AnnotationToolbarProps {
   currentTool: AnnotationToolType;
@@ -115,9 +116,7 @@ export const AnnotationToolbar: React.FC<AnnotationToolbarProps> = ({
         </View>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
+      <HorizontalScrollView compact
         contentContainerStyle={styles.controlsScroll}
       >
         {/* Seletor de Ferramenta */}
@@ -261,7 +260,7 @@ export const AnnotationToolbar: React.FC<AnnotationToolbarProps> = ({
             })}
           </View>
         )}
-      </ScrollView>
+      </HorizontalScrollView>
     </View>
   );
 };

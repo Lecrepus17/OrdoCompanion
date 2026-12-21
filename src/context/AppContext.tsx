@@ -13,6 +13,7 @@ import {
   CharacterSheet,
   CompendiumEntity,
   CompendiumFilters,
+  CompendiumSearchOptions,
   CustomCatalogItem,
   CustomWeapon,
   DEFAULT_USER_PROFILE,
@@ -24,6 +25,7 @@ import {
   WeaponAttackContext,
 } from '../types/compendium';
 import { defaultRepository } from '../repositories/OfflineDataRepository';
+import { collectAgentCompendiumEntityIds } from '../utils/compendiumAgentFilter';
 import {
   normalizeCriticalDamageMode,
   rollDiceFormula,
@@ -376,6 +378,12 @@ const DEFAULT_FILTERS: CompendiumFilters = {
   excludedTypes: ['rules', 'missionStories'],
   onlyFavorites: false,
   onlyCustomOrEdited: false,
+  agentId: 'all',
+  agentFilterMode: 'owned',
+  sortBy: 'default',
+  executionFilter: 'all',
+  onlyWithDice: false,
+  onlyWithPageRef: false,
 };
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -583,10 +591,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return defaultRepository.getAllCatalogBooks();
   }, [ready, versionTick]);
 
+  const searchOptions = useMemo<CompendiumSearchOptions | undefined>(() => {
+    if (!ready || !filters.agentId || filters.agentId === 'all') {
+      return undefined;
+    }
+    const agent = characters.find((c) => c.id === filters.agentId);
+    if (!agent) {
+      return { agentEntityIds: new Set<string>() };
+    }
+    const agentEntityIds = collectAgentCompendiumEntityIds(
+      agent,
+      entities,
+      customWeapons,
+      customItems
+    );
+    const agentClassName = entities.find((e) => e.id === agent.classId)?.name || agent.classId;
+    return {
+      agentEntityIds,
+      agentSheet: agent,
+      agentClassName,
+    };
+  }, [ready, filters.agentId, characters, entities, customWeapons, customItems]);
+
   const filteredEntities = useMemo(() => {
     if (!ready) return [];
-    return defaultRepository.searchEntities(filters, favoriteIds);
-  }, [ready, filters, favoriteIds, versionTick]);
+    return defaultRepository.searchEntities(filters, favoriteIds, searchOptions);
+  }, [ready, filters, favoriteIds, searchOptions, versionTick]);
 
   const resetFilters = useCallback(() => setFilters(DEFAULT_FILTERS), []);
 

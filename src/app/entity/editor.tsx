@@ -30,6 +30,7 @@ import {
   isValidRitualSymbolValue,
   resolveOfficialRitualSymbol,
 } from '../../utils/officialRitualSymbols';
+import { HorizontalScrollView } from '../../components/HorizontalScrollView';
 
 const EDITABLE_CATEGORIES: EntityCategory[] = [
   'ritual',
@@ -297,7 +298,7 @@ export default function EntityEditorScreen() {
       </View>
 
       <Text style={styles.label}>Categoria</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
+      <HorizontalScrollView contentContainerStyle={styles.pillsRow}>
         {EDITABLE_CATEGORIES.map((cat) => {
           const active = category === cat;
           return (
@@ -317,7 +318,7 @@ export default function EntityEditorScreen() {
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </HorizontalScrollView>
 
       <Text style={styles.label}>Nome *</Text>
       <TextInput
@@ -351,7 +352,7 @@ export default function EntityEditorScreen() {
       </View>
 
       <Text style={styles.label}>Elemento Paranormal</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
+      <HorizontalScrollView contentContainerStyle={styles.pillsRow}>
         {ELEMENTS.map((el) => {
           const active = element === el;
           return (
@@ -364,7 +365,7 @@ export default function EntityEditorScreen() {
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </HorizontalScrollView>
 
       {/* Campos específicos de Ritual */}
       {category === 'ritual' && (

@@ -34,6 +34,7 @@ import {
   OFFICIAL_WEAPON_MODS_MAP,
   sanitizeWeaponModifications,
 } from '../utils/weapons';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 const WEAPON_TYPES: WeaponType[] = ['Fogo', 'Corpo a corpo', 'Disparo'];
 
@@ -744,7 +745,7 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
                 </View>
 
                 <Text style={[styles.fieldLabel, { marginTop: 10 }]}>Tipo de Munição Utilizada</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ammoTypeScroll}>
+                <HorizontalScrollView contentContainerStyle={styles.ammoTypeScroll}>
                   {DEFAULT_AMMO_TYPES.filter((at) => at.name !== 'Nenhuma').map((at) => {
                     const isSelected = ammoType === at.name;
                     return (
@@ -764,7 +765,7 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
                       </TouchableOpacity>
                     );
                   })}
-                </ScrollView>
+                </HorizontalScrollView>
 
                 <View style={[styles.row, { marginTop: 10 }]}>
                   <View style={{ flex: 1 }}>
@@ -859,7 +860,7 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
                 Toque para adicionar melhorias oficiais. Note a diferenciação: modificações de arma aumentam a <Text style={{ fontWeight: '700', color: '#10B981' }}>Categoria da Arma</Text>, e modificações de balas aumentam a <Text style={{ fontWeight: '700', color: '#F59E0B' }}>Categoria das Balas</Text>.
               </Text>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modFilterRow}>
+              <HorizontalScrollView contentContainerStyle={styles.modFilterRow}>
                 {[
                   { id: 'all', label: 'Todas as Melhorias' },
                   { id: 'weapon', label: '🔫 Modificações de Arma' },
@@ -879,7 +880,7 @@ export const WeaponEditorModal: React.FC<WeaponEditorModalProps> = ({
                     </TouchableOpacity>
                   );
                 })}
-              </ScrollView>
+              </HorizontalScrollView>
 
               <TouchableOpacity
                 style={[styles.compatibleTogglePill, onlyCompatibleFilter && styles.compatibleTogglePillActive]}

@@ -23,6 +23,7 @@ import {
   ThreatAttackAction,
 } from '../types/compendium';
 import { showAlert } from '../utils/alert';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 export const THREAT_VD_PRESETS = [20, 40, 60, 80, 100, 140, 180, 220, 260, 300, 340, 380, 400] as const;
 
@@ -671,9 +672,7 @@ export function ThreatCreatorModal({
                 <Text style={styles.autoBalanceBtnText}>Balancear p/ VD {vdText || '20'}</Text>
               </TouchableOpacity>
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView
               contentContainerStyle={styles.pillsRow}
             >
               {THREAT_VD_PRESETS.map((presetVd) => {
@@ -691,7 +690,7 @@ export function ThreatCreatorModal({
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
 
           {/* Identidade & Elementos */}
@@ -757,9 +756,7 @@ export function ThreatCreatorModal({
             </View>
 
             <Text style={styles.fieldLabel}>Tamanho</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView
               contentContainerStyle={styles.pillsRow}
             >
               {THREAT_SIZES.map((sz) => (
@@ -773,7 +770,7 @@ export function ThreatCreatorModal({
                   </Text>
                 </TouchableOpacity>
               ))}
-            </ScrollView>
+            </HorizontalScrollView>
 
             <Text style={styles.fieldLabel}>Elemento Principal</Text>
             <View style={styles.wrapPills}>
@@ -995,9 +992,7 @@ export function ThreatCreatorModal({
                 testID="input-threat-attack-name"
               />
               <Text style={styles.fieldLabel}>Ação do Ataque</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
+              <HorizontalScrollView
                 contentContainerStyle={styles.pillsRow}
               >
                 {ATTACK_ACTION_TYPES.map((tp) => (
@@ -1011,7 +1006,7 @@ export function ThreatCreatorModal({
                     </Text>
                   </TouchableOpacity>
                 ))}
-              </ScrollView>
+              </HorizontalScrollView>
 
               <View style={styles.row3}>
                 <View style={{ flex: 1 }}>
@@ -1135,9 +1130,7 @@ export function ThreatCreatorModal({
               />
 
               <Text style={styles.fieldLabel}>Tipo de Ação</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
+              <HorizontalScrollView
                 contentContainerStyle={styles.pillsRow}
               >
                 {ABILITY_ACTION_TYPES.map((act) => (
@@ -1151,7 +1144,7 @@ export function ThreatCreatorModal({
                     </Text>
                   </TouchableOpacity>
                 ))}
-              </ScrollView>
+              </HorizontalScrollView>
 
               <View style={styles.row2}>
                 <View style={{ flex: 1 }}>

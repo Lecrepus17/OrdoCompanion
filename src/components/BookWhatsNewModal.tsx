@@ -21,6 +21,7 @@ import {
   buildBookWhatsNewReport,
   formatPtNumber,
 } from '../utils/bookWhatsNew';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 type ActiveFilter = 'all' | 'missions' | 'mechanics' | BookWhatsNewSectionKey;
 
@@ -241,9 +242,7 @@ export const BookWhatsNewContent: React.FC<BookWhatsNewContentProps> = ({
               )}
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView
               contentContainerStyle={styles.filterChipsRow}
             >
               <TouchableOpacity
@@ -314,7 +313,7 @@ export const BookWhatsNewContent: React.FC<BookWhatsNewContentProps> = ({
                   </Text>
                 </TouchableOpacity>
               ))}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
         )}
 

@@ -292,6 +292,18 @@ export interface CompendiumFilters {
   maxVd?: number;
   onlyFavorites?: boolean;
   onlyCustomOrEdited?: boolean;
+  agentId?: string | 'all';
+  agentFilterMode?: 'owned' | 'compatible';
+  sortBy?: 'default' | 'name_asc' | 'name_desc' | 'circle_asc' | 'vd_asc' | 'vd_desc';
+  executionFilter?: string | 'all';
+  onlyWithDice?: boolean;
+  onlyWithPageRef?: boolean;
+}
+
+export interface CompendiumSearchOptions {
+  agentEntityIds?: Set<string>;
+  agentSheet?: CharacterSheet;
+  agentClassName?: string;
 }
 
 export interface SavedList {

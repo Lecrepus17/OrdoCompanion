@@ -35,6 +35,7 @@ import { pickRitualSymbolImage } from '../../utils/ritualSymbolImage';
 import { resolveElementSymbolUri } from '../../utils/officialRitualSymbols';
 import { RitualCardsBatchPrintModal } from '../RitualCardsBatchPrintModal';
 import { RitualSymbolPickerModal } from '../RitualSymbolPickerModal';
+import { HorizontalScrollView } from '../HorizontalScrollView';
 
 export interface RecordImageExportModalProps {
   visible: boolean;
@@ -322,9 +323,7 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
             >
               ESTILO &amp; FUNDO DA IMAGEM:
             </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView
               contentContainerStyle={styles.themeScroll}
             >
               {allThemes.map((th) => {
@@ -381,12 +380,10 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
 
             {/* Controles extras de Carta de Ritual, Imagem Personalizada e Lote A4 */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView
               contentContainerStyle={styles.ritualOptionsRow}
             >
               {isRitual && (
@@ -573,7 +570,7 @@ export const RecordImageExportModal: React.FC<RecordImageExportModalProps> = ({
                   </Text>
                 </TouchableOpacity>
               )}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
 
           {/* 3. Área de Pré-Visualização do Cartão */}

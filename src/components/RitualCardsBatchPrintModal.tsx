@@ -38,6 +38,7 @@ import {
   resolveOfficialRitualSymbol,
 } from '../utils/officialRitualSymbols';
 import { RitualSymbolPickerModal } from './RitualSymbolPickerModal';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 export interface RitualCardsBatchPrintModalProps {
   visible: boolean;
@@ -356,9 +357,7 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
 
     return (
       <View style={styles.a4StackBar} testID="a4-stack-live-indicator">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
+        <HorizontalScrollView
           contentContainerStyle={styles.a4PagesChipsRow}
         >
           {pagination.pages.map((pageSlots, idx) => {
@@ -396,7 +395,7 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
               </View>
             );
           })}
-        </ScrollView>
+        </HorizontalScrollView>
       </View>
     );
   };
@@ -606,9 +605,7 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
 
           {/* Barra de Configuração de Página A4 */}
           <View style={styles.configPanel}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollView
               contentContainerStyle={styles.configRowScroll}
             >
               {(['2x2', '2x3', '3x3'] as RitualA4GridLayout[]).map((gKey) => {
@@ -694,7 +691,7 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
                   Guias de Corte
                 </Text>
               </TouchableOpacity>
-            </ScrollView>
+            </HorizontalScrollView>
 
             {/* Indicador visual ao vivo das folhas A4 sendo preenchidas */}
             {renderA4PagesStrip()}
@@ -743,9 +740,7 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
 
               {/* Filtros Rápidos de Escopo, Elemento e Círculo */}
               <View style={styles.filtersCompactWrap}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
+                <HorizontalScrollView
                   contentContainerStyle={styles.filterChipsScroll}
                 >
                   {(
@@ -811,7 +806,7 @@ export const RitualCardsBatchPrintModal: React.FC<RitualCardsBatchPrintModalProp
                       </TouchableOpacity>
                     );
                   })}
-                </ScrollView>
+                </HorizontalScrollView>
               </View>
 
               <FlatList

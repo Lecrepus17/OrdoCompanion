@@ -113,6 +113,7 @@ import {
   parseFallbackEntityRef,
 } from '../../utils/pendingPackEntities';
 import { shouldCloseScreenOnPopState } from '../../utils/webHistoryGuard';
+import { HorizontalScrollView } from '../../components/HorizontalScrollView';
 import {
   OFFICIAL_SKILLS_LIST,
   SkillDefinition,
@@ -2525,12 +2526,7 @@ export default function CharactersScreen() {
           <Text style={styles.backBtnText}>Todas as Fichas</Text>
         </TouchableOpacity>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.topBarActionsScroll}
-          contentContainerStyle={styles.topBarRightActions}
-        >
+        <HorizontalScrollView compact testID="character-topbar-actions-scroll" containerStyle={styles.topBarActionsScroll} contentContainerStyle={styles.topBarRightActions}>
           <TouchableOpacity
             style={[
               styles.recalcBtn,
@@ -2601,12 +2597,12 @@ export default function CharactersScreen() {
             <Ionicons name="calculator-outline" size={16} color="#FCA5A5" />
             <Text style={styles.recalcBtnText}>Recalcular Status</Text>
           </TouchableOpacity>
-        </ScrollView>
+        </HorizontalScrollView>
       </View>
 
       {/* Sub navigation bar for sections */}
       <View style={styles.tabNavWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabNavContent}>
+        <HorizontalScrollView testID="character-tabs-scroll" indicatorPaddingHorizontal={14} contentContainerStyle={styles.tabNavContent}>
           {[
             { id: 'geral', label: 'Geral & Status', icon: 'person' },
             { id: 'ataques', label: `Ataques (${activeChar.attacks?.length || 0})`, icon: 'flash' },
@@ -2633,7 +2629,7 @@ export default function CharactersScreen() {
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
+        </HorizontalScrollView>
       </View>
 
       <ScrollView contentContainerStyle={[styles.sheetScroll, { paddingBottom: 100 + bottomInset }]}>
@@ -2928,7 +2924,7 @@ export default function CharactersScreen() {
               {/* Patente & Afinidade */}
               <View style={{ marginTop: 10 }}>
                 <Text style={styles.fieldLabel}>Patente (Define Limite de Itens)</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 4 }}>
+                <HorizontalScrollView compact contentContainerStyle={{ gap: 6, marginTop: 4 }}>
                   {RANKS.map((rk) => {
                     const active = activeChar.rank === rk;
                     return (
@@ -2941,12 +2937,12 @@ export default function CharactersScreen() {
                       </TouchableOpacity>
                     );
                   })}
-                </ScrollView>
+                </HorizontalScrollView>
               </View>
 
               <View style={{ marginTop: 10 }}>
                 <Text style={styles.fieldLabel}>Afinidade Paranormal</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 4 }}>
+                <HorizontalScrollView compact contentContainerStyle={{ gap: 6, marginTop: 4 }}>
                   {AFFINITIES.map((aff) => {
                     const active = (activeChar.affinity || 'Nenhum') === aff;
                     return (
@@ -2959,7 +2955,7 @@ export default function CharactersScreen() {
                       </TouchableOpacity>
                     );
                   })}
-                </ScrollView>
+                </HorizontalScrollView>
               </View>
 
               {/* Origem, Classe e Trilha */}
@@ -8310,17 +8306,7 @@ export default function CharactersScreen() {
           />
 
           {pickerModalType === 'add_item_compendium' && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ flexGrow: 0, height: 46 }}
-              contentContainerStyle={{
-                gap: 6,
-                paddingHorizontal: 14,
-                paddingVertical: 4,
-                alignItems: 'center',
-              }}
-            >
+            <HorizontalScrollView indicatorPaddingHorizontal={14} containerStyle={{ flexGrow: 0, paddingVertical: 2 }} contentContainerStyle={{ gap: 6, paddingHorizontal: 14, paddingVertical: 4, alignItems: 'center' }}>
               {(
                 [
                   { id: 'all', label: `Todos (${curatedCompendiumItems.length})` },
@@ -8346,21 +8332,11 @@ export default function CharactersScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           )}
 
           {pickerModalType === 'link_compendium' && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ flexGrow: 0, height: 46 }}
-              contentContainerStyle={{
-                gap: 6,
-                paddingHorizontal: 14,
-                paddingVertical: 4,
-                alignItems: 'center',
-              }}
-            >
+            <HorizontalScrollView indicatorPaddingHorizontal={14} containerStyle={{ flexGrow: 0, paddingVertical: 2 }} contentContainerStyle={{ gap: 6, paddingHorizontal: 14, paddingVertical: 4, alignItems: 'center' }}>
               {[
                 { id: 'all', label: 'Todos' },
                 { id: 'class_powers', label: 'Poderes de Classe' },
@@ -8385,7 +8361,7 @@ export default function CharactersScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           )}
 
           <ScrollView
@@ -9390,6 +9366,7 @@ export const createStyles = (colors: ThemeColors) =>
     fontSize: 13,
   },
   topBarActionsScroll: {
+    minWidth: 0,
     flexShrink: 1,
     flexGrow: 0,
   },

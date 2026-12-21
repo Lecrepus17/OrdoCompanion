@@ -45,6 +45,7 @@ import {
   buildEncounterMonstersFromCampaign,
   calculateEncounterBalance,
 } from '../../utils/encounterBalancer';
+import { HorizontalScrollView } from '../../components/HorizontalScrollView';
 
 type MasterSubTab = 'stories' | 'monsters' | 'agents' | 'combat';
 
@@ -785,11 +786,7 @@ export default function MasterScreen() {
 
         {/* Scroll Horizontal de Campanhas */}
         {campaigns.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.campaignsPillsScroll}
-          >
+          <HorizontalScrollView indicatorPaddingHorizontal={14} contentContainerStyle={styles.campaignsPillsScroll}>
             {campaigns.map((camp) => {
               const isSelected = camp.id === (activeCampaign?.id || '');
               return (
@@ -809,7 +806,7 @@ export default function MasterScreen() {
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+          </HorizontalScrollView>
         )}
       </View>
 
@@ -855,22 +852,7 @@ export default function MasterScreen() {
           </View>
 
           {/* Barra Compacta de Ferramentas de Sessão (Lote 7) */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{
-              flexGrow: 0,
-              backgroundColor: colors.surface,
-              borderBottomWidth: 1,
-              borderColor: colors.border,
-            }}
-            contentContainerStyle={{
-              paddingHorizontal: 14,
-              paddingVertical: 7,
-              gap: 8,
-              alignItems: 'center',
-            }}
-          >
+          <HorizontalScrollView indicatorPaddingHorizontal={14} containerStyle={{ flexGrow: 0, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.border, paddingBottom: 4 }} contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 7, gap: 8, alignItems: 'center' }}>
             <TouchableOpacity
               style={[
                 styles.actionPillBtn,
@@ -929,15 +911,11 @@ export default function MasterScreen() {
                   : ''}
               </Text>
             </TouchableOpacity>
-          </ScrollView>
+          </HorizontalScrollView>
 
           {/* Sub Navigation Bar */}
           <View style={styles.subTabsContainer}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.subTabsRow}
-            >
+            <HorizontalScrollView indicatorPaddingHorizontal={14} contentContainerStyle={styles.subTabsRow}>
               {[
                 { id: 'stories' as const, label: 'História & Cenas', icon: 'book-outline', badge: activeCampaign.stories?.length || 0 },
                 { id: 'monsters' as const, label: 'Ameaças & Monstros', icon: 'skull-outline', badge: activeCampaign.monsters?.length || 0 },
@@ -966,7 +944,7 @@ export default function MasterScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollView>
           </View>
 
           {/* Sub-Aba 1: História & Cenas */}

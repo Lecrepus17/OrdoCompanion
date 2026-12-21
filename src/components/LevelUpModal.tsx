@@ -60,6 +60,7 @@ import { summarizeAbility } from '../utils/abilitySummarizer';
 import { inferAbilityCostFromText } from '../utils/abilityCost';
 import { confirmAction } from '../utils/alert';
 import PrerequisiteAlertModal from './PrerequisiteAlertModal';
+import { HorizontalScrollView } from './HorizontalScrollView';
 
 interface LevelUpModalProps {
   visible: boolean;
@@ -1659,9 +1660,7 @@ export default function LevelUpModal({
         <Text style={styles.sectionSubtitle}>{opts.subtitle}</Text>
 
         {/* Pílulas horizontais de filtro por Elemento */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
+        <HorizontalScrollView
           contentContainerStyle={styles.powerTabsRow}
         >
           {(['Todos', 'Sangue', 'Morte', 'Conhecimento', 'Energia', 'Medo'] as const).map((el) => {
@@ -1681,7 +1680,7 @@ export default function LevelUpModal({
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
+        </HorizontalScrollView>
 
         <TextInput
           style={styles.searchInput}
@@ -3447,7 +3446,7 @@ export default function LevelUpModal({
               </Text>
 
               {/* Segmented Category Filter Tabs */}
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.powerTabsRow}>
+              <HorizontalScrollView contentContainerStyle={styles.powerTabsRow}>
                 <TouchableOpacity
                   style={[styles.powerTabBtn, powerCategoryTab === 'all' && styles.powerTabBtnActive]}
                   onPress={() => setPowerCategoryTab('all')}
@@ -3485,7 +3484,7 @@ export default function LevelUpModal({
                     Gerais ({generalPowersCount})
                   </Text>
                 </TouchableOpacity>
-              </ScrollView>
+              </HorizontalScrollView>
 
               <TextInput
                 style={styles.searchInput}
