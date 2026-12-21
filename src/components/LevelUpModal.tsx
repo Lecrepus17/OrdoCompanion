@@ -30,6 +30,7 @@ import {
   applyCanonicalSkillGrant,
   calculateCharacterVitals,
   calculateStatIncreases,
+  characterAlreadyHasPower,
   checkPrerequisite,
   checkRitualPrerequisites,
   detectVitalsModifiers,
@@ -442,38 +443,62 @@ export default function LevelUpModal({
     p.id === 'power__livro_base__transcender' || p.name.toLowerCase().includes('transcender');
 
   // Poderes de classe e gerais compatíveis (Possuído recebe apenas Transcender)
-  const classPowers = useMemo(() => {
-    if (isPossuido) {
-      return allPowersList.filter(isTranscenderPower);
-    }
-    const clsName = (classEntity?.name || '').toLowerCase();
-    return allPowersList.filter((p) => {
-      const sub = (p.subCategory || '').toLowerCase();
-      const isClass = sub.includes('combatente') || sub.includes('especialista') || sub.includes('ocultista');
-      if (!isClass) {
-        // Inclui poderes gerais que não sejam paranormais
-        return !sub.includes('paranormal') && (!p.element || p.element === 'Nenhum');
-      }
-      return (
-        (clsName.includes('combatente') && sub.includes('combatente')) ||
-        (clsName.includes('especialista') && sub.includes('especialista')) ||
-        (clsName.includes('ocultista') && sub.includes('ocultista'))
-      );
-    });
-  }, [allPowersList, classEntity, isPossuido]);
+  const { classPowers, hiddenClassPowersCount } = useMemo(() => {
+    const base = isPossuido
+      ? allPowersList.filter(isTranscenderPower)
+      : (() => {
+          const clsName = (classEntity?.name || '').toLowerCase();
+          return allPowersList.filter((p) => {
+            const sub = (p.subCategory || '').toLowerCase();
+            const isClass =
+              sub.includes('combatente') ||
+              sub.includes('especialista') ||
+              sub.includes('ocultista');
+            if (!isClass) {
+              // Inclui poderes gerais que não sejam paranormais
+              return !sub.includes('paranormal') && (!p.element || p.element === 'Nenhum');
+            }
+            return (
+              (clsName.includes('combatente') && sub.includes('combatente')) ||
+              (clsName.includes('especialista') && sub.includes('especialista')) ||
+              (clsName.includes('ocultista') && sub.includes('ocultista'))
+            );
+          });
+        })();
+    const filtered = base.filter((p) => !characterAlreadyHasPower(character, p));
+    return {
+      classPowers: filtered,
+      hiddenClassPowersCount: base.length - filtered.length,
+    };
+  }, [allPowersList, classEntity, isPossuido, character]);
 
   // Poderes paranormais (Transcender)
-  const paranormalPowers = useMemo(() => {
-    return allPowersList.filter((p) => {
+  const { paranormalPowers, hiddenParanormalPowersCount } = useMemo(() => {
+    const base = allPowersList.filter((p) => {
       const sub = (p.subCategory || '').toLowerCase();
-      const isClass = sub.includes('combatente') || sub.includes('especialista') || sub.includes('ocultista');
+      const isClass =
+        sub.includes('combatente') ||
+        sub.includes('especialista') ||
+        sub.includes('ocultista');
       return sub.includes('paranormal') || (!isClass && p.element && p.element !== 'Nenhum');
     });
-  }, [allPowersList]);
+    const filtered = base.filter((p) => !characterAlreadyHasPower(character, p));
+    return {
+      paranormalPowers: filtered,
+      hiddenParanormalPowersCount: base.length - filtered.length,
+    };
+  }, [allPowersList, character]);
 
   // Opções para Possuído NEX 65% (Ele Me Ensina): Transcender/Paranormais ou 1º poder de outra trilha de Ocultista
   const eleMeEnsinaOptions = useMemo(() => {
     if (!isPossuido) return [];
+    const normAb = (s?: string) =>
+      (s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    const existingAbilityNames = (character?.abilities || []).map((ab) => normAb(ab.name));
     const options: Array<{
       id: string;
       title: string;
@@ -488,6 +513,7 @@ export default function LevelUpModal({
       const isClass = sub.includes('combatente') || sub.includes('especialista') || sub.includes('ocultista');
       const isPara = sub.includes('paranormal') || (!isClass && p.element && p.element !== 'Nenhum');
       if (isTranscenderPower(p) || isPara) {
+        if (characterAlreadyHasPower(character, p)) continue;
         options.push({
           id: p.id,
           title: p.name,
@@ -503,6 +529,10 @@ export default function LevelUpModal({
       }
       const ab10 = parseTrackAbilities(trk.description || '')[10];
       if (ab10) {
+        const ab10Norm = normAb(ab10.title);
+        if (ab10Norm && existingAbilityNames.some((n) => n === ab10Norm || n.startsWith(`${ab10Norm} (`))) {
+          continue;
+        }
         options.push({
           id: `track10__${trk.id}`,
           title: `${ab10.title} (${trk.name.replace(/\s*\(Ocultista\)/i, '')})`,
@@ -515,17 +545,25 @@ export default function LevelUpModal({
       }
     }
     return options;
-  }, [isPossuido, allPowersList, allTracksList]);
+  }, [isPossuido, allPowersList, allTracksList, character]);
 
   // Separação combinada para a regra oficial desativada (Poder de Classe OU Paranormal)
-  const { compatiblePowers, classPowersCount, paranormalPowersCount, generalPowersCount } = useMemo(() => {
+  const {
+    compatiblePowers,
+    classPowersCount,
+    paranormalPowersCount,
+    generalPowersCount,
+    hiddenCompatiblePowersCount,
+  } = useMemo(() => {
     if (isPossuido) {
-      const list = allPowersList.filter(isTranscenderPower);
+      const base = allPowersList.filter(isTranscenderPower);
+      const list = base.filter((p) => !characterAlreadyHasPower(character, p));
       return {
         compatiblePowers: list,
         classPowersCount: list.length,
         paranormalPowersCount: list.length,
         generalPowersCount: 0,
+        hiddenCompatiblePowersCount: base.length - list.length,
       };
     }
 
@@ -533,6 +571,7 @@ export default function LevelUpModal({
     let classCount = 0;
     let paranormalCount = 0;
     let generalCount = 0;
+    let hiddenCount = 0;
 
     const list = allPowersList.filter((p) => {
       const sub = (p.subCategory || '').toLowerCase();
@@ -544,10 +583,19 @@ export default function LevelUpModal({
           (clsName.includes('combatente') && sub.includes('combatente')) ||
           (clsName.includes('especialista') && sub.includes('especialista')) ||
           (clsName.includes('ocultista') && sub.includes('ocultista'));
-        if (matchesClass) {
-          classCount++;
-          return true;
+        if (!matchesClass) {
+          return false;
         }
+        if (characterAlreadyHasPower(character, p)) {
+          hiddenCount++;
+          return false;
+        }
+        classCount++;
+        return true;
+      }
+
+      if (characterAlreadyHasPower(character, p)) {
+        hiddenCount++;
         return false;
       }
 
@@ -565,8 +613,9 @@ export default function LevelUpModal({
       classPowersCount: classCount,
       paranormalPowersCount: paranormalCount,
       generalPowersCount: generalCount,
+      hiddenCompatiblePowersCount: hiddenCount,
     };
-  }, [allPowersList, classEntity, isPossuido]);
+  }, [allPowersList, classEntity, isPossuido, character]);
 
   // Listas filtradas para renderização
   const displayedClassPowers = useMemo(() => {
@@ -3007,8 +3056,22 @@ export default function LevelUpModal({
                 placeholderTextColor={colors.textMuted}
               />
 
+              {hiddenClassPowersCount > 0 && (
+                <Text
+                  style={styles.hiddenOwnedPowersNote}
+                  testID="levelup-hidden-owned-powers-note"
+                >
+                  Ocultando {hiddenClassPowersCount} poder(es) que seu agente já possui.
+                </Text>
+              )}
+
               <View style={{ gap: 8, marginTop: 8 }}>
-                {displayedClassPowers.slice(0, 50).map((pow) => {
+                {displayedClassPowers.length === 0 ? (
+                  <Text style={styles.sectionSubtitle}>
+                    Nenhum poder disponível encontrado com os filtros atuais.
+                  </Text>
+                ) : (
+                  displayedClassPowers.slice(0, 50).map((pow) => {
                   const isSel = pow.id === selectedClassPowerId;
                   const isNoPrereq = !pow.prerequisite || pow.prerequisite === 'Nenhum' || pow.prerequisite === '—';
                   const prereqStatus = isNoPrereq
@@ -3130,7 +3193,7 @@ export default function LevelUpModal({
                       <Text style={styles.choiceCardDesc}>{pow.summary || pow.description}</Text>
                     </TouchableOpacity>
                   );
-                })}
+                }))}
               </View>
             </View>
           )}
@@ -3208,6 +3271,15 @@ export default function LevelUpModal({
                     placeholderTextColor={colors.textMuted}
                   />
 
+                  {hiddenParanormalPowersCount > 0 && (
+                    <Text
+                      style={styles.hiddenOwnedPowersNote}
+                      testID="levelup-hidden-owned-powers-note"
+                    >
+                      Ocultando {hiddenParanormalPowersCount} poder(es) paranormal(is) que seu agente já possui.
+                    </Text>
+                  )}
+
                   {/* Warning when paranormal power is selected */}
                   {selectedParanormalPowerId && !doNotIncreaseNex && (
                     <View style={styles.transcendWarningBox}>
@@ -3222,7 +3294,12 @@ export default function LevelUpModal({
                   )}
 
                   <View style={{ gap: 8, marginTop: 8 }}>
-                    {displayedParanormalPowers.slice(0, 50).map((pow) => {
+                    {displayedParanormalPowers.length === 0 ? (
+                      <Text style={styles.sectionSubtitle}>
+                        Nenhum poder paranormal disponível encontrado com os filtros atuais.
+                      </Text>
+                    ) : (
+                      displayedParanormalPowers.slice(0, 50).map((pow) => {
                       const isSel = pow.id === selectedParanormalPowerId;
                       const isNoPrereq = !pow.prerequisite || pow.prerequisite === 'Nenhum' || pow.prerequisite === '—';
                       const prereqStatus = isNoPrereq
@@ -3349,7 +3426,7 @@ export default function LevelUpModal({
                           <Text style={styles.choiceCardDesc}>{pow.summary || pow.description}</Text>
                         </TouchableOpacity>
                       );
-                    })}
+                    }))}
                   </View>
                 </>
               )}
@@ -3418,6 +3495,15 @@ export default function LevelUpModal({
                 placeholderTextColor={colors.textMuted}
               />
 
+              {hiddenCompatiblePowersCount > 0 && (
+                <Text
+                  style={styles.hiddenOwnedPowersNote}
+                  testID="levelup-hidden-owned-powers-note"
+                >
+                  Ocultando {hiddenCompatiblePowersCount} poder(es) que seu agente já possui.
+                </Text>
+              )}
+
               {/* Warning when paranormal power is selected */}
               {isSelectedPowerParanormal && !doNotIncreaseNex && (
                 <View style={styles.transcendWarningBox}>
@@ -3432,7 +3518,12 @@ export default function LevelUpModal({
               )}
 
               <View style={{ gap: 8, marginTop: 8 }}>
-                {displayedPowers.slice(0, 50).map((pow) => {
+                {displayedPowers.length === 0 ? (
+                  <Text style={styles.sectionSubtitle}>
+                    Nenhum poder disponível encontrado com os filtros atuais.
+                  </Text>
+                ) : (
+                  displayedPowers.slice(0, 50).map((pow) => {
                   const isSel = pow.id === selectedPowerId;
                   const isNoPrereq = !pow.prerequisite || pow.prerequisite === 'Nenhum' || pow.prerequisite === '—';
                   const prereqStatus = isNoPrereq
@@ -3564,7 +3655,7 @@ export default function LevelUpModal({
                       <Text style={styles.choiceCardDesc}>{pow.summary || pow.description}</Text>
                     </TouchableOpacity>
                   );
-                })}
+                }))}
               </View>
             </View>
           )}
@@ -3721,9 +3812,17 @@ export default function LevelUpModal({
                     if (curClsName.includes('combatente') && isCombat) return false;
                     if (curClsName.includes('especialista') && isEsp) return false;
                     if (curClsName.includes('ocultista') && isOc) return false;
+                    if (characterAlreadyHasPower(character, p)) return false;
                     return true;
                   });
-                  const pool = otherClassPowers.length > 0 ? otherClassPowers : allPowersList;
+                  const pool = otherClassPowers;
+                  if (pool.length === 0) {
+                    return (
+                      <Text style={styles.sectionSubtitle}>
+                        Nenhum poder disponível de outra classe encontrado.
+                      </Text>
+                    );
+                  }
                   return pool.slice(0, 40).map((pow) => {
                     const isSel = expansaoPowerId === pow.id;
                     return (
@@ -4707,6 +4806,12 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 10,
       fontWeight: '700',
       color: colors.textMuted,
+    },
+    hiddenOwnedPowersNote: {
+      fontSize: 11,
+      color: colors.textMuted,
+      fontStyle: 'italic',
+      marginTop: 6,
     },
     survivorTabsRow: {
       flexDirection: 'row',

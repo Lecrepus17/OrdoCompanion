@@ -2925,3 +2925,101 @@ export function mergePassiveSkillBonus(savedBonus: number, passiveBonus: number)
   return savedBonus;
 }
 
+const CANONICAL_REPEATABLE_POWER_IDS = new Set<string>([
+  'power__livro_base__transcender',
+  'power__livro_base__treinamento_em_pericia',
+  'power__livro_base__aprender_ritual',
+  'power__sobrevivendo_ao_horror__foco_em_pericia',
+  'power__arquivos_secretos_01__habilidade_aprimorada',
+]);
+
+const CANONICAL_REPEATABLE_POWER_NAMES = new Set<string>([
+  'transcender',
+  'treinamento em pericia',
+  'aprender ritual',
+  'foco em pericia',
+  'habilidade aprimorada',
+]);
+
+function normalizePowerOwnershipName(name?: string | null): string {
+  return (name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripPowerTrailingTags(name?: string | null): string {
+  let cleaned = normalizePowerOwnershipName(name);
+  let prev = '';
+  while (cleaned !== prev) {
+    prev = cleaned;
+    cleaned = cleaned
+      .replace(
+        /\s*\((?:nex\s*\d+%?|\d+º?\s*estagio|afinidade|poder|poder\s+paranormal|ele\s+me\s+ensina|trilha|origem|classe|manual|[^)]*)\)\s*$/i,
+        ''
+      )
+      .trim();
+  }
+  return cleaned;
+}
+
+/**
+ * Indica se um poder pode ser escolhido múltiplas vezes pelas regras canônicas
+ * (ex.: Transcender, Treinamento em Perícia, Aprender Ritual, Foco em Perícia, <Habilidade> Aprimorada).
+ */
+export function isRepeatablePower(
+  power: Pick<CompendiumEntity, 'id' | 'name' | 'description'>
+): boolean {
+  if (power.id && CANONICAL_REPEATABLE_POWER_IDS.has(power.id)) {
+    return true;
+  }
+  const normName = normalizePowerOwnershipName(power.name);
+  if (normName && CANONICAL_REPEATABLE_POWER_NAMES.has(normName)) {
+    return true;
+  }
+  const desc = power.description || '';
+  if (/pode escolher es[st]e poder (?:v[aá]rias|outras|quantas) vezes/i.test(desc)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Verifica se o agente já possui o poder (em `entityIds` ou em `abilities` manuais/migradas).
+ * Poderes canonicamente repetíveis retornam sempre `false` para permanecerem selecionáveis.
+ */
+export function characterAlreadyHasPower(
+  character: Pick<CharacterSheet, 'entityIds' | 'abilities'> | null | undefined,
+  power: Pick<CompendiumEntity, 'id' | 'name' | 'description'>
+): boolean {
+  if (!character || isRepeatablePower(power)) {
+    return false;
+  }
+
+  const entityIds = character.entityIds || [];
+  if (power.id && entityIds.includes(power.id)) {
+    return true;
+  }
+
+  const targetNameNorm = normalizePowerOwnershipName(power.name);
+  const abilities = character.abilities || [];
+  for (const ab of abilities) {
+    if (power.id && ab.id === power.id) {
+      return true;
+    }
+    if (!targetNameNorm) continue;
+    if (normalizePowerOwnershipName(ab.name) === targetNameNorm) {
+      return true;
+    }
+    if (stripPowerTrailingTags(ab.name) === targetNameNorm) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+

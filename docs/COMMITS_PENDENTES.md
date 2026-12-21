@@ -6,7 +6,25 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Persistência de Longa Duração do Login Google (Android APK + Web/PC PWA):
+### 1. Ocultar poderes já possuídos no NEX assistido + popup interativo de recálculo de atributos:
+
+#### Título:
+`feat(characters,progression): oculta poderes repetidos no avanco assistido e adiciona popup de recalculo`
+
+#### Descrição (Body):
+- Adiciona `isRepeatablePower` e `characterAlreadyHasPower` em `src/utils/progression.ts` para ocultar poderes de classe, gerais e paranormais já presentes em `entityIds` ou `abilities` manuais no `LevelUpModal`, preservando repetíveis (*Transcender*, *Treinamento em Perícia*, *Aprender Ritual*, *Foco em Perícia*, *<Habilidade> Aprimorada*)
+- Cria `src/utils/recalculateStats.ts` com detecção de transcendências (incluindo poderes paranormais manuais, exceção de *Cultista Arrependido* e exclusão de *Dedo Decepado*), detalhamento linha a linha e aplicação seletiva sem duplicar bônus de itens ou máscara
+- Cria `src/components/RecalculateStatsModal.tsx` (responsivo mobile/desktop, `BackHandler` protegido) com checkboxes por atributo, stepper manual de transcendências no card de SAN e toggle para sincronizar valores atuais
+- Conecta o popup ao botão `Recalcular Status` e adiciona atalho `Recalcular` no card `Status Vital` em `src/app/(tabs)/characters.tsx`
+- Adiciona `tests/recalculateStats.test.ts` (7 testes), `tests/recalculateStatsModal.test.tsx` (2 testes), amplia `tests/levelUpModal.test.tsx` e adapta o teste `1.5` de `tests/e2e/tier1_features_p1_p2.test.tsx`; validado com `npm run test:all` (1211/1211 + `typecheck` + `test:db`)
+
+#### Comando Git Pronto:
+```bash
+git add src/utils/progression.ts src/components/LevelUpModal.tsx src/utils/recalculateStats.ts src/components/RecalculateStatsModal.tsx "src/app/(tabs)/characters.tsx" tests/recalculateStats.test.ts tests/recalculateStatsModal.test.tsx tests/levelUpModal.test.tsx tests/e2e/tier1_features_p1_p2.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "feat(characters,progression): oculta poderes repetidos no avanco assistido e adiciona popup de recalculo" -m "- Adiciona isRepeatablePower e characterAlreadyHasPower em progression.ts e filtra poderes ja possuidos no LevelUpModal mantendo repetiveis" -m "- Cria recalculateStats.ts com deteccao de transcendencias manuais, Cultista Arrependido, Dedo Decepado, breakdown detalhado e patch seletivo" -m "- Cria RecalculateStatsModal e integra ao botao Recalcular Status e ao card Status Vital em characters.tsx" -m "- Adiciona testes unitarios/UI e valida npm run test:all (1211 testes, typecheck e test:db)"
+```
+
+### 2. Persistência de Longa Duração do Login Google (Android APK + Web/PC PWA):
 
 #### Título:
 `fix(sync,auth,web): garante persistencia de longa duracao do login Google no Android e Web/PWA`

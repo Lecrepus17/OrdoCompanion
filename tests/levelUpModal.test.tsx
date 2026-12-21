@@ -1029,4 +1029,113 @@ describe('LevelUpModal - Exibição Completa de Habilidades Desbloqueadas e Apri
     assert.strictEqual(saved.skills?.Investigação?.degree, 5);
     assert.strictEqual(saved.skills?.Pontaria?.degree, 5);
   });
+
+  test('deve ocultar poderes de classe, gerais e paranormais já presentes no agente (entityIds e abilities), mantendo repetíveis', async () => {
+    const classPower = allPowers.find(
+      (p) => (p.subCategory || '').toLowerCase().includes('combatente') && !p.name.toLowerCase().includes('transcender') && !p.name.toLowerCase().includes('treinamento em per')
+    );
+    const generalPower = allPowers.find(
+      (p) =>
+        (p.subCategory || '').toLowerCase().includes('geral') &&
+        !p.name.toLowerCase().includes('foco em per') &&
+        !(p.description || '').toLowerCase().includes('outras vezes') &&
+        !(p.description || '').toLowerCase().includes('várias vezes')
+    );
+    const paraPower = allPowers.find(
+      (p) => (p.subCategory || '').toLowerCase().includes('paranormal') && p.id === 'power__livro_base__sangue_de_ferro'
+    );
+    const transcender = allPowers.find((p) => p.id === 'power__livro_base__transcender');
+    const treinoPericia = allPowers.find((p) => p.id === 'power__livro_base__treinamento_em_pericia');
+    const focoPericia = allPowers.find((p) => p.id === 'power__sobrevivendo_ao_horror__foco_em_pericia');
+    assert.ok(classPower && generalPower && paraPower && transcender && treinoPericia && focoPericia);
+
+    const sampleChar: CharacterSheet = {
+      id: 'char_hide_owned',
+      name: 'Agente Veterano',
+      player: 'Pedro',
+      originId: 'origin__livro_base__militar',
+      classId: combatenteClass?.id || 'class__livro_base__combatente',
+      trackId: aniquiladorTrack?.id || '',
+      rank: 'Operador',
+      affinity: 'Nenhum',
+      nex: 40, // Subindo para 45% (marco de poder)
+      attributes: { AGI: 2, FOR: 3, INT: 1, PRE: 1, VIG: 2 },
+      pvCurrent: 45,
+      pvMax: 45,
+      sanCurrent: 24,
+      sanMax: 24,
+      peCurrent: 18,
+      peMax: 18,
+      defenseBonus: 12,
+      skills: {},
+      attacks: [],
+      abilities: [
+        {
+          id: 'ab_manual_general',
+          name: `${generalPower.name} (NEX 15%)`,
+          cost: 'Passiva',
+          originPage: 'Poder Geral',
+          description: generalPower.summary || '',
+          type: 'poder',
+        },
+      ],
+      inventory: [],
+      entityIds: [classPower.id, paraPower.id, transcender.id, treinoPericia.id, focoPericia.id],
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Caso 1: regra caseira DESATIVADA (lista combinada 3C)
+    const uiOff = await renderWithProviders(
+      <LevelUpModal
+        visible={true}
+        character={sampleChar}
+        classEntity={combatenteClass}
+        trackEntity={aniquiladorTrack}
+        allTracksList={allTracks}
+        allPowersList={allPowers}
+        allRitualsList={allRituals}
+        onClose={() => {}}
+        onApplyLevelUp={() => {}}
+      />
+    );
+
+    assert.ok(uiOff.getByTestId('levelup-hidden-owned-powers-note'));
+    assert.strictEqual(uiOff.queryByTestId(`levelup-power-${classPower.id}`), null);
+    assert.strictEqual(uiOff.queryByTestId(`levelup-power-${generalPower.id}`), null);
+    assert.strictEqual(uiOff.queryByTestId(`levelup-power-${paraPower.id}`), null);
+    // Repetíveis permanecem visíveis
+    assert.ok(uiOff.queryByTestId(`levelup-power-${transcender.id}`));
+    assert.ok(uiOff.queryByTestId(`levelup-power-${treinoPericia.id}`));
+
+    // Caso 2: regra caseira ATIVADA (listas separadas 3A e 3B)
+    await cleanup();
+    const uiOn = await renderWithProviders(
+      <LevelUpModal
+        visible={true}
+        character={{ ...sampleChar, transcendEvery5Nex: true }}
+        classEntity={combatenteClass}
+        trackEntity={aniquiladorTrack}
+        allTracksList={allTracks}
+        allPowersList={allPowers}
+        allRitualsList={allRituals}
+        userProfile={{
+          id: 'u_hb',
+          playerName: 'Pedro',
+          cloudSyncEnabled: false,
+          updatedAt: new Date().toISOString(),
+          transcendEvery5Nex: true,
+        }}
+        onClose={() => {}}
+        onApplyLevelUp={() => {}}
+      />
+    );
+
+    assert.strictEqual(uiOn.queryByTestId(`levelup-class-power-${classPower.id}`), null);
+    assert.strictEqual(uiOn.queryByTestId(`levelup-class-power-${generalPower.id}`), null);
+    assert.ok(uiOn.queryByTestId(`levelup-class-power-${transcender.id}`));
+
+    await fireClick(uiOn.getByTestId('levelup-transcend-checkbox'));
+    assert.strictEqual(uiOn.queryByTestId(`levelup-para-power-${paraPower.id}`), null);
+  });
 });

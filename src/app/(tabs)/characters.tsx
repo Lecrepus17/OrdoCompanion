@@ -91,6 +91,7 @@ import { RitualCardsBatchPrintModal } from '../../components/RitualCardsBatchPri
 import { buildPrintableRitualFromAbility } from '../../utils/ritualCardsPrinter';
 import CreateAgentModal from '../../components/CreateAgentModal';
 import LevelUpModal from '../../components/LevelUpModal';
+import RecalculateStatsModal from '../../components/RecalculateStatsModal';
 import ProtectionModal, { ProtectionApplyPayload } from '../../components/ProtectionModal';
 import InterludeModal from '../../components/InterludeModal';
 import ConditionsModal from '../../components/ConditionsModal';
@@ -340,6 +341,7 @@ export default function CharactersScreen() {
   // Assisted Creation & Level Up Modals
   const [createAgentModalVisible, setCreateAgentModalVisible] = useState(false);
   const [levelUpModalVisible, setLevelUpModalVisible] = useState(false);
+  const [recalculateModalVisible, setRecalculateModalVisible] = useState(false);
   const [protectionModalVisible, setProtectionModalVisible] = useState(false);
   const [interludeModalVisible, setInterludeModalVisible] = useState(false);
   const [conditionsModalVisible, setConditionsModalVisible] = useState(false);
@@ -384,6 +386,7 @@ export default function CharactersScreen() {
       itemEditorVisible ||
       weaponEditorVisible ||
       levelUpModalVisible ||
+      recalculateModalVisible ||
       abilityModalVisible ||
       shareModalVisible ||
       printModalVisible ||
@@ -916,60 +919,10 @@ export default function CharactersScreen() {
     };
   };
 
-  const handleRecalculateStats = async () => {
+  const handleApplyRecalculate = async (patch: Partial<CharacterSheet>) => {
     if (!activeChar) return;
-    const calc = calculateCharacterVitals(activeChar, getEntityById);
-    const passiveBonuses = extractPassiveAbilitySkillAndDefenseBonuses(activeChar, getEntityById);
-
-    // Atualiza bônus passivos de perícias concedidos por vitais, poderes, origens e trilhas sem sobrescrever manuais/customName
-    const updatedSkills = { ...(activeChar.skills || {}) };
-    for (const [skName, pVal] of Object.entries(passiveBonuses.skillBonuses)) {
-      if (pVal !== undefined && pVal !== 0) {
-        const existing = updatedSkills[skName] || { degree: 0, bonus: 0 };
-        updatedSkills[skName] = {
-          ...existing,
-          degree: existing.degree || 0,
-          bonus: mergePassiveSkillBonus(existing.bonus || 0, pVal),
-        };
-      }
-    }
-
-    const hasActiveMask = Boolean(activeChar.maskConfig?.enabled && activeChar.maskConfig?.isActive);
-    const maskPv = hasActiveMask ? 20 : 0;
-    const maskPe = hasActiveMask ? 10 : 0;
-
-    const nextStoredPvMax = calc.pvMax + maskPv;
-    const nextStoredPeMax = calc.peMax + maskPe;
-    const nextStoredSanMax = calc.sanMax;
-    const nextStoredPdMax = calc.pdMax + maskPe;
-
-    const nextEffective = resolveCharacterEffectiveStats(
-      {
-        ...activeChar,
-        pvMax: nextStoredPvMax,
-        peMax: nextStoredPeMax,
-        sanMax: nextStoredSanMax,
-        pdMax: nextStoredPdMax,
-        peRound: calc.peRound,
-        dtRituals: calc.dtRituals,
-        skills: updatedSkills,
-      },
-      { getEntityById }
-    );
-
-    await updateActiveChar({
-      pvMax: nextStoredPvMax,
-      pvCurrent: nextEffective.effectivePvMax,
-      peMax: nextStoredPeMax,
-      peCurrent: nextEffective.effectivePeMax,
-      sanMax: nextStoredSanMax,
-      sanCurrent: nextEffective.effectiveSanMax,
-      pdMax: nextStoredPdMax,
-      pdCurrent: nextEffective.effectivePdMax,
-      peRound: calc.peRound,
-      dtRituals: calc.dtRituals,
-      skills: updatedSkills,
-    });
+    await updateActiveChar(patch);
+    setRecalculateModalVisible(false);
   };
 
   const handleToggleDeterminationMode = () => {
@@ -2640,7 +2593,11 @@ export default function CharactersScreen() {
             <Text style={[styles.recalcBtnText, { color: colors.primary }]}>Compartilhar</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.recalcBtn} onPress={handleRecalculateStats}>
+          <TouchableOpacity
+            style={styles.recalcBtn}
+            onPress={() => setRecalculateModalVisible(true)}
+            testID="btn-open-recalculate-modal"
+          >
             <Ionicons name="calculator-outline" size={16} color="#FCA5A5" />
             <Text style={styles.recalcBtnText}>Recalcular Status</Text>
           </TouchableOpacity>
@@ -3213,6 +3170,38 @@ export default function CharactersScreen() {
                       </Text>
                     </TouchableOpacity>
                   )}
+                  <TouchableOpacity
+                    onPress={() => setRecalculateModalVisible(true)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      borderColor: 'rgba(252, 165, 165, 0.5)',
+                      backgroundColor: isDark
+                        ? 'rgba(239, 68, 68, 0.14)'
+                        : 'rgba(239, 68, 68, 0.08)',
+                    }}
+                    testID="btn-status-vital-recalculate"
+                  >
+                    <Ionicons
+                      name="calculator-outline"
+                      size={12}
+                      color={isDark ? '#FCA5A5' : '#B91C1C'}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: isDark ? '#FCA5A5' : '#B91C1C',
+                      }}
+                    >
+                      Recalcular
+                    </Text>
+                  </TouchableOpacity>
                   <TouchableOpacity
                     onPress={handleToggleDeterminationMode}
                     style={{
@@ -9046,6 +9035,15 @@ export default function CharactersScreen() {
         userProfile={userProfile}
         onClose={() => setLevelUpModalVisible(false)}
         onApplyLevelUp={handleApplyLevelUp}
+      />
+
+      <RecalculateStatsModal
+        visible={recalculateModalVisible}
+        character={activeChar}
+        getEntityById={getEntityById}
+        customWeapons={customWeapons}
+        onClose={() => setRecalculateModalVisible(false)}
+        onApply={handleApplyRecalculate}
       />
 
       <ProtectionModal

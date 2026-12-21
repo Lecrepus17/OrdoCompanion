@@ -377,7 +377,9 @@ describe('Tier 1 E2E Suite — Phases 1 & 2 (Features #1–#10)', () => {
       // Base Combatente NEX 10% (VIG 1, PRE 1): PV=26, PE=6, SAN=15
       // With items (+15 PV, +5 PE, +3 SAN): PV=41, PE=11, SAN=18
       await fireClick(getTextSafe(screen, 'Recalcular Status'));
+      await fireClick(screen.getByTestId('recalc-apply-btn'));
       await fireClick(getTextSafe(screen, 'Recalcular Status'));
+      await fireClick(screen.getByTestId('recalc-apply-btn'));
 
       assert.match(getStatRowText(screen, 'PV (Vida)'), /\b41\s*\/\s*41\b/);
       assert.match(getStatRowText(screen, 'PE (Esforço)'), /\b11\s*\/\s*11\b/);
