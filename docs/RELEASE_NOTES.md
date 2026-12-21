@@ -1,8 +1,9 @@
-# 🩸 Ordo Companion v1.8.0-beta.8
+# 🩸 Ordo Companion v1.8.0-beta.9
 
-## 🚀 Principais Novidades da v1.8.0-beta.8
+## 🚀 Principais Novidades da v1.8.0-beta.9
 
-- 🔐 **Login Google de Longa Duração (Android & PC/Web)**: Corrigida a perda da sessão ao reabrir o app ou ficar offline; agora a conexão com o Google Drive se renova automaticamente em segundo plano sem pedir login a cada acesso.
+- **Evolução Assistida sem poderes repetidos**: Ao subir de NEX no modo assistido, poderes de classe, gerais e paranormais que seu agente já possui ficam ocultos automaticamente (mantendo visíveis os que permitem escolha repetida, como *Transcender*, *Treinamento em Perícia*, *Aprender Ritual*, *Foco em Perícia* e *\<Habilidade\> Aprimorada*).
+- **Recálculo Interativo de Status**: O botão **Recalcular Status** (também acessível direto no card **Status Vital**) agora abre um popup detalhando como cada valor foi calculado — incluindo poderes paranormais adicionados manualmente, ajustes de transcendência na Sanidade, origens, trilhas, máscara e itens — permitindo selecionar todos ou apenas os atributos desejados e escolher se restaura os valores atuais.
 
 ---
 
