@@ -441,8 +441,8 @@ export function setMobilePlatform(platform: 'android' | 'ios' | 'web') {
   }
 }
 
-// Image asset extensions in Node
-['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp'].forEach((ext) => {
+// Image and font asset extensions in Node
+['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ttf', '.otf'].forEach((ext) => {
   require.extensions[ext] = (m: any, filename: string) => {
     m.exports = filename;
   };
@@ -463,6 +463,13 @@ mod._resolveFilename = function (request: string, parent: unknown, isMain: boole
 // Mock native-only packages like expo-print and expo-web-browser in Node.js
 const originalRequire = Module.prototype.require;
 Module.prototype.require = function (id: string) {
+  if (id === 'expo-font') {
+    return {
+      loadAsync: async () => {},
+      isLoaded: () => true,
+      useFonts: () => [true, null],
+    };
+  }
   if (id === 'expo-linking') {
     return {
       openURL: async () => {},
@@ -613,6 +620,29 @@ Module.prototype.require = function (id: string) {
       Link: ({ children, ...props }: any) => children,
       Stack: Object.assign(({ children }: any) => children, { Screen: () => null }),
       Tabs: Object.assign(({ children }: any) => children, { Screen: () => null }),
+      ThemeProvider: ({ children }: any) => children,
+      DarkTheme: {
+        dark: true,
+        colors: {
+          primary: '#DC2626',
+          background: 'transparent',
+          card: '#12151E',
+          text: '#F3F4F6',
+          border: '#262C3F',
+          notification: '#DC2626',
+        },
+      },
+      DefaultTheme: {
+        dark: false,
+        colors: {
+          primary: '#C81E1E',
+          background: 'transparent',
+          card: '#FFFFFF',
+          text: '#0F172A',
+          border: '#CBD5E1',
+          notification: '#C81E1E',
+        },
+      },
     };
   }
   if (id === 'react-native-safe-area-context') {

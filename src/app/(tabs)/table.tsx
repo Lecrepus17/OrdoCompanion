@@ -15,7 +15,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
-import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import { HorrorSceneState, InvestigationBoardState } from '../../types/compendium';
 import {
   canUserSeeHandout,
@@ -431,6 +432,7 @@ export default function TableScreen() {
 
   return (
     <View style={styles.container}>
+      <AtmosphericBackground />
       {/* Top Header da Mesa */}
       <View style={styles.header}>
         <View style={styles.headerRow}>
@@ -2632,19 +2634,31 @@ export default function TableScreen() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => {
+  const isGlass = visualStyle.id === 'cris_glass';
+  const glassCardExtras: any = {
+    ...(isGlass
+      ? { borderTopColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)' }
+      : {}),
+    ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+      ? { backdropFilter: visualStyle.surfaces.webBackdropBlur }
+      : {}),
+  };
+  return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background,
     },
     header: {
-      backgroundColor: colors.surface,
+      backgroundColor: visualStyle.surfaces.headerBg,
       paddingHorizontal: 16,
       paddingTop: 12,
       paddingBottom: 12,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
+      ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+        ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+        : {}),
     },
     headerRow: {
       flexDirection: 'row',
@@ -2655,6 +2669,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 16,
       fontWeight: '800',
       color: colors.text,
+      fontFamily: visualStyle.fonts.display,
     },
     headerSubtitle: {
       fontSize: 12,
@@ -2722,11 +2737,12 @@ const createStyles = (colors: ThemeColors) =>
       gap: 16,
     },
     card: {
-      backgroundColor: colors.surface,
-      borderRadius: 12,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 16,
+      ...glassCardExtras,
     },
     cardHeader: {
       flexDirection: 'row',
@@ -2738,6 +2754,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 15,
       fontWeight: '800',
       color: colors.text,
+      fontFamily: visualStyle.fonts.display,
     },
     cardDesc: {
       fontSize: 12,
@@ -2755,7 +2772,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surfaceElevated,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 8,
+      borderRadius: visualStyle.radii.input,
       paddingHorizontal: 12,
       paddingVertical: 8,
       color: colors.text,
@@ -2788,7 +2805,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     primaryBtn: {
       backgroundColor: colors.primary,
-      borderRadius: 8,
+      borderRadius: visualStyle.radii.button,
       paddingVertical: 10,
       paddingHorizontal: 16,
       flexDirection: 'row',
@@ -2797,14 +2814,14 @@ const createStyles = (colors: ThemeColors) =>
       gap: 8,
     },
     primaryBtnText: {
-      color: '#FFF',
+      color: visualStyle.surfaces.onPrimary,
       fontWeight: '800',
       fontSize: 13,
     },
     outlineBtn: {
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 8,
+      borderRadius: visualStyle.radii.button,
       paddingVertical: 10,
       paddingHorizontal: 16,
       flexDirection: 'row',
@@ -3787,3 +3804,4 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 2,
     },
   });
+};

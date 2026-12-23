@@ -15,7 +15,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
-import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { getContrastingTextColor, ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
+import {
+  AttributePentagramView,
+  OrdoClassifiedStamp,
+  OrdoSectionBanner,
+} from '../../components/OrdoEditorialPrimitives';
 import {
   CharacterAbility,
   CharacterAttack,
@@ -179,11 +185,15 @@ const AFFINITIES: ParanormalElement[] = [
 ];
 
 export default function CharactersScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, visualStyle, visualStyleId } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const bottomInset = Math.max(insets.bottom, 10);
   const styles = useThemedStyles(createStyles);
+  const [attrLayoutOverride, setAttrLayoutOverride] = useState<'pentagram' | 'grid' | null>(null);
+  const showPentagram = attrLayoutOverride
+    ? attrLayoutOverride === 'pentagram'
+    : visualStyle.flags.usePentagramAttributes;
   const {
     characters,
     upsertCharacter,
@@ -2209,6 +2219,7 @@ export default function CharactersScreen() {
   if (!activeChar) {
     return (
       <View style={styles.container}>
+        <AtmosphericBackground />
         <ScrollView contentContainerStyle={[styles.listContent, { paddingBottom: 90 + bottomInset }]}>
           <View style={styles.topRow}>
             <View style={{ flex: 1, minWidth: 160, marginRight: 8 }}>
@@ -2237,7 +2248,7 @@ export default function CharactersScreen() {
                   style={styles.newBtn}
                   onPress={() => setCreateAgentModalVisible(true)}
                 >
-                  <Ionicons name="sparkles" size={18} color="#FFF" />
+                  <Ionicons name="sparkles" size={18} color={visualStyle.surfaces.onPrimary} />
                   <Text style={styles.newBtnText}>Criar Assistido</Text>
                 </TouchableOpacity>
               </View>
@@ -2549,6 +2560,7 @@ export default function CharactersScreen() {
 
   return (
     <View style={styles.container}>
+      <AtmosphericBackground />
       {/* Top Bar */}
       <View style={styles.sheetTopBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => setActiveCharId(null)}>
@@ -2603,7 +2615,7 @@ export default function CharactersScreen() {
               setPrintModalVisible(true);
             }}
           >
-            <Ionicons name="print-outline" size={16} color="#FFF" />
+            <Ionicons name="print-outline" size={16} color={visualStyle.surfaces.onPrimary} />
             <Text style={styles.printHeaderBtnText}>Imprimir Ficha</Text>
           </TouchableOpacity>
 
@@ -2624,7 +2636,7 @@ export default function CharactersScreen() {
             onPress={() => setRecalculateModalVisible(true)}
             testID="btn-open-recalculate-modal"
           >
-            <Ionicons name="calculator-outline" size={16} color="#FCA5A5" />
+            <Ionicons name="calculator-outline" size={16} color={isDark ? '#FCA5A5' : colors.primary} />
             <Text style={styles.recalcBtnText}>Recalcular Status</Text>
           </TouchableOpacity>
         </HorizontalScrollView>
@@ -2651,7 +2663,7 @@ export default function CharactersScreen() {
                 <Ionicons
                   name={tab.icon as any}
                   size={14}
-                  color={active ? '#FFF' : colors.textSecondary}
+                  color={active ? visualStyle.surfaces.onPrimary : colors.textSecondary}
                 />
                 <Text style={[styles.sheetTabPillText, active && styles.sheetTabPillTextActive]}>
                   {tab.label}
@@ -2754,7 +2766,30 @@ export default function CharactersScreen() {
             )}
 
             {/* Cabeçalho do Personagem */}
-            <View style={styles.sectionCard}>
+            <View
+              style={[
+                styles.sectionCard,
+                visualStyleId === 'arquivos_secretos' && {
+                  borderTopWidth: 3,
+                  borderTopColor: colors.primary,
+                },
+              ]}
+            >
+              {visualStyleId === 'arquivos_secretos' ? (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      color: colors.textMuted,
+                      fontFamily: visualStyle.fonts.mono,
+                      letterSpacing: 1,
+                    }}
+                  >
+                    DOSSIÊ // {activeChar.rank?.toUpperCase() || 'AGENTE'}
+                  </Text>
+                  <OrdoClassifiedStamp label="ATIVO // ORDO" compact />
+                </View>
+              ) : null}
               {/* Retrato do Agente (<= 40KB) */}
               <View
                 style={{
@@ -3076,103 +3111,218 @@ export default function CharactersScreen() {
 
             {/* Atributos */}
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>Atributos (Toque no dado para testar)</Text>
-              <View style={styles.attrsGrid}>
-                {(['AGI', 'FOR', 'INT', 'PRE', 'VIG'] as const).map((attr) => {
-                  const val = activeChar.attributes[attr];
-                  const itemAttrBonus = inventorySummary.attributeBonusesFromItems[attr] || 0;
-                  const effectiveVal = effectiveStats?.effectiveAttributes[attr] ?? val + itemAttrBonus;
-                  return (
-                    <View key={attr} style={styles.attrControlCard}>
-                      <Text style={styles.attrCode}>{attr}</Text>
-                      <View style={styles.attrStepper}>
+              <OrdoSectionBanner
+                title="Atributos"
+                subtitle="Toque em Rolar para testar"
+                rightSlot={
+                  <TouchableOpacity
+                    onPress={() =>
+                      setAttrLayoutOverride(showPentagram ? 'grid' : 'pentagram')
+                    }
+                    testID="btn-toggle-attr-layout"
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showPentagram
+                        ? 'Alternar atributos para grade'
+                        : 'Alternar atributos para pentagrama'
+                    }
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: visualStyle.radii.button,
+                      borderWidth: 1,
+                      borderColor:
+                        visualStyleId === 'dossie'
+                          ? visualStyle.surfaces.inkBarText
+                          : colors.border,
+                      backgroundColor:
+                        visualStyleId === 'dossie'
+                          ? 'transparent'
+                          : colors.surfaceElevated,
+                    }}
+                  >
+                    <Ionicons
+                      name={showPentagram ? 'grid-outline' : 'aperture-outline'}
+                      size={12}
+                      color={
+                        visualStyleId === 'dossie'
+                          ? visualStyle.surfaces.inkBarText
+                          : colors.textSecondary
+                      }
+                    />
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        color:
+                          visualStyleId === 'dossie'
+                            ? visualStyle.surfaces.inkBarText
+                            : colors.textSecondary,
+                        fontFamily: visualStyle.fonts.mono,
+                      }}
+                    >
+                      {showPentagram ? 'Grade' : 'Pentagrama'}
+                    </Text>
+                  </TouchableOpacity>
+                }
+              />
+              {showPentagram ? (
+                <AttributePentagramView
+                  nexLabel={`NEX ${activeChar.nex}%`}
+                  items={(['AGI', 'FOR', 'INT', 'PRE', 'VIG'] as const).map((attr) => {
+                    const val = activeChar.attributes[attr];
+                    const itemAttrBonus = inventorySummary.attributeBonusesFromItems[attr] || 0;
+                    const effectiveVal = effectiveStats?.effectiveAttributes[attr] ?? val + itemAttrBonus;
+                    return {
+                      key: attr,
+                      label: attr,
+                      baseValue: val,
+                      effectiveValue: effectiveVal,
+                      itemBonus: itemAttrBonus,
+                      onDecrement: () =>
+                        updateActiveChar({
+                          attributes: {
+                            ...activeChar.attributes,
+                            [attr]: Math.max(-1, val - 1),
+                          },
+                        }),
+                      onIncrement: () =>
+                        updateActiveChar({
+                          attributes: {
+                            ...activeChar.attributes,
+                            [attr]: Math.min(10, val + 1),
+                          },
+                        }),
+                      onRoll: () => {
+                        const attrKey = attr as 'FOR' | 'AGI' | 'INT' | 'PRE' | 'VIG';
+                        const protPen = activeChar ? getProtectionDicePenalty(activeChar, attrKey) : 0;
+                        const effectiveAttrDice = protPen !== 0 ? effectiveVal + protPen : effectiveVal;
+                        const preAppliedTags: string[] = [];
+                        let baseLabel = `Atributo ${attr}`;
+                        if (itemAttrBonus !== 0) {
+                          baseLabel += ` [Item: ${itemAttrBonus > 0 ? `+${itemAttrBonus}` : itemAttrBonus} ${attr}]`;
+                        }
+                        if (protPen !== 0) {
+                          baseLabel += ' [Penalidade de Proteção: -2d20]';
+                          preAppliedTags.push('Proteção s/ Proficiência: -2d20');
+                        }
+                        const label =
+                          activeMaskTestBonus > 0
+                            ? `${baseLabel} [Forma Suprema: +5]`
+                            : baseLabel;
+                        executeOrPromptPenaltyRoll({
+                          title: `Atributo ${attr}`,
+                          attributeKey: attrKey,
+                          baseDice: effectiveAttrDice,
+                          baseBonus: activeMaskTestBonus,
+                          baseLabel: label,
+                          preAppliedTags,
+                        });
+                      },
+                    };
+                  })}
+                />
+              ) : (
+                <View style={styles.attrsGrid}>
+                  {(['AGI', 'FOR', 'INT', 'PRE', 'VIG'] as const).map((attr) => {
+                    const val = activeChar.attributes[attr];
+                    const itemAttrBonus = inventorySummary.attributeBonusesFromItems[attr] || 0;
+                    const effectiveVal = effectiveStats?.effectiveAttributes[attr] ?? val + itemAttrBonus;
+                    return (
+                      <View key={attr} style={styles.attrControlCard}>
+                        <Text style={styles.attrCode}>{attr}</Text>
+                        <View style={styles.attrStepper}>
+                          <TouchableOpacity
+                            onPress={() =>
+                              updateActiveChar({
+                                attributes: {
+                                  ...activeChar.attributes,
+                                  [attr]: Math.max(-1, val - 1),
+                                },
+                              })
+                            }
+                          >
+                            <Ionicons name="remove-circle-outline" size={20} color={colors.textSecondary} />
+                          </TouchableOpacity>
+                          <Text style={styles.attrNumber} testID={`sheet-attr-value-${attr}`}>
+                            {effectiveVal}
+                          </Text>
+                          <TouchableOpacity
+                            onPress={() =>
+                              updateActiveChar({
+                                attributes: {
+                                  ...activeChar.attributes,
+                                  [attr]: Math.min(10, val + 1),
+                                },
+                              })
+                            }
+                          >
+                            <Ionicons name="add-circle-outline" size={20} color={colors.textSecondary} />
+                          </TouchableOpacity>
+                        </View>
+                        {itemAttrBonus !== 0 ? (
+                          <Text
+                            style={{
+                              fontSize: 9,
+                              color: '#10B981',
+                              fontWeight: '700',
+                              marginTop: -2,
+                              marginBottom: 2,
+                            }}
+                            testID={`sheet-attr-base-${attr}`}
+                          >
+                            Base {val} ({itemAttrBonus > 0 ? `+${itemAttrBonus}` : itemAttrBonus})
+                          </Text>
+                        ) : null}
                         <TouchableOpacity
-                          onPress={() =>
-                            updateActiveChar({
-                              attributes: {
-                                ...activeChar.attributes,
-                                [attr]: Math.max(-1, val - 1),
-                              },
-                            })
-                          }
+                          style={styles.attrRollBtn}
+                          testID={`btn-roll-attr-${attr}`}
+                          onPress={() => {
+                            const attrKey = attr as 'FOR' | 'AGI' | 'INT' | 'PRE' | 'VIG';
+                            const protPen = activeChar ? getProtectionDicePenalty(activeChar, attrKey) : 0;
+                            const effectiveAttrDice = protPen !== 0 ? effectiveVal + protPen : effectiveVal;
+                            const preAppliedTags: string[] = [];
+                            let baseLabel = `Atributo ${attr}`;
+                            if (itemAttrBonus !== 0) {
+                              baseLabel += ` [Item: ${itemAttrBonus > 0 ? `+${itemAttrBonus}` : itemAttrBonus} ${attr}]`;
+                            }
+                            if (protPen !== 0) {
+                              baseLabel += ' [Penalidade de Proteção: -2d20]';
+                              preAppliedTags.push('Proteção s/ Proficiência: -2d20');
+                            }
+                            const label =
+                              activeMaskTestBonus > 0
+                                ? `${baseLabel} [Forma Suprema: +5]`
+                                : baseLabel;
+                            executeOrPromptPenaltyRoll({
+                              title: `Atributo ${attr}`,
+                              attributeKey: attrKey,
+                              baseDice: effectiveAttrDice,
+                              baseBonus: activeMaskTestBonus,
+                              baseLabel: label,
+                              preAppliedTags,
+                            });
+                          }}
                         >
-                          <Ionicons name="remove-circle-outline" size={20} color={colors.textSecondary} />
-                        </TouchableOpacity>
-                        <Text style={styles.attrNumber} testID={`sheet-attr-value-${attr}`}>
-                          {effectiveVal}
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() =>
-                            updateActiveChar({
-                              attributes: {
-                                ...activeChar.attributes,
-                                [attr]: Math.min(10, val + 1),
-                              },
-                            })
-                          }
-                        >
-                          <Ionicons name="add-circle-outline" size={20} color={colors.textSecondary} />
+                          <Ionicons name="dice-outline" size={13} color={isDark ? '#FCA5A5' : colors.primary} />
+                          <Text style={styles.attrRollText}>Rolar</Text>
                         </TouchableOpacity>
                       </View>
-                      {itemAttrBonus !== 0 ? (
-                        <Text
-                          style={{
-                            fontSize: 9,
-                            color: '#10B981',
-                            fontWeight: '700',
-                            marginTop: -2,
-                            marginBottom: 2,
-                          }}
-                          testID={`sheet-attr-base-${attr}`}
-                        >
-                          Base {val} ({itemAttrBonus > 0 ? `+${itemAttrBonus}` : itemAttrBonus})
-                        </Text>
-                      ) : null}
-                      <TouchableOpacity
-                        style={styles.attrRollBtn}
-                        testID={`btn-roll-attr-${attr}`}
-                        onPress={() => {
-                          const attrKey = attr as 'FOR' | 'AGI' | 'INT' | 'PRE' | 'VIG';
-                          const protPen = activeChar ? getProtectionDicePenalty(activeChar, attrKey) : 0;
-                          const effectiveAttrDice = protPen !== 0 ? effectiveVal + protPen : effectiveVal;
-                          const preAppliedTags: string[] = [];
-                          let baseLabel = `Atributo ${attr}`;
-                          if (itemAttrBonus !== 0) {
-                            baseLabel += ` [Item: ${itemAttrBonus > 0 ? `+${itemAttrBonus}` : itemAttrBonus} ${attr}]`;
-                          }
-                          if (protPen !== 0) {
-                            baseLabel += ' [Penalidade de Proteção: -2d20]';
-                            preAppliedTags.push('Proteção s/ Proficiência: -2d20');
-                          }
-                          const label =
-                            activeMaskTestBonus > 0
-                              ? `${baseLabel} [Forma Suprema: +5]`
-                              : baseLabel;
-                          executeOrPromptPenaltyRoll({
-                            title: `Atributo ${attr}`,
-                            attributeKey: attrKey,
-                            baseDice: effectiveAttrDice,
-                            baseBonus: activeMaskTestBonus,
-                            baseLabel: label,
-                            preAppliedTags,
-                          });
-                        }}
-                      >
-                        <Ionicons name="dice-outline" size={13} color="#FCA5A5" />
-                        <Text style={styles.attrRollText}>Rolar</Text>
-                      </TouchableOpacity>
-                    </View>
-                  );
-                })}
-              </View>
+                    );
+                  })}
+                </View>
+              )}
             </View>
 
             {/* Status Vital: PV, PE, SAN (ou PV & PD no modo Sobrevivendo ao Horror) */}
             <View style={styles.sectionCard}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, flexWrap: 'wrap', gap: 6 }}>
-                <Text style={styles.sectionTitle}>
-                  {activeChar.useDeterminationPoints ? 'Status Vital (PV & PD)' : 'Status Vital (PV, PE & Sanidade)'}
-                </Text>
+              <OrdoSectionBanner
+                title={activeChar.useDeterminationPoints ? 'Status Vital (PV & PD)' : 'Status Vital (PV, PE & Sanidade)'}
+              />
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 4, flexWrap: 'wrap', gap: 6 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   {vitalUndoStack.length > 0 && (
                     <TouchableOpacity
@@ -3266,6 +3416,20 @@ export default function CharactersScreen() {
                   </TouchableOpacity>
                 </View>
               </View>
+              <View
+                style={
+                  visualStyle.flags.useBracketVitals
+                    ? {
+                        borderLeftWidth: 2.5,
+                        borderRightWidth: 2.5,
+                        borderColor: visualStyle.surfaces.borderStrong,
+                        paddingHorizontal: 10,
+                        paddingVertical: 4,
+                        gap: 6,
+                      }
+                    : { gap: 4 }
+                }
+              >
               <StatCounterRow
                 label="PV (Vida)"
                 color="#EF4444"
@@ -3363,6 +3527,7 @@ export default function CharactersScreen() {
                   />
                 </>
               )}
+              </View>
 
               {/* Faixa rápida de Dano / Cura / Dano Mental (calcula Dano Massivo automático) */}
               <View
@@ -9262,8 +9427,21 @@ const StatCounterRow: React.FC<{
   );
 };
 
-export const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+export const createStyles = (colors: ThemeColors, isDark?: boolean, visualStyle?: VisualStyleTokens) => {
+  const onPrimary = visualStyle?.surfaces.onPrimary ?? getContrastingTextColor(colors.primary);
+  const cardBg = visualStyle?.surfaces.cardBg ?? colors.surface;
+  const headerBg = visualStyle?.surfaces.headerBg ?? colors.surface;
+  const cardRadius = visualStyle?.radii.card ?? 14;
+  const btnRadius = visualStyle?.radii.button ?? 10;
+  const inputRadius = visualStyle?.radii.input ?? 10;
+  const chipRadius = visualStyle?.radii.chip ?? 8;
+  const displayFont = visualStyle?.fonts.display;
+  const webGlass =
+    Platform.OS === 'web' && visualStyle?.surfaces.webBackdropBlur
+      ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+      : undefined;
+
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -9284,6 +9462,7 @@ export const createStyles = (colors: ThemeColors) =>
     color: colors.text,
     fontSize: 18,
     fontWeight: '900',
+    ...(displayFont ? { fontFamily: displayFont } : {}),
   },
   subHeading: {
     color: colors.textSecondary,
@@ -9298,27 +9477,29 @@ export const createStyles = (colors: ThemeColors) =>
     backgroundColor: colors.primary,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: btnRadius,
   },
   newBtnText: {
-    color: '#FFF',
+    color: onPrimary,
     fontWeight: '800',
     fontSize: 13,
   },
   emptyCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
+    backgroundColor: cardBg,
+    borderRadius: cardRadius,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 32,
     alignItems: 'center',
     gap: 8,
     marginTop: 20,
+    ...webGlass,
   },
   emptyTitle: {
     color: colors.text,
     fontSize: 16,
     fontWeight: '800',
+    ...(displayFont ? { fontFamily: displayFont } : {}),
   },
   emptySub: {
     color: colors.textSecondary,
@@ -9327,12 +9508,13 @@ export const createStyles = (colors: ThemeColors) =>
     lineHeight: 18,
   },
   charCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
+    backgroundColor: cardBg,
+    borderRadius: cardRadius,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 14,
     gap: 10,
+    ...webGlass,
   },
   charCardTop: {
     flexDirection: 'row',
@@ -9343,6 +9525,7 @@ export const createStyles = (colors: ThemeColors) =>
     color: colors.text,
     fontSize: 17,
     fontWeight: '800',
+    ...(displayFont ? { fontFamily: displayFont } : {}),
   },
   charMeta: {
     color: colors.textSecondary,
@@ -9356,7 +9539,7 @@ export const createStyles = (colors: ThemeColors) =>
   },
   barPill: {
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: visualStyle?.radii.badge ?? 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
     backgroundColor: colors.surfaceElevated,
@@ -9368,7 +9551,7 @@ export const createStyles = (colors: ThemeColors) =>
   },
   cardPrintBtn: {
     padding: 6,
-    borderRadius: 8,
+    borderRadius: btnRadius,
     backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
     borderColor: colors.border,
@@ -9379,9 +9562,10 @@ export const createStyles = (colors: ThemeColors) =>
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    backgroundColor: colors.surface,
+    backgroundColor: headerBg,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+    ...webGlass,
   },
   backBtn: {
     flexDirection: 'row',
@@ -9413,10 +9597,10 @@ export const createStyles = (colors: ThemeColors) =>
     backgroundColor: colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: btnRadius,
   },
   printHeaderBtnText: {
-    color: '#FFF',
+    color: onPrimary,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -9429,18 +9613,19 @@ export const createStyles = (colors: ThemeColors) =>
     borderColor: colors.primary,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: btnRadius,
   },
   recalcBtnText: {
-    color: '#FCA5A5',
+    color: isDark === false ? colors.primary : '#FCA5A5',
     fontSize: 11,
     fontWeight: '800',
   },
   tabNavWrap: {
-    backgroundColor: colors.surface,
+    backgroundColor: headerBg,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     paddingVertical: 6,
+    ...webGlass,
   },
   tabNavContent: {
     paddingHorizontal: 14,
@@ -9452,7 +9637,7 @@ export const createStyles = (colors: ThemeColors) =>
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: chipRadius,
     backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
     borderColor: colors.border,
@@ -9467,7 +9652,7 @@ export const createStyles = (colors: ThemeColors) =>
     fontWeight: '700',
   },
   sheetTabPillTextActive: {
-    color: '#FFF',
+    color: onPrimary,
     fontWeight: '800',
   },
   sheetScroll: {
@@ -9476,17 +9661,19 @@ export const createStyles = (colors: ThemeColors) =>
     gap: 12,
   },
   sectionCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
+    backgroundColor: cardBg,
+    borderRadius: cardRadius,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 14,
     gap: 10,
+    ...webGlass,
   },
   sectionTitle: {
     color: colors.text,
     fontSize: 15,
     fontWeight: '800',
+    ...(displayFont ? { fontFamily: displayFont } : {}),
   },
   row: {
     flexDirection: 'row',
@@ -9502,7 +9689,7 @@ export const createStyles = (colors: ThemeColors) =>
     backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
+    borderRadius: inputRadius,
     paddingHorizontal: 11,
     paddingVertical: 8,
     color: colors.text,
@@ -9569,7 +9756,7 @@ export const createStyles = (colors: ThemeColors) =>
     borderRadius: 6,
   },
   attrRollText: {
-    color: '#FCA5A5',
+    color: isDark === false ? colors.primary : '#FCA5A5',
     fontSize: 10,
     fontWeight: '800',
   },
@@ -9805,7 +9992,7 @@ export const createStyles = (colors: ThemeColors) =>
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   addAtkBtnText: {
-    color: '#FFF',
+    color: onPrimary,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -9821,7 +10008,7 @@ export const createStyles = (colors: ThemeColors) =>
   },
   attackCard: {
     backgroundColor: colors.surfaceElevated,
-    borderRadius: 12,
+    borderRadius: visualStyle?.radii.cardCompact ?? 12,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 12,
@@ -9925,7 +10112,7 @@ export const createStyles = (colors: ThemeColors) =>
     borderRadius: 6,
   },
   rollDamageBtnText: {
-    color: '#FCA5A5',
+    color: isDark === false ? colors.primary : '#FCA5A5',
     fontSize: 10,
     fontWeight: '800',
   },
@@ -10615,7 +10802,7 @@ export const createStyles = (colors: ThemeColors) =>
     marginTop: 6,
   },
   prepareAttackBtnText: {
-    color: '#E9D5FF',
+    color: isDark === false ? '#6B21A8' : '#E9D5FF',
     fontSize: 12,
     fontWeight: '800',
   },
@@ -10641,7 +10828,7 @@ export const createStyles = (colors: ThemeColors) =>
     paddingVertical: 3,
   },
   ritualDtBadgeText: {
-    color: '#FCA5A5',
+    color: isDark === false ? '#991B1B' : '#FCA5A5',
     fontSize: 10,
     fontWeight: '800',
   },
@@ -10934,3 +11121,4 @@ export const createStyles = (colors: ThemeColors) =>
     fontWeight: '800',
   },
 });
+};

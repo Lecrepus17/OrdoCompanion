@@ -31,6 +31,7 @@ import {
   resolveOfficialRitualSymbol,
 } from '../../utils/officialRitualSymbols';
 import { HorizontalScrollView } from '../../components/HorizontalScrollView';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 
 const EDITABLE_CATEGORIES: EntityCategory[] = [
   'ritual',
@@ -269,6 +270,7 @@ export default function EntityEditorScreen() {
       style={{ flex: 1, backgroundColor: colors.background }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <AtmosphericBackground />
       <ScrollView
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: 60 + bottomInset }]}
@@ -720,7 +722,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.background,
+      backgroundColor: 'transparent',
     },
     content: {
       padding: 16,

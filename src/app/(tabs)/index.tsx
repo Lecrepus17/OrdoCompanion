@@ -17,7 +17,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
-import { CATEGORY_LABELS, ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { CATEGORY_LABELS, ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import { BookInfo, CompendiumEntity, EntityCategory, EntityClassFilter, ExcludableType } from '../../types/compendium';
 import { EntityCard } from '../../components/EntityCard';
 import { HorizontalScrollView } from '../../components/HorizontalScrollView';
@@ -74,6 +75,7 @@ interface ClassOption {
   activeBg: string;
   activeBorder: string;
   activeText: string;
+  activeTextLight: string;
 }
 
 const CLASS_OPTIONS: ClassOption[] = [
@@ -83,6 +85,7 @@ const CLASS_OPTIONS: ClassOption[] = [
     activeBg: 'rgba(59, 130, 246, 0.22)',
     activeBorder: '#3B82F6',
     activeText: '#93C5FD',
+    activeTextLight: '#1D4ED8',
   },
   {
     id: 'Combatente',
@@ -90,6 +93,7 @@ const CLASS_OPTIONS: ClassOption[] = [
     activeBg: 'rgba(239, 68, 68, 0.22)',
     activeBorder: '#EF4444',
     activeText: '#FCA5A5',
+    activeTextLight: '#991B1B',
   },
   {
     id: 'Especialista',
@@ -97,6 +101,7 @@ const CLASS_OPTIONS: ClassOption[] = [
     activeBg: 'rgba(6, 182, 212, 0.22)',
     activeBorder: '#06B6D4',
     activeText: '#67E8F9',
+    activeTextLight: '#0E7490',
   },
   {
     id: 'Ocultista',
@@ -104,6 +109,7 @@ const CLASS_OPTIONS: ClassOption[] = [
     activeBg: 'rgba(168, 85, 247, 0.22)',
     activeBorder: '#A855F7',
     activeText: '#E9D5FF',
+    activeTextLight: '#6B21A8',
   },
   {
     id: 'none',
@@ -111,6 +117,7 @@ const CLASS_OPTIONS: ClassOption[] = [
     activeBg: 'rgba(156, 163, 175, 0.22)',
     activeBorder: '#9CA3AF',
     activeText: '#E5E7EB',
+    activeTextLight: '#374151',
   },
 ];
 
@@ -204,7 +211,7 @@ export default function CompendiumScreen() {
   } = useApp();
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = listingColumns === 2 ? Math.floor((windowWidth - 28 - 10) / 2) : undefined;
-  const { colors } = useTheme();
+  const { colors, isDark, visualStyle } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [filtersCollapsed, setFiltersCollapsed] = useState(false);
@@ -461,6 +468,7 @@ export default function CompendiumScreen() {
 
   return (
     <View style={styles.container}>
+      <AtmosphericBackground />
       {/* Barra de Busca Global + Botão de Filtros Avançados + Botão Criar */}
       <View style={styles.topSearchRow}>
         <View style={styles.searchInputWrap}>
@@ -511,7 +519,7 @@ export default function CompendiumScreen() {
           testID={filters.category === 'creature' ? 'btn-compendium-create-threat' : undefined}
           accessibilityLabel={filters.category === 'creature' ? 'Criar Ameaça (C.R.I.S.)' : 'Criar novo registro'}
         >
-          <Ionicons name={filters.category === 'creature' ? 'skull-outline' : 'add'} size={22} color="#FFF" />
+          <Ionicons name={filters.category === 'creature' ? 'skull-outline' : 'add'} size={22} color={visualStyle.surfaces.onPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -574,12 +582,12 @@ export default function CompendiumScreen() {
                   >
                     <View style={styles.chipInner}>
                       {active && !isAll && (
-                        <Ionicons name="checkmark" size={12} color={item.activeText} style={{ marginRight: 4 }} />
+                        <Ionicons name="checkmark" size={12} color={isDark ? item.activeText : item.activeTextLight} style={{ marginRight: 4 }} />
                       )}
                       <Text
                         style={[
                           styles.subChipText,
-                          active && { color: item.activeText, fontWeight: '800' },
+                          active && { color: isDark ? item.activeText : item.activeTextLight, fontWeight: '800' },
                         ]}
                       >
                         {item.label}
@@ -896,7 +904,7 @@ export default function CompendiumScreen() {
                     style={styles.activeExclusionChip}
                     onPress={() => handleToggleExclude(t)}
                   >
-                    <Ionicons name="close-circle" size={13} color="#F87171" />
+                    <Ionicons name="close-circle" size={13} color={isDark ? '#F87171' : '#B91C1C'} />
                     <Text style={styles.activeExclusionChipText}>{opt.badgeLabel}</Text>
                   </TouchableOpacity>
                 );
@@ -1157,7 +1165,7 @@ export default function CompendiumScreen() {
                         <Ionicons
                           name={isExcluded ? 'eye-off' : 'eye-outline'}
                           size={13}
-                          color={isExcluded ? '#F87171' : colors.textMuted}
+                          color={isExcluded ? (isDark ? '#F87171' : '#B91C1C') : colors.textMuted}
                           style={{ marginRight: 5 }}
                         />
                         <Text
@@ -1223,12 +1231,12 @@ export default function CompendiumScreen() {
                     >
                       <View style={styles.chipInner}>
                         {active && !isAll && (
-                          <Ionicons name="checkmark" size={13} color={item.activeText} style={{ marginRight: 4 }} />
+                          <Ionicons name="checkmark" size={13} color={isDark ? item.activeText : item.activeTextLight} style={{ marginRight: 4 }} />
                         )}
                         <Text
                           style={[
                             styles.filterOptionText,
-                            active && { color: item.activeText, fontWeight: '800' },
+                            active && { color: isDark ? item.activeText : item.activeTextLight, fontWeight: '800' },
                           ]}
                         >
                           {item.label}
@@ -1471,8 +1479,16 @@ export default function CompendiumScreen() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => {
+  const isDossie = visualStyle.id === 'dossie';
+  const isGlass = visualStyle.id === 'cris_glass';
+  const isArquivos = visualStyle.id === 'arquivos_secretos';
+  const webBlur =
+    Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+      ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+      : {};
+
+  return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background,
@@ -1500,28 +1516,31 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.surface,
+      backgroundColor: visualStyle.surfaces.cardBg,
       borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
+      borderColor: isDossie ? visualStyle.surfaces.borderStrong : colors.border,
+      borderRadius: visualStyle.radii.input,
       paddingHorizontal: 12,
       height: 44,
       gap: 8,
+      ...webBlur,
     },
     searchInput: {
       flex: 1,
       color: colors.text,
       fontSize: 14,
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.mono : undefined,
     },
     iconBtn: {
       width: 44,
       height: 44,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
+      borderRadius: visualStyle.radii.button,
+      backgroundColor: visualStyle.surfaces.cardBg,
       borderWidth: 1,
       borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
+      ...webBlur,
     },
     iconBtnActive: {
       borderColor: colors.primary,
@@ -1530,7 +1549,7 @@ const createStyles = (colors: ThemeColors) =>
     addBtn: {
       width: 44,
       height: 44,
-      borderRadius: 12,
+      borderRadius: visualStyle.radii.button,
       backgroundColor: colors.primary,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1562,7 +1581,7 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.surface,
     },
     filterCountPillBadgeText: {
-      color: '#FFF',
+      color: visualStyle.surfaces.onPrimary,
       fontSize: 9,
       fontWeight: '800',
     },
@@ -1635,28 +1654,31 @@ const createStyles = (colors: ThemeColors) =>
     chip: {
       paddingHorizontal: 13,
       paddingVertical: 7,
-      borderRadius: 20,
-      backgroundColor: colors.surface,
+      borderRadius: visualStyle.radii.chip,
+      backgroundColor: visualStyle.surfaces.cardBg,
       borderWidth: 1,
       borderColor: colors.border,
+      ...webBlur,
     },
     chipText: {
       color: colors.textSecondary,
-      fontSize: 13,
+      fontSize: isArquivos ? 11.5 : 13,
       fontWeight: '600',
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.mono : undefined,
     },
     subChip: {
       paddingHorizontal: 11,
       paddingVertical: 5,
-      borderRadius: 14,
-      backgroundColor: colors.surfaceElevated,
+      borderRadius: isGlass ? 999 : visualStyle.radii.chip,
+      backgroundColor: visualStyle.surfaces.cardElevatedBg,
       borderWidth: 1,
       borderColor: colors.border,
     },
     subChipText: {
       color: colors.textSecondary,
-      fontSize: 12,
+      fontSize: isArquivos ? 11 : 12,
       fontWeight: '600',
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.mono : undefined,
     },
     statusRow: {
       flexDirection: 'row',
@@ -1674,7 +1696,7 @@ const createStyles = (colors: ThemeColors) =>
       flexShrink: 1,
     },
     statusExcludedText: {
-      color: '#F87171',
+      color: isDark ? '#F87171' : '#B91C1C',
       fontSize: 11,
       fontWeight: '700',
     },
@@ -1705,7 +1727,7 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: '600',
     },
     quickHideBtnTextActive: {
-      color: '#FCA5A5',
+      color: isDark ? '#FCA5A5' : '#991B1B',
       fontWeight: '700',
     },
     quickHideBtnCollapsed: {
@@ -1776,7 +1798,7 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: '#EF4444',
     },
     activeExclusionChipText: {
-      color: '#FCA5A5',
+      color: isDark ? '#FCA5A5' : '#991B1B',
       fontSize: 11,
       fontWeight: '700',
     },
@@ -1813,7 +1835,7 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: '#EF4444',
     },
     filterOptionTextExcluded: {
-      color: '#FCA5A5',
+      color: isDark ? '#FCA5A5' : '#991B1B',
       fontWeight: '700',
     },
     filterCountBadgeText: {
@@ -1822,7 +1844,7 @@ const createStyles = (colors: ThemeColors) =>
       marginLeft: 4,
     },
     filterCountBadgeTextExcluded: {
-      color: '#FCA5A5',
+      color: isDark ? '#FCA5A5' : '#991B1B',
     },
     statusText: {
       color: colors.textMuted,
@@ -1870,10 +1892,10 @@ const createStyles = (colors: ThemeColors) =>
     },
     modalCard: {
       backgroundColor: colors.surface,
-      borderTopLeftRadius: 22,
-      borderTopRightRadius: 22,
+      borderTopLeftRadius: visualStyle.radii.modal,
+      borderTopRightRadius: visualStyle.radii.modal,
       borderTopWidth: 1,
-      borderColor: colors.border,
+      borderColor: visualStyle.surfaces.borderStrong,
       maxHeight: '86%',
       maxWidth: 640,
       width: '100%',
@@ -1890,6 +1912,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.text,
       fontSize: 18,
       fontWeight: '800',
+      fontFamily: visualStyle.fonts.display,
     },
     modalScroll: {
       marginBottom: 14,
@@ -1948,7 +1971,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     modalApplyText: {
-      color: '#FFF',
+      color: visualStyle.surfaces.onPrimary,
       fontWeight: '800',
     },
   });
+};

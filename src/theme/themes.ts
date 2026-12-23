@@ -4,7 +4,11 @@ export type BaseThemeId =
   | 'morte'
   | 'conhecimento'
   | 'energia'
-  | 'medo';
+  | 'medo'
+  | 'sobrevivente'
+  | 'cris'
+  | 'tenebris'
+  | 'santo_berco';
 
 export type ThemeColorMode = 'dark' | 'light';
 
@@ -21,6 +25,14 @@ export type ThemeId =
   | 'energia_light'
   | 'medo'
   | 'medo_light'
+  | 'sobrevivente'
+  | 'sobrevivente_light'
+  | 'cris'
+  | 'cris_light'
+  | 'tenebris'
+  | 'tenebris_light'
+  | 'santo_berco'
+  | 'santo_berco_light'
   | (string & {});
 
 export const BASE_THEME_ORDER: BaseThemeId[] = [
@@ -30,6 +42,10 @@ export const BASE_THEME_ORDER: BaseThemeId[] = [
   'conhecimento',
   'energia',
   'medo',
+  'sobrevivente',
+  'cris',
+  'tenebris',
+  'santo_berco',
 ];
 
 export interface ElementColors {
@@ -432,13 +448,13 @@ export const energiaTheme: ThemeDefinition = {
   isDark: true,
   statusBarStyle: 'light',
   badgeColor: '#A855F7',
-  previewColors: ['#0C0819', '#16102D', '#A855F7', '#F5F3FF'],
+  previewColors: ['#110A24', '#1B1138', '#A855F7', '#F5F3FF'],
   colors: {
-    background: '#0C0819',
-    surface: '#16102D',
-    surfaceElevated: '#211842',
-    surfaceHighlight: '#2F235E',
-    border: '#3D2F75',
+    background: '#110A24',
+    surface: '#1B1138',
+    surfaceElevated: '#27194F',
+    surfaceHighlight: '#36236B',
+    border: '#523899',
     text: '#F5F3FF',
     textSecondary: '#C4B5FD',
     textMuted: '#8B7CB2',
@@ -755,6 +771,254 @@ export const medoLightTheme: ThemeDefinition = {
   },
 };
 
+// 13. TEMA SOBREVIVENDO AO HORROR (NÉVOA & FERRUGEM) — ESCURO
+export const sobreviventeTheme: ThemeDefinition = {
+  id: 'sobrevivente',
+  baseId: 'sobrevivente',
+  colorMode: 'dark',
+  name: 'Sobrevivendo ao Horror',
+  subtitle: 'Névoa, Carvão & Ferrugem',
+  description: 'Paleta opressiva inspirada em Sobrevivendo ao Horror, com névoa fria, carvão úmido e vermelho ferrugem.',
+  isDark: true,
+  statusBarStyle: 'light',
+  badgeColor: '#B83227',
+  previewColors: ['#0A0C0E', '#121518', '#B83227', '#ECEEF0'],
+  colors: {
+    background: '#0A0C0E',
+    surface: '#121518',
+    surfaceElevated: '#1A1F24',
+    surfaceHighlight: '#242B32',
+    border: '#333C45',
+    text: '#ECEEF0',
+    textSecondary: '#A8B2BC',
+    textMuted: '#788490',
+    primary: '#B83227',
+    primarySoft: 'rgba(184, 50, 39, 0.20)',
+    accent: '#94A3B8',
+    success: '#10B981',
+    warning: '#F59E0B',
+    danger: '#EF4444',
+    elements: { ...darkTheme.colors.elements },
+  },
+};
+
+// 14. TEMA SOBREVIVENDO AO HORROR — CLARO
+export const sobreviventeLightTheme: ThemeDefinition = {
+  id: 'sobrevivente_light',
+  baseId: 'sobrevivente',
+  colorMode: 'light',
+  name: 'Sobrevivendo ao Horror',
+  subtitle: 'Papel Cinza & Ferrugem',
+  description: 'Variante clara inspirada nas páginas de névoa e sangue seco de Sobrevivendo ao Horror.',
+  isDark: false,
+  statusBarStyle: 'dark',
+  badgeColor: '#8E241C',
+  previewColors: ['#E8ECEE', '#F7F9FA', '#8E241C', '#12161A'],
+  colors: {
+    background: '#E8ECEE',
+    surface: '#F7F9FA',
+    surfaceElevated: '#EDF1F3',
+    surfaceHighlight: '#DAE1E6',
+    border: '#B4C0C9',
+    text: '#12161A',
+    textSecondary: '#333E47',
+    textMuted: '#4A5763',
+    primary: '#8E241C',
+    primarySoft: 'rgba(142, 36, 28, 0.12)',
+    accent: '#475569',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#B91C1C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
+  },
+};
+
+// 15. TEMA TERMINAL C.R.I.S. (FÓSFORO TÁTICO) — ESCURO
+export const crisTheme: ThemeDefinition = {
+  id: 'cris',
+  baseId: 'cris',
+  colorMode: 'dark',
+  name: 'Terminal C.R.I.S.',
+  subtitle: 'Fósforo Tático & Esmeralda',
+  description: 'Estética inspirada na Central de Reconhecimento de Irregularidades Sobrenaturais com verde-fósforo tático.',
+  isDark: true,
+  statusBarStyle: 'light',
+  badgeColor: '#10B981',
+  previewColors: ['#050B09', '#0B1612', '#10B981', '#EBFDF5'],
+  colors: {
+    background: '#050B09',
+    surface: '#0B1612',
+    surfaceElevated: '#11221C',
+    surfaceHighlight: '#183028',
+    border: '#23473B',
+    text: '#EBFDF5',
+    textSecondary: '#8CE2BE',
+    textMuted: '#639E86',
+    primary: '#10B981',
+    primarySoft: 'rgba(16, 185, 129, 0.20)',
+    accent: '#34D399',
+    success: '#10B981',
+    warning: '#F59E0B',
+    danger: '#EF4444',
+    elements: { ...darkTheme.colors.elements },
+  },
+};
+
+// 16. TEMA TERMINAL C.R.I.S. — CLARO
+export const crisLightTheme: ThemeDefinition = {
+  id: 'cris_light',
+  baseId: 'cris',
+  colorMode: 'light',
+  name: 'Terminal C.R.I.S.',
+  subtitle: 'Relatório Verde & Tático',
+  description: 'Variante clara esmeralda de alto contraste inspirada nos relatórios digitais da C.R.I.S.',
+  isDark: false,
+  statusBarStyle: 'dark',
+  badgeColor: '#047857',
+  previewColors: ['#E6F2EC', '#F6FBF8', '#047857', '#081C15'],
+  colors: {
+    background: '#E6F2EC',
+    surface: '#F6FBF8',
+    surfaceElevated: '#ECF6F1',
+    surfaceHighlight: '#D6EBE0',
+    border: '#A7CEBB',
+    text: '#081C15',
+    textSecondary: '#1B4332',
+    textMuted: '#2D5A47',
+    primary: '#047857',
+    primarySoft: 'rgba(4, 120, 87, 0.12)',
+    accent: '#065F46',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#B91C1C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
+  },
+};
+
+// 17. TEMA TENEBRIS (ABISMO & OURO VELHO) — ESCURO
+export const tenebrisTheme: ThemeDefinition = {
+  id: 'tenebris',
+  baseId: 'tenebris',
+  colorMode: 'dark',
+  name: 'Tenebris',
+  subtitle: 'Abismo & Ouro Velho',
+  description: 'Preto violáceo profundo com detalhes em ouro velho inspirado no mistério ancestral de Tenebris.',
+  isDark: true,
+  statusBarStyle: 'light',
+  badgeColor: '#C9A24B',
+  previewColors: ['#09060E', '#120C1C', '#C9A24B', '#F4F0FA'],
+  colors: {
+    background: '#09060E',
+    surface: '#120C1C',
+    surfaceElevated: '#1B1329',
+    surfaceHighlight: '#271C3B',
+    border: '#3C2C59',
+    text: '#F4F0FA',
+    textSecondary: '#D4C29A',
+    textMuted: '#9283A8',
+    primary: '#C9A24B',
+    primarySoft: 'rgba(201, 162, 75, 0.20)',
+    accent: '#A78BFA',
+    success: '#10B981',
+    warning: '#F59E0B',
+    danger: '#EF4444',
+    elements: { ...darkTheme.colors.elements },
+  },
+};
+
+// 18. TEMA TENEBRIS — CLARO
+export const tenebrisLightTheme: ThemeDefinition = {
+  id: 'tenebris_light',
+  baseId: 'tenebris',
+  colorMode: 'light',
+  name: 'Tenebris',
+  subtitle: 'Lavanda Escura & Bronze',
+  description: 'Variante clara sóbria em tons de papel lilás suave e bronze profundo.',
+  isDark: false,
+  statusBarStyle: 'dark',
+  badgeColor: '#6D4C0A',
+  previewColors: ['#ECE8F2', '#F8F6FB', '#6D4C0A', '#171024'],
+  colors: {
+    background: '#ECE8F2',
+    surface: '#F8F6FB',
+    surfaceElevated: '#F0ECF6',
+    surfaceHighlight: '#E1D9EC',
+    border: '#BDB0CF',
+    text: '#171024',
+    textSecondary: '#3C2B57',
+    textMuted: '#513F6E',
+    primary: '#6D4C0A',
+    primarySoft: 'rgba(109, 76, 10, 0.12)',
+    accent: '#5B21B6',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#B91C1C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
+  },
+};
+
+// 19. TEMA SANTO BERÇO (SÉPIA & MODO LEITURA) — ESCURO
+export const santoBercoTheme: ThemeDefinition = {
+  id: 'santo_berco',
+  baseId: 'santo_berco',
+  colorMode: 'dark',
+  name: 'Santo Berço',
+  subtitle: 'Sépia & Modo Leitura',
+  description: 'Tons quentes de sépia, madeira e âmbar para sessões longas com conforto visual noturno.',
+  isDark: true,
+  statusBarStyle: 'light',
+  badgeColor: '#D97706',
+  previewColors: ['#0F0A06', '#1A120B', '#D97706', '#F7EFE4'],
+  colors: {
+    background: '#0F0A06',
+    surface: '#1A120B',
+    surfaceElevated: '#261B11',
+    surfaceHighlight: '#362618',
+    border: '#4F3924',
+    text: '#F7EFE4',
+    textSecondary: '#DEC4A2',
+    textMuted: '#A88E6E',
+    primary: '#D97706',
+    primarySoft: 'rgba(217, 119, 6, 0.22)',
+    accent: '#F59E0B',
+    success: '#10B981',
+    warning: '#F59E0B',
+    danger: '#EF4444',
+    elements: { ...darkTheme.colors.elements },
+  },
+};
+
+// 20. TEMA SANTO BERÇO — CLARO
+export const santoBercoLightTheme: ThemeDefinition = {
+  id: 'santo_berco_light',
+  baseId: 'santo_berco',
+  colorMode: 'light',
+  name: 'Santo Berço',
+  subtitle: 'Pergaminho Sépia & Âmbar',
+  description: 'Modo leitura claro com menos luz azul, inspirado em diários antigos e papel sépia.',
+  isDark: false,
+  statusBarStyle: 'dark',
+  badgeColor: '#854D0E',
+  previewColors: ['#EFE5D5', '#FAF4E9', '#854D0E', '#1F150B'],
+  colors: {
+    background: '#EFE5D5',
+    surface: '#FAF4E9',
+    surfaceElevated: '#F3EBDC',
+    surfaceHighlight: '#E4D5BD',
+    border: '#C4AE8E',
+    text: '#1F150B',
+    textSecondary: '#4A331C',
+    textMuted: '#5E442A',
+    primary: '#854D0E',
+    primarySoft: 'rgba(133, 77, 14, 0.12)',
+    accent: '#92400E',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#B91C1C',
+    elements: { ...LIGHT_ELEMENTS_PALETTE },
+  },
+};
+
 /**
  * Registro de temas disponíveis no aplicativo.
  */
@@ -765,12 +1029,20 @@ export const THEMES: Record<string, ThemeDefinition> = {
   conhecimento: conhecimentoTheme,
   energia: energiaTheme,
   medo: medoTheme,
+  sobrevivente: sobreviventeTheme,
+  cris: crisTheme,
+  tenebris: tenebrisTheme,
+  santo_berco: santoBercoTheme,
   light: lightTheme,
   sangue_light: sangueLightTheme,
   morte_light: morteLightTheme,
   conhecimento_light: conhecimentoLightTheme,
   energia_light: energiaLightTheme,
   medo_light: medoLightTheme,
+  sobrevivente_light: sobreviventeLightTheme,
+  cris_light: crisLightTheme,
+  tenebris_light: tenebrisLightTheme,
+  santo_berco_light: santoBercoLightTheme,
 };
 
 export const DEFAULT_THEME_ID: ThemeId = 'dark';
@@ -786,6 +1058,16 @@ const BASE_THEME_ALIAS_MAP: Record<string, BaseThemeId> = {
   energia: 'energia',
   purple: 'energia',
   medo: 'medo',
+  sobrevivente: 'sobrevivente',
+  sobrevivendo: 'sobrevivente',
+  horror: 'sobrevivente',
+  cris: 'cris',
+  terminal: 'cris',
+  tenebris: 'tenebris',
+  santo_berco: 'santo_berco',
+  santo: 'santo_berco',
+  sepia: 'santo_berco',
+  leitura: 'santo_berco',
 };
 
 /**

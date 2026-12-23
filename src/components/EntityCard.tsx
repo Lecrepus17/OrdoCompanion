@@ -1,10 +1,12 @@
 import React, { useCallback, useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CompendiumEntity } from '../types/compendium';
 import { DEFAULT_LONG_PRESS_DELAY } from '../types/recordPreview';
-import { CATEGORY_LABELS, getElementStyle, ThemeColors, useTheme, useThemedStyles } from '../theme';
+import { CATEGORY_LABELS, getElementStyle, ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../theme';
 import { useApp } from '../context/AppContext';
+import { getSolidElementSealColors } from './OrdoEditorialPrimitives';
+import { resolveElementSymbolUri, resolveOfficialRitualSymbol } from '../utils/officialRitualSymbols';
 
 export interface EntityCardProps {
   entity: CompendiumEntity;
@@ -33,12 +35,72 @@ export const EntityCardView = React.memo<EntityCardProps>(function EntityCardVie
   onRollFormula,
   onPressPageBadge,
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark, visualStyle, visualStyleId } = useTheme();
   const styles = useThemedStyles(createStyles);
 
   const elStyle = useMemo(() => getElementStyle(entity.element, colors), [entity.element, colors]);
+  const solidSeal = useMemo(
+    () => getSolidElementSealColors(entity.element, isDark),
+    [entity.element, isDark]
+  );
   const catInfo = CATEGORY_LABELS[entity.category] || CATEGORY_LABELS.all;
   const isGrid = numColumns > 1;
+  const isDossie = visualStyleId === 'dossie';
+  const isGlass = visualStyleId === 'cris_glass';
+  const isArquivos = visualStyleId === 'arquivos_secretos';
+  const isGrimorio = visualStyleId === 'grimorio_oculto';
+  const isFoco = visualStyleId === 'foco_tatico';
+  const hasElement = Boolean(entity.element && entity.element !== 'Nenhum');
+
+  // Resolve símbolo oficial discreto quando aplicável (rituais ou entidades com elemento)
+  const symbolUri = useMemo(() => {
+    if (visualStyleId === 'classico') return undefined;
+    const surface = isDark ? 'onDark' : 'onLight';
+    if (entity.category === 'ritual') {
+      const resolved = resolveOfficialRitualSymbol(
+        { name: entity.name, element: entity.element, symbolImageUri: entity.symbolImageUri },
+        surface
+      );
+      return resolved?.uri;
+    }
+    if (hasElement) {
+      return resolveElementSymbolUri(entity.element!, surface);
+    }
+    return undefined;
+  }, [visualStyleId, entity.category, entity.name, entity.element, entity.symbolImageUri, hasElement, isDark]);
+
+  const accentBorderColor = hasElement ? elStyle.border : catInfo.color;
+  const cardAccentStyle = isDossie
+    ? { borderLeftWidth: 3.5, borderLeftColor: accentBorderColor }
+    : isArquivos
+    ? { borderTopWidth: 2.5, borderTopColor: accentBorderColor }
+    : isGrimorio
+    ? { borderWidth: 1.5, borderColor: accentBorderColor }
+    : isFoco
+    ? { borderLeftWidth: 2, borderLeftColor: accentBorderColor, padding: 10, marginBottom: 7 }
+    : visualStyleId === 'neo_brutal'
+    ? {
+        borderWidth: 2,
+        borderColor: isDark ? accentBorderColor : visualStyle.surfaces.borderStrong,
+        shadowColor: isDark ? '#000000' : visualStyle.surfaces.borderStrong,
+        shadowOffset: { width: 4, height: 4 },
+        shadowOpacity: isDark ? 0.85 : 1,
+        shadowRadius: 0,
+        elevation: 4,
+      }
+    : visualStyleId === 'crt_terminal'
+    ? { borderWidth: 1, borderStyle: 'dashed' as const, borderColor: accentBorderColor }
+    : visualStyleId === 'hud_tatico'
+    ? { borderLeftWidth: 3, borderTopWidth: 1.5, borderColor: colors.border, borderLeftColor: accentBorderColor }
+    : visualStyleId === 'caderno_campo'
+    ? { borderLeftWidth: 4, borderLeftColor: visualStyle.surfaces.borderStrong }
+    : visualStyleId === 'art_deco'
+    ? { borderTopWidth: 2, borderBottomWidth: 2, borderTopColor: accentBorderColor, borderBottomColor: accentBorderColor }
+    : visualStyleId === 'e_ink'
+    ? { borderWidth: 1.5, borderColor: visualStyle.surfaces.borderStrong }
+    : visualStyleId === 'soft_craft'
+    ? { borderTopWidth: 1.5, borderTopColor: visualStyle.surfaces.borderStrong }
+    : undefined;
 
   const handlePress = useCallback(() => {
     if (onPressItem) {
@@ -65,6 +127,7 @@ export const EntityCardView = React.memo<EntityCardProps>(function EntityCardVie
       style={[
         styles.card,
         isGrid && styles.cardGrid,
+        cardAccentStyle,
         cardWidth ? { width: cardWidth } : undefined,
       ]}
       onPress={handlePress}
@@ -80,40 +143,50 @@ export const EntityCardView = React.memo<EntityCardProps>(function EntityCardVie
               style={[
                 styles.catBadge,
                 isGrid && styles.catBadgeGrid,
-                { borderColor: catInfo.color },
+                { borderColor: isArquivos ? colors.border : catInfo.color },
               ]}
             >
               <Text
                 style={[
                   styles.catBadgeText,
                   isGrid && styles.catBadgeTextGrid,
-                  { color: catInfo.color },
+                  { color: isArquivos ? colors.textSecondary : catInfo.color },
                 ]}
                 numberOfLines={1}
                 ellipsizeMode="tail"
               >
-                {entity.subCategory || catInfo.singular}
+                {isArquivos
+                  ? `[${String(entity.subCategory || catInfo.singular).toUpperCase()}]`
+                  : entity.subCategory || catInfo.singular}
               </Text>
             </View>
 
-            {entity.element && entity.element !== 'Nenhum' && (
+            {hasElement && (
               <View
                 style={[
                   styles.elBadge,
                   isGrid && styles.elBadgeGrid,
-                  { backgroundColor: elStyle.bg, borderColor: elStyle.border },
+                  visualStyle.flags.useSolidElementSeals
+                    ? { backgroundColor: solidSeal.bg, borderColor: solidSeal.border }
+                    : { backgroundColor: elStyle.bg, borderColor: elStyle.border },
                 ]}
               >
                 <Text
                   style={[
                     styles.elBadgeText,
                     isGrid && styles.elBadgeTextGrid,
-                    { color: elStyle.text },
+                    {
+                      color: visualStyle.flags.useSolidElementSeals
+                        ? solidSeal.text
+                        : elStyle.text,
+                      textTransform: visualStyle.flags.useSolidElementSeals ? 'uppercase' : 'none',
+                      letterSpacing: visualStyle.flags.useSolidElementSeals ? 0.5 : 0,
+                    },
                   ]}
                   numberOfLines={1}
                   ellipsizeMode="tail"
                 >
-                  {isGrid && entity.element.startsWith('Variável') ? 'Variável' : entity.element}
+                  {isGrid && entity.element!.startsWith('Variável') ? 'Variável' : entity.element}
                 </Text>
               </View>
             )}
@@ -131,13 +204,13 @@ export const EntityCardView = React.memo<EntityCardProps>(function EntityCardVie
                 <Ionicons
                   name={entity.prerequisite !== 'Nenhum' ? 'lock-closed-outline' : 'checkmark-circle-outline'}
                   size={isGrid ? 10 : 11}
-                  color={entity.prerequisite !== 'Nenhum' ? '#F59E0B' : colors.textMuted}
+                  color={entity.prerequisite !== 'Nenhum' ? (isDark ? '#F59E0B' : '#92400E') : colors.textMuted}
                 />
                 <Text
                   style={[
                     styles.prereqBadgeText,
                     isGrid && styles.prereqBadgeTextGrid,
-                    { color: entity.prerequisite !== 'Nenhum' ? '#F59E0B' : colors.textMuted },
+                    { color: entity.prerequisite !== 'Nenhum' ? (isDark ? '#F59E0B' : '#92400E') : colors.textMuted },
                   ]}
                   numberOfLines={1}
                   ellipsizeMode="tail"
@@ -174,7 +247,7 @@ export const EntityCardView = React.memo<EntityCardProps>(function EntityCardVie
                   style={[
                     styles.customBadgeText,
                     isGrid && styles.customBadgeTextGrid,
-                    { color: '#FBBF24' },
+                    { color: isDark ? '#FBBF24' : '#92400E' },
                   ]}
                   numberOfLines={1}
                   ellipsizeMode="tail"
@@ -186,6 +259,22 @@ export const EntityCardView = React.memo<EntityCardProps>(function EntityCardVie
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {symbolUri ? (
+              <View
+                style={[
+                  styles.symbolWrap,
+                  isGlass && styles.symbolWrapGlass,
+                  { borderColor: isGlass ? elStyle.border : 'transparent' },
+                ]}
+              >
+                <Image
+                  source={{ uri: symbolUri }}
+                  style={{ width: isGrid ? 16 : 20, height: isGrid ? 16 : 20 }}
+                  resizeMode="contain"
+                />
+              </View>
+            ) : null}
+
             <TouchableOpacity
               style={styles.favBtn}
               onPress={(e) => {
@@ -320,19 +409,31 @@ export const EntityCard = React.memo<EntityCardProps>(function EntityCard(props)
   return <EntityCardConnected {...props} />;
 });
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => {
+  const isDossie = visualStyle.id === 'dossie';
+  const isGlass = visualStyle.id === 'cris_glass';
+  const isArquivos = visualStyle.id === 'arquivos_secretos';
+
+  return StyleSheet.create({
     card: {
-      backgroundColor: colors.surface,
-      borderRadius: 14,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
+      ...(isGlass
+        ? {
+            borderTopColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)',
+          }
+        : {}),
       padding: 14,
       marginBottom: 10,
+      ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+        ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+        : {}),
     },
     cardGrid: {
       padding: 10,
-      borderRadius: 12,
+      borderRadius: visualStyle.radii.cardCompact,
       justifyContent: 'space-between',
     },
     topContent: {
@@ -343,6 +444,21 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
       alignItems: 'flex-start',
       marginBottom: 6,
+    },
+    symbolWrap: {
+      width: 22,
+      height: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+      opacity: 0.86,
+    },
+    symbolWrapGlass: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      borderWidth: 1,
+      backgroundColor: visualStyle.surfaces.cardElevatedBg,
+      opacity: 1,
     },
     favBtn: {
       paddingLeft: 4,
@@ -362,10 +478,10 @@ const createStyles = (colors: ThemeColors) =>
     },
     catBadge: {
       borderWidth: 1,
-      borderRadius: 6,
+      borderRadius: visualStyle.radii.badge,
       paddingHorizontal: 7,
       paddingVertical: 2,
-      backgroundColor: colors.surfaceElevated,
+      backgroundColor: isDossie || isArquivos ? 'transparent' : colors.surfaceElevated,
       maxWidth: '100%',
     },
     catBadgeGrid: {
@@ -373,15 +489,16 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 1.5,
     },
     catBadgeText: {
-      fontSize: 11,
+      fontSize: isArquivos ? 10 : 11,
       fontWeight: '700',
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.mono : undefined,
     },
     catBadgeTextGrid: {
-      fontSize: 10,
+      fontSize: isArquivos ? 9 : 10,
     },
     elBadge: {
       borderWidth: 1,
-      borderRadius: 6,
+      borderRadius: visualStyle.radii.badge,
       paddingHorizontal: 7,
       paddingVertical: 2,
       maxWidth: '100%',
@@ -391,15 +508,16 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 1.5,
     },
     elBadgeText: {
-      fontSize: 11,
-      fontWeight: '700',
+      fontSize: 10.5,
+      fontWeight: '800',
+      fontFamily: isArquivos ? visualStyle.fonts.mono : undefined,
     },
     elBadgeTextGrid: {
-      fontSize: 10,
+      fontSize: 9.5,
     },
     customBadge: {
-      backgroundColor: 'rgba(16, 185, 129, 0.2)',
-      borderRadius: 6,
+      backgroundColor: isArquivos ? visualStyle.surfaces.kraftBg : 'rgba(16, 185, 129, 0.2)',
+      borderRadius: visualStyle.radii.badge,
       paddingHorizontal: 6,
       paddingVertical: 2,
       maxWidth: '100%',
@@ -409,9 +527,10 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 1.5,
     },
     customBadgeText: {
-      color: '#34D399',
+      color: isArquivos ? visualStyle.surfaces.kraftText : isDark ? '#34D399' : '#047857',
       fontSize: 10,
       fontWeight: '800',
+      fontFamily: isArquivos ? visualStyle.fonts.mono : undefined,
     },
     customBadgeTextGrid: {
       fontSize: 9,
@@ -422,14 +541,14 @@ const createStyles = (colors: ThemeColors) =>
       gap: 3,
       paddingHorizontal: 6,
       paddingVertical: 2,
-      borderRadius: 6,
+      borderRadius: visualStyle.radii.badge,
       borderWidth: 1,
       maxWidth: '100%',
     },
     prereqBadgeGrid: {
       paddingHorizontal: 4,
       paddingVertical: 1,
-      borderRadius: 4,
+      borderRadius: visualStyle.radii.badge,
     },
     prereqBadgeRequired: {
       backgroundColor: 'rgba(245, 158, 11, 0.12)',
@@ -448,9 +567,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     title: {
       color: colors.text,
-      fontSize: 17,
+      fontSize: isDossie ? 17.5 : 17,
       fontWeight: '800',
       marginBottom: 4,
+      fontFamily: visualStyle.fonts.display,
+      letterSpacing: isDossie || isArquivos ? 0.3 : 0,
     },
     titleGrid: {
       fontSize: 14,
@@ -459,9 +580,10 @@ const createStyles = (colors: ThemeColors) =>
     },
     summary: {
       color: colors.textSecondary,
-      fontSize: 13,
-      lineHeight: 19,
+      fontSize: isDossie ? 13.5 : isArquivos ? 12 : 13,
+      lineHeight: isDossie ? 19.5 : 19,
       marginBottom: 10,
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.serif : undefined,
     },
     summaryGrid: {
       fontSize: 11.5,
@@ -474,6 +596,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       borderTopWidth: 1,
       borderTopColor: colors.border,
+      borderStyle: isDossie ? 'dashed' : 'solid',
       paddingTop: 8,
     },
     footerRowGrid: {
@@ -492,10 +615,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     sourceText: {
       color: colors.textMuted,
-      fontSize: 12,
+      fontSize: isDossie || isArquivos ? 11 : 12,
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.mono : undefined,
     },
     sourceTextGrid: {
-      fontSize: 10.5,
+      fontSize: 10,
     },
     diceRow: {
       flexDirection: 'row',
@@ -514,14 +638,14 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.primarySoft,
       borderWidth: 1,
       borderColor: colors.primary,
-      borderRadius: 8,
+      borderRadius: isGlass ? 999 : visualStyle.radii.button,
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
     dicePillGrid: {
       paddingHorizontal: 6,
       paddingVertical: 2,
-      borderRadius: 6,
+      borderRadius: isGlass ? 999 : visualStyle.radii.button,
     },
     dicePillText: {
       color: colors.text,
@@ -532,3 +656,4 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 10,
     },
   });
+};

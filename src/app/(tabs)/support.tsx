@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import { SupportCenterView } from '../../components/SupportCenterView';
 
 export default function SupportScreen() {
@@ -8,6 +9,7 @@ export default function SupportScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AtmosphericBackground />
       <SupportCenterView activeRoute="/(tabs)/support" />
     </View>
   );

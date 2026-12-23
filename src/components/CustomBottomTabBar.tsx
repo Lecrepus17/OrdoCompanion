@@ -48,7 +48,7 @@ export const CustomBottomTabBar: React.FC<CustomBottomTabBarProps> = ({
   overflowTabs,
   onOpenMoreModal,
 }) => {
-  const { colors } = useTheme();
+  const { colors, visualStyle, visualStyleId } = useTheme();
   const router = useRouter();
   const { width, height } = useWindowDimensions();
 
@@ -64,159 +64,274 @@ export const CustomBottomTabBar: React.FC<CustomBottomTabBarProps> = ({
   // Verifica se a tela atual está dentro do modal (overflow)
   const isOverflowActive = overflowTabs.includes(currentRouteName);
 
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.surface,
+  const isArtDeco = visualStyleId === 'art_deco';
+  const isNeoBrutal = visualStyleId === 'neo_brutal';
+  const isCrt = visualStyleId === 'crt_terminal';
+  const isEInk = visualStyleId === 'e_ink';
+  const isFloatingGlass = visualStyle.flags.useFloatingTabBar;
+  const isDossie = visualStyleId === 'dossie';
+  const isArquivos = visualStyleId === 'arquivos_secretos';
+  const isGrimorio = visualStyleId === 'grimorio_oculto';
+  const isFoco = visualStyleId === 'foco_tatico';
+
+  const inactiveColor = isArquivos ? '#8F8478' : colors.textMuted;
+  const activeTextColor = isArquivos
+    ? '#F4EDE0'
+    : isDossie
+    ? colors.text
+    : colors.primary;
+  const activeIconColor = colors.primary;
+
+  const containerStyle: any = [
+    styles.container,
+    isFloatingGlass
+      ? {
+          backgroundColor: visualStyle.surfaces.tabBarBg,
+          borderColor: colors.border,
+          borderWidth: 1,
+          borderTopWidth: 1,
+          borderRadius: isLandscape ? 16 : 22,
+          marginHorizontal: isLandscape ? 8 : 12,
+          marginBottom: isLandscape ? 2 : Math.max(insets.bottom, 6),
+          height: isLandscape ? 40 : 58,
+          paddingTop: 2,
+          paddingBottom: 2,
+          ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+            ? { backdropFilter: visualStyle.surfaces.webBackdropBlur }
+            : {}),
+        }
+      : isDossie
+      ? {
+          backgroundColor: visualStyle.surfaces.tabBarBg,
+          borderTopColor: visualStyle.surfaces.borderStrong,
+          borderTopWidth: 1.5,
+          height: tabHeight,
+          paddingTop: isLandscape ? 2 : 6,
+          paddingBottom: bottomInset,
+        }
+      : isArquivos
+      ? {
+          backgroundColor: visualStyle.surfaces.tabBarBg,
+          borderTopColor: colors.primary,
+          borderTopWidth: 2,
+          height: tabHeight,
+          paddingTop: isLandscape ? 2 : 6,
+          paddingBottom: bottomInset,
+        }
+      : isNeoBrutal
+      ? {
+          backgroundColor: visualStyle.surfaces.tabBarBg,
+          borderTopColor: visualStyle.surfaces.borderStrong,
+          borderTopWidth: 2,
+          height: tabHeight,
+          paddingTop: isLandscape ? 2 : 6,
+          paddingBottom: bottomInset,
+        }
+      : isCrt || isEInk
+      ? {
+          backgroundColor: visualStyle.surfaces.tabBarBg,
+          borderTopColor: isEInk ? visualStyle.surfaces.borderStrong : colors.primary,
+          borderTopWidth: 2,
+          borderStyle: isCrt ? 'dashed' : 'solid',
+          height: tabHeight,
+          paddingTop: isLandscape ? 2 : 6,
+          paddingBottom: bottomInset,
+        }
+      : {
+          backgroundColor: visualStyle.surfaces.tabBarBg,
           borderTopColor: colors.border,
           height: tabHeight,
           paddingTop: isLandscape ? 2 : 6,
           paddingBottom: bottomInset,
         },
-      ]}
-    >
-      {/* Abas Fixadas na Ordem Definida pelo Usuário */}
-      {pinnedTabs.map((tabKey) => {
-        const route = state.routes.find((r) => r.name === tabKey);
-        const isFocused = currentRouteName === tabKey;
-        const meta = getTabMetadata(tabKey);
+  ];
 
-        const handlePress = () => {
-          if (isFocused) return;
+  const renderTabInner = (
+    iconName: string,
+    label: string,
+    isFocused: boolean,
+    overflowCount?: number
+  ) => {
+    const labelFontFamily =
+      isDossie || isArquivos ? visualStyle.fonts.mono : undefined;
 
-          if (route && navigation?.emit) {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (event?.defaultPrevented) return;
-          }
+    return (
+      <View
+        style={[
+          styles.tabInnerWrap,
+          isFloatingGlass &&
+            isFocused && {
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.primary,
+              borderWidth: 1,
+              borderRadius: 14,
+              paddingHorizontal: isLandscape ? 10 : 14,
+              paddingVertical: isLandscape ? 2 : 3,
+            },
+        ]}
+      >
+        {isDossie && isFocused ? (
+          <View
+            style={[
+              styles.dossieTopBar,
+              { backgroundColor: colors.primary },
+              isLandscape && { top: -4, width: 16, height: 2 },
+            ]}
+          />
+        ) : null}
 
-          if (route && typeof navigateToTab === 'function') {
-            navigateToTab(route.key);
-          } else if (navigation?.navigate) {
-            navigation.navigate(tabKey);
-          } else {
-            router.navigate(tabKey === 'index' ? '/' : `/(tabs)/${tabKey}`);
-          }
-        };
+        <View style={[styles.iconContainer, isLandscape && { minHeight: 18 }]}>
+          <Ionicons
+            name={iconName as any}
+            size={isLandscape ? 17 : 20}
+            color={isFocused ? activeIconColor : inactiveColor}
+          />
+          {!isDossie && !isFloatingGlass && !isArquivos && !isGrimorio && isFocused && (
+            <View
+              style={[
+                styles.focusedIndicator,
+                { backgroundColor: colors.primary },
+                isLandscape && { width: 10, height: 2, bottom: -2 },
+                isFoco && { width: 20, height: 2 },
+              ]}
+            />
+          )}
+          {(isGrimorio || isArtDeco) && isFocused && (
+            <View
+              style={{
+                position: 'absolute',
+                bottom: isLandscape ? -4 : -5,
+                width: 5,
+                height: 5,
+                backgroundColor: colors.primary,
+                transform: [{ rotate: '45deg' }],
+              }}
+            />
+          )}
+          {typeof overflowCount === 'number' && !isFocused && (
+            <View
+              style={[
+                styles.overflowCountBadge,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primary,
+                  borderRadius: isArquivos ? 0 : 7,
+                },
+                isLandscape && { top: -2, right: -6, minWidth: 12, height: 12, borderRadius: isArquivos ? 0 : 6 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.overflowCountText,
+                  { color: isArquivos ? '#F4EDE0' : colors.primary },
+                  isLandscape && { fontSize: 7.5 },
+                ]}
+              >
+                {overflowCount}
+              </Text>
+            </View>
+          )}
+        </View>
 
-        return (
+        <Text
+          style={[
+            styles.tabLabel,
+            {
+              color: isFocused ? activeTextColor : inactiveColor,
+              fontWeight: isFocused ? '800' : '600',
+              fontFamily: labelFontFamily,
+              fontSize: isLandscape ? 8.5 : isArquivos ? 9 : isDossie ? 9.5 : 10.5,
+              marginTop: isLandscape ? 1 : 2,
+              letterSpacing: isArquivos ? 0.5 : 0,
+              textTransform: isArquivos ? 'uppercase' : 'none',
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </View>
+    );
+  };
+
+  return (
+    <View style={isFloatingGlass ? styles.floatingOuter : undefined}>
+      <View style={containerStyle}>
+        {/* Abas Fixadas na Ordem Definida pelo Usuário */}
+        {pinnedTabs.map((tabKey) => {
+          const route = state.routes.find((r) => r.name === tabKey);
+          const isFocused = currentRouteName === tabKey;
+          const meta = getTabMetadata(tabKey);
+
+          const handlePress = () => {
+            if (isFocused) return;
+
+            if (route && navigation?.emit) {
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (event?.defaultPrevented) return;
+            }
+
+            if (route && typeof navigateToTab === 'function') {
+              navigateToTab(route.key);
+            } else if (navigation?.navigate) {
+              navigation.navigate(tabKey);
+            } else {
+              router.navigate(tabKey === 'index' ? '/' : `/(tabs)/${tabKey}`);
+            }
+          };
+
+          return (
+            <TouchableOpacity
+              key={tabKey}
+              accessibilityRole="button"
+              accessibilityState={isFocused ? { selected: true } : {}}
+              accessibilityLabel={meta.label}
+              testID={`tab-button-${tabKey}`}
+              onPress={handlePress}
+              style={[styles.tabButton, isLandscape && { paddingVertical: 0 }]}
+              activeOpacity={0.7}
+            >
+              {renderTabInner(
+                isFocused ? meta.icon : `${meta.icon}-outline`,
+                meta.label,
+                isFocused
+              )}
+            </TouchableOpacity>
+          );
+        })}
+
+        {/* Botão Dinâmico "Mais" (exibido apenas quando houver abas excedentes) */}
+        {overflowTabs.length > 0 && (
           <TouchableOpacity
-            key={tabKey}
             accessibilityRole="button"
-            accessibilityState={isFocused ? { selected: true } : {}}
-            accessibilityLabel={meta.label}
-            testID={`tab-button-${tabKey}`}
-            onPress={handlePress}
+            accessibilityState={isOverflowActive ? { selected: true } : {}}
+            accessibilityLabel="Outras Telas"
+            testID="tab-button-more"
+            onPress={onOpenMoreModal}
             style={[styles.tabButton, isLandscape && { paddingVertical: 0 }]}
             activeOpacity={0.7}
           >
-            <View style={[styles.iconContainer, isLandscape && { minHeight: 18 }]}>
-              <Ionicons
-                name={(isFocused ? meta.icon : `${meta.icon}-outline`) as any}
-                size={isLandscape ? 17 : 21}
-                color={isFocused ? colors.primary : colors.textMuted}
-              />
-              {isFocused && (
-                <View
-                  style={[
-                    styles.focusedIndicator,
-                    { backgroundColor: colors.primary },
-                    isLandscape && { width: 10, height: 2, bottom: -2 },
-                  ]}
-                />
-              )}
-            </View>
-
-            <Text
-              style={[
-                styles.tabLabel,
-                {
-                  color: isFocused ? colors.primary : colors.textMuted,
-                  fontWeight: isFocused ? '800' : '600',
-                  fontSize: isLandscape ? 9 : 10.5,
-                  marginTop: isLandscape ? 1 : 2,
-                },
-              ]}
-              numberOfLines={1}
-            >
-              {meta.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-
-      {/* Botão Dinâmico "Mais" (exibido apenas quando houver abas excedentes) */}
-      {overflowTabs.length > 0 && (
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityState={isOverflowActive ? { selected: true } : {}}
-          accessibilityLabel="Outras Telas"
-          testID="tab-button-more"
-          onPress={onOpenMoreModal}
-          style={[styles.tabButton, isLandscape && { paddingVertical: 0 }]}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.iconContainer, isLandscape && { minHeight: 18 }]}>
-            <Ionicons
-              name={isOverflowActive ? 'apps' : 'apps-outline'}
-              size={isLandscape ? 17 : 21}
-              color={isOverflowActive ? colors.primary : colors.textMuted}
-            />
-            {isOverflowActive ? (
-              <View
-                style={[
-                  styles.focusedIndicator,
-                  { backgroundColor: colors.primary },
-                  isLandscape && { width: 10, height: 2, bottom: -2 },
-                ]}
-              />
-            ) : (
-              <View
-                style={[
-                  styles.overflowCountBadge,
-                  { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-                  isLandscape && { top: -2, right: -6, minWidth: 12, height: 12, borderRadius: 6 },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.overflowCountText,
-                    { color: colors.primary },
-                    isLandscape && { fontSize: 7.5 },
-                  ]}
-                >
-                  {overflowTabs.length}
-                </Text>
-              </View>
+            {renderTabInner(
+              isOverflowActive ? 'apps' : 'apps-outline',
+              'Mais',
+              isOverflowActive,
+              overflowTabs.length
             )}
-          </View>
-
-          <Text
-            style={[
-              styles.tabLabel,
-              {
-                color: isOverflowActive ? colors.primary : colors.textMuted,
-                fontWeight: isOverflowActive ? '800' : '600',
-                fontSize: isLandscape ? 9 : 10.5,
-                marginTop: isLandscape ? 1 : 2,
-              },
-            ]}
-            numberOfLines={1}
-          >
-            Mais
-          </Text>
-        </TouchableOpacity>
-      )}
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  floatingOuter: {
+    backgroundColor: 'transparent',
+  },
   container: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -225,8 +340,8 @@ const styles = StyleSheet.create({
     elevation: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
   },
   tabButton: {
     flex: 1,
@@ -234,11 +349,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 2,
   },
+  tabInnerWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    maxWidth: '96%',
+  },
+  dossieTopBar: {
+    position: 'absolute',
+    top: -8,
+    width: 24,
+    height: 2.5,
+  },
   iconContainer: {
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 24,
+    minHeight: 22,
   },
   focusedIndicator: {
     position: 'absolute',

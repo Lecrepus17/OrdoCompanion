@@ -15,7 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
-import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import { BookInfo, CompendiumEntity } from '../../types/compendium';
 import { PdfViewerModal, PdfViewerMode } from '../../components/PdfViewerModal';
 import { BookWhatsNewModal } from '../../components/BookWhatsNewModal';
@@ -154,7 +155,7 @@ export default function BooksScreen() {
   const router = useRouter();
   const { books, catalogBooks, entities, searchInBookPages, openPdfAccessModal, deletePdfBook } =
     useApp();
-  const { colors } = useTheme();
+  const { colors, isDark, visualStyle } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 10);
   const styles = useThemedStyles(createStyles);
@@ -266,8 +267,8 @@ export default function BooksScreen() {
         <View style={styles.snippetHeader}>
           <Text style={styles.snippetBook}>{item.bookTitle}</Text>
           <View style={styles.snippetPageBadge}>
-            <Ionicons name="document-text-outline" size={12} color="#FCA5A5" />
-            <Text style={styles.snippetPage}>Abrir Livro • Pág. {item.pageNumber}</Text>
+            <Ionicons name="document-text-outline" size={12} color={isDark ? '#FCA5A5' : '#991B1B'} />
+            <Text style={[styles.snippetPage, { color: isDark ? '#FCA5A5' : '#991B1B' }]}>Abrir Livro • Pág. {item.pageNumber}</Text>
           </View>
         </View>
         <Text style={styles.snippetSection}>{item.section}</Text>
@@ -278,6 +279,7 @@ export default function BooksScreen() {
 
   return (
     <View style={styles.container}>
+      <AtmosphericBackground />
       {/* Busca Textual nas Páginas dos Livros */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 12, marginBottom: 8 }}>
         <View style={[styles.searchBarWrap, { flex: 1, marginHorizontal: 0, marginTop: 0, marginBottom: 0 }]}>
@@ -309,8 +311,8 @@ export default function BooksScreen() {
           }}
           accessibilityLabel="Disponibilizar PDFs e Senha do Mestre"
         >
-          <Ionicons name="cloud-upload-outline" size={16} color="#FFF" />
-          <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFF' }}>Disponibilizar PDF</Text>
+          <Ionicons name="cloud-upload-outline" size={16} color={visualStyle.surfaces.onPrimary} />
+          <Text style={{ fontSize: 12, fontWeight: '800', color: visualStyle.surfaces.onPrimary }}>Disponibilizar PDF</Text>
         </TouchableOpacity>
       </View>
 
@@ -429,7 +431,7 @@ export default function BooksScreen() {
                         style={styles.readBookBtn}
                         onPress={() => openBookAtPage(book, 1)}
                       >
-                        <Ionicons name="book-outline" size={14} color="#FFF" />
+                        <Ionicons name="book-outline" size={14} color={visualStyle.surfaces.onPrimary} />
                         <Text style={styles.readBookBtnText}>Ler PDF</Text>
                       </TouchableOpacity>
 
@@ -525,8 +527,17 @@ export default function BooksScreen() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => {
+  const isGlass = visualStyle.id === 'cris_glass';
+  const glassCardExtras: any = {
+    ...(isGlass
+      ? { borderTopColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)' }
+      : {}),
+    ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+      ? { backdropFilter: visualStyle.surfaces.webBackdropBlur }
+      : {}),
+  };
+  return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background,
@@ -534,14 +545,15 @@ const createStyles = (colors: ThemeColors) =>
     searchBarWrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.surface,
+      backgroundColor: visualStyle.surfaces.cardBg,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 12,
+      borderRadius: visualStyle.radii.input,
       margin: 14,
       paddingHorizontal: 12,
       height: 44,
       gap: 8,
+      ...glassCardExtras,
     },
     searchInput: {
       flex: 1,
@@ -560,12 +572,13 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 8,
     },
     snippetCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 12,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 13,
       marginBottom: 10,
+      ...glassCardExtras,
     },
     snippetHeader: {
       flexDirection: 'row',
@@ -606,12 +619,13 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: 18,
     },
     pipelineBanner: {
-      backgroundColor: colors.surfaceElevated,
-      borderRadius: 14,
+      backgroundColor: visualStyle.surfaces.cardElevatedBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 14,
       gap: 6,
+      ...glassCardExtras,
     },
     pipelineHeader: {
       flexDirection: 'row',
@@ -622,6 +636,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.text,
       fontWeight: '800',
       fontSize: 14,
+      fontFamily: visualStyle.fonts.display,
     },
     pipelineDesc: {
       color: colors.textSecondary,
@@ -636,15 +651,17 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.text,
       fontSize: 16,
       fontWeight: '800',
+      fontFamily: visualStyle.fonts.display,
       marginTop: 4,
     },
     bookCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 14,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 14,
       gap: 12,
+      ...glassCardExtras,
     },
     bookHeader: {
       flexDirection: 'row',
@@ -687,6 +704,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.text,
       fontSize: 16,
       fontWeight: '800',
+      fontFamily: visualStyle.fonts.display,
     },
     bookMeta: {
       color: colors.textMuted,
@@ -709,7 +727,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: 9,
     },
     readBookBtnText: {
-      color: '#FFF',
+      color: visualStyle?.surfaces.onPrimary ?? '#FFF',
       fontWeight: '800',
       fontSize: 12,
     },
@@ -880,3 +898,4 @@ const createStyles = (colors: ThemeColors) =>
       color: '#EF4444',
     },
   });
+};

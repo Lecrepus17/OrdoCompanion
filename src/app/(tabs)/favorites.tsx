@@ -14,7 +14,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
-import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import { EntityCard } from '../../components/EntityCard';
 import { RitualCardsBatchPrintModal } from '../../components/RitualCardsBatchPrintModal';
 import { confirmAction } from '../../utils/alert';
@@ -107,6 +108,7 @@ export default function FavoritesAndListsScreen() {
 
   return (
     <View style={styles.container}>
+      <AtmosphericBackground />
       {/* Sub-abas */}
       <View style={styles.tabsRow}>
         {(
@@ -423,8 +425,17 @@ export default function FavoritesAndListsScreen() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => {
+  const isGlass = visualStyle.id === 'cris_glass';
+  const glassCardExtras: any = {
+    ...(isGlass
+      ? { borderTopColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)' }
+      : {}),
+    ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+      ? { backdropFilter: visualStyle.surfaces.webBackdropBlur }
+      : {}),
+  };
+  return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background,
@@ -439,8 +450,8 @@ const createStyles = (colors: ThemeColors) =>
     tabPill: {
       paddingHorizontal: 12,
       paddingVertical: 7,
-      borderRadius: 16,
-      backgroundColor: colors.surface,
+      borderRadius: visualStyle.radii.chip,
+      backgroundColor: visualStyle.surfaces.cardBg,
       borderWidth: 1,
       borderColor: colors.border,
     },
@@ -552,17 +563,19 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: 19,
     },
     createCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 15,
       gap: 10,
+      ...glassCardExtras,
     },
     cardTitle: {
       color: colors.text,
       fontSize: 15,
       fontWeight: '800',
+      fontFamily: visualStyle.fonts.display,
     },
     themeInfoText: {
       color: colors.textSecondary,
@@ -571,8 +584,8 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 4,
     },
     themeItemCard: {
-      backgroundColor: colors.surfaceElevated,
-      borderRadius: 14,
+      backgroundColor: visualStyle.surfaces.cardElevatedBg,
+      borderRadius: visualStyle.radii.cardCompact,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 14,
@@ -741,3 +754,4 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 2,
     },
   });
+};

@@ -18,6 +18,7 @@ import { useRouter } from 'expo-router';
 
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import {
   AI_STORAGE_KEYS,
   AiConfig,
@@ -90,7 +91,7 @@ const ORACLE_CATEGORY_TABS: Array<{ id: 'all' | 'specialist' | 'canon' | 'relics
 ];
 
 export default function OracleScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, visualStyle } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -683,8 +684,20 @@ export default function OracleScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
     >
+      <AtmosphericBackground />
       {/* CABEÇALHO TEMÁTICO */}
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: visualStyle.surfaces.headerBg,
+            borderBottomColor: colors.border,
+            ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+              ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+              : {}),
+          },
+        ]}
+      >
         <View style={styles.headerTop}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -692,7 +705,10 @@ export default function OracleScreen() {
               <Text
                 style={[
                   styles.headerTitle,
-                  { color: activeRelic === 'none' ? colors.text : activeColor },
+                  {
+                    color: activeRelic === 'none' ? colors.text : activeColor,
+                    fontFamily: visualStyle.fonts.display,
+                  },
                 ]}
                 numberOfLines={1}
               >
@@ -1146,8 +1162,15 @@ export default function OracleScreen() {
             style={[
               styles.welcomeCard,
               {
-                backgroundColor: activeRelic === 'none' ? colors.surface : currentRelicMeta.accentBg,
+                backgroundColor: activeRelic === 'none' ? visualStyle.surfaces.cardBg : currentRelicMeta.accentBg,
                 borderColor: activeRelic === 'none' ? colors.border : currentRelicMeta.color,
+                borderRadius: visualStyle.radii.card,
+                ...(activeRelic === 'none' && visualStyle.id === 'cris_glass'
+                  ? { borderTopColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)' }
+                  : {}),
+                ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+                  ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+                  : {}),
               },
             ]}
           >
@@ -1157,7 +1180,10 @@ export default function OracleScreen() {
             <Text
               style={[
                 styles.welcomeTitle,
-                { color: activeRelic === 'none' ? colors.primary : activeColor },
+                {
+                  color: activeRelic === 'none' ? colors.primary : activeColor,
+                  fontFamily: visualStyle.fonts.display,
+                },
               ]}
             >
               {welcomeContent.title}
@@ -1191,7 +1217,14 @@ export default function OracleScreen() {
                 onPress={() => handleSendMessage(prompt)}
                 style={[
                   styles.quickPromptBtn,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  {
+                    backgroundColor: visualStyle.surfaces.cardBg,
+                    borderColor: colors.border,
+                    borderRadius: visualStyle.radii.button,
+                    ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+                      ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+                      : {}),
+                  },
                 ]}
               >
                 <Ionicons name="help-circle-outline" size={14} color={activeColor} />

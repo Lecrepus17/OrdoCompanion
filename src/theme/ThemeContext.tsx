@@ -14,55 +14,115 @@ import {
   ThemeId,
 } from './themes';
 import { COLORS } from './colors';
+import {
+  DEFAULT_VISUAL_STYLE_ID,
+  getAvailableVisualStyles,
+  normalizeVisualStyleId,
+  resolveStyledThemeColors,
+  resolveVisualStyleTokens,
+  VisualStyleDefinition,
+  VisualStyleId,
+  VisualStyleTokens,
+} from './visualStyles';
+import { useOrdoFonts } from './typography';
 
-const THEME_STORAGE_KEY = '@guia_ordem_theme_id';
+export const THEME_STORAGE_KEY = '@guia_ordem_theme_id';
+export const VISUAL_STYLE_STORAGE_KEY = '@guia_ordem_visual_style_id';
 
 export interface ThemeContextValue {
   theme: ThemeDefinition;
   themeId: ThemeId;
   baseThemeId: BaseThemeId;
   colorMode: ThemeColorMode;
+  visualStyleId: VisualStyleId;
+  visualStyle: VisualStyleTokens;
+  fontsLoaded: boolean;
   colors: ThemeColors;
   isDark: boolean;
   setThemeId: (id: ThemeId) => Promise<void>;
   setBaseThemeId: (baseId: BaseThemeId) => Promise<void>;
   setColorMode: (mode: ThemeColorMode) => Promise<void>;
   toggleColorMode: () => Promise<void>;
+  setVisualStyleId: (styleId: VisualStyleId) => Promise<void>;
   availableThemes: ThemeDefinition[];
+  availableVisualStyles: VisualStyleDefinition[];
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
+function syncLegacyColorsObject(nextColors: ThemeColors): void {
+  Object.assign(COLORS, nextColors);
+  if (COLORS.elements && nextColors.elements) {
+    Object.assign(COLORS.elements, nextColors.elements);
+  }
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [themeId, setThemeIdState] = useState<ThemeId>(DEFAULT_THEME_ID);
+  const [visualStyleId, setVisualStyleIdState] = useState<VisualStyleId>(DEFAULT_VISUAL_STYLE_ID);
+  const fontsLoaded = useOrdoFonts();
 
-  // Carrega tema salvo do AsyncStorage na inicialização
+  // Carrega tema e estilo visual salvos do AsyncStorage na inicialização
   useEffect(() => {
+    let mounted = true;
     (async () => {
       try {
-        const savedId = await AsyncStorage.getItem(THEME_STORAGE_KEY);
-        if (savedId) {
-          const themeDef = getTheme(savedId);
-          setThemeIdState(themeDef.id);
-          // Sincroniza o objeto mutável COLORS legado
-          Object.assign(COLORS, themeDef.colors);
-          if (COLORS.elements) {
-            Object.assign(COLORS.elements, themeDef.colors.elements);
-          }
+        const [savedThemeId, savedStyleId] = await Promise.all([
+          AsyncStorage.getItem(THEME_STORAGE_KEY),
+          AsyncStorage.getItem(VISUAL_STYLE_STORAGE_KEY),
+        ]);
+        if (!mounted) return;
+
+        const resolvedTheme = savedThemeId ? getTheme(savedThemeId) : getTheme(DEFAULT_THEME_ID);
+        const resolvedStyle = savedStyleId
+          ? normalizeVisualStyleId(savedStyleId)
+          : DEFAULT_VISUAL_STYLE_ID;
+
+        if (savedThemeId) {
+          setThemeIdState(resolvedTheme.id);
         }
+        if (savedStyleId) {
+          setVisualStyleIdState(resolvedStyle);
+        }
+
+        const styled = resolveStyledThemeColors(resolvedTheme, resolvedStyle);
+        syncLegacyColorsObject(styled);
       } catch (err) {
         console.warn('Erro ao carregar tema do storage:', err);
       }
     })();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  const theme = useMemo(() => getTheme(themeId), [themeId]);
-  const colors = theme.colors;
+  const rawTheme = useMemo(() => getTheme(themeId), [themeId]);
+  const colors = useMemo(
+    () => resolveStyledThemeColors(rawTheme, visualStyleId),
+    [rawTheme, visualStyleId]
+  );
+  const theme = useMemo<ThemeDefinition>(
+    () => ({
+      ...rawTheme,
+      colors,
+    }),
+    [rawTheme, colors]
+  );
   const isDark = theme.isDark;
   const { baseThemeId, colorMode } = useMemo(
     () => resolveBaseThemeAndMode(theme.id),
     [theme.id]
   );
+
+  const visualStyle = useMemo(
+    () => resolveVisualStyleTokens(rawTheme, colors, visualStyleId, fontsLoaded),
+    [rawTheme, colors, visualStyleId, fontsLoaded]
+  );
+
+  // Mantém COLORS legado sincronizado sempre que colors mudar
+  useEffect(() => {
+    syncLegacyColorsObject(colors);
+  }, [colors]);
 
   // Sincroniza <meta name="theme-color"> e color-scheme na Web / PWA
   useEffect(() => {
@@ -75,28 +135,40 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         document.head.appendChild(meta);
       }
       if (meta) {
-        meta.setAttribute('content', theme.colors.background);
+        meta.setAttribute('content', colors.background);
+      }
+      let colorSchemeMeta = document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null;
+      if (!colorSchemeMeta && document.head) {
+        colorSchemeMeta = document.createElement('meta');
+        colorSchemeMeta.name = 'color-scheme';
+        document.head.appendChild(colorSchemeMeta);
+      }
+      if (colorSchemeMeta) {
+        colorSchemeMeta.setAttribute('content', isDark ? 'dark' : 'light');
       }
       if (document.documentElement?.style) {
-        document.documentElement.style.colorScheme = theme.isDark ? 'dark' : 'light';
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+      }
+      if (document.body?.style) {
+        document.body.style.backgroundColor = colors.background;
       }
     } catch {}
-  }, [theme]);
+  }, [colors.background, isDark]);
 
-  const setThemeId = useCallback(async (id: ThemeId) => {
-    const nextTheme = getTheme(id);
-    setThemeIdState(nextTheme.id);
-    // Sincroniza o objeto COLORS imediatamente
-    Object.assign(COLORS, nextTheme.colors);
-    if (COLORS.elements) {
-      Object.assign(COLORS.elements, nextTheme.colors.elements);
-    }
-    try {
-      await AsyncStorage.setItem(THEME_STORAGE_KEY, nextTheme.id);
-    } catch (err) {
-      console.warn('Erro ao salvar tema:', err);
-    }
-  }, []);
+  const setThemeId = useCallback(
+    async (id: ThemeId) => {
+      const nextRawTheme = getTheme(id);
+      setThemeIdState(nextRawTheme.id);
+      const nextColors = resolveStyledThemeColors(nextRawTheme, visualStyleId);
+      syncLegacyColorsObject(nextColors);
+      try {
+        await AsyncStorage.setItem(THEME_STORAGE_KEY, nextRawTheme.id);
+      } catch (err) {
+        console.warn('Erro ao salvar tema:', err);
+      }
+    },
+    [visualStyleId]
+  );
 
   const setBaseThemeId = useCallback(
     async (nextBaseId: BaseThemeId) => {
@@ -118,7 +190,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     await setColorMode(colorMode === 'dark' ? 'light' : 'dark');
   }, [colorMode, setColorMode]);
 
+  const setVisualStyleId = useCallback(
+    async (nextStyleId: VisualStyleId) => {
+      const normalized = normalizeVisualStyleId(nextStyleId);
+      setVisualStyleIdState(normalized);
+      const nextColors = resolveStyledThemeColors(rawTheme, normalized);
+      syncLegacyColorsObject(nextColors);
+      try {
+        await AsyncStorage.setItem(VISUAL_STYLE_STORAGE_KEY, normalized);
+      } catch (err) {
+        console.warn('Erro ao salvar estilo visual:', err);
+      }
+    },
+    [rawTheme]
+  );
+
   const availableThemes = useMemo(() => getAvailableThemes(), []);
+  const availableVisualStyles = useMemo(() => getAvailableVisualStyles(), []);
 
   const contextValue = useMemo<ThemeContextValue>(
     () => ({
@@ -126,25 +214,35 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       themeId: theme.id,
       baseThemeId,
       colorMode,
+      visualStyleId,
+      visualStyle,
+      fontsLoaded,
       colors,
       isDark,
       setThemeId,
       setBaseThemeId,
       setColorMode,
       toggleColorMode,
+      setVisualStyleId,
       availableThemes,
+      availableVisualStyles,
     }),
     [
       theme,
       baseThemeId,
       colorMode,
+      visualStyleId,
+      visualStyle,
+      fontsLoaded,
       colors,
       isDark,
       setThemeId,
       setBaseThemeId,
       setColorMode,
       toggleColorMode,
+      setVisualStyleId,
       availableThemes,
+      availableVisualStyles,
     ]
   );
 
@@ -163,18 +261,29 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-// Cache global por chave composta `${base}:${mode}` (ou custom themeId) e fábrica de estilo
+// Cache global por chave composta `${base}:${mode}:${style}:${fonts}` e fábrica de estilo
 const stylesCache = new Map<string, WeakMap<Function, any>>();
 
 /**
- * Hook para criar e memoizar estilos reativos ao tema ativo.
- * Compartilha instâncias idênticas entre múltiplos componentes da tela.
+ * Hook para criar e memoizar estilos reativos ao tema e ao estilo visual ativo.
+ * Retrocompatível com fábricas `(colors)` e `(colors, isDark)`.
  */
 export function useThemedStyles<T extends Record<string, any>>(
-  styleFactory: (colors: ThemeColors, isDark: boolean) => T
+  styleFactory: (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => T
 ): T {
-  const { colors, isDark, theme, themeId, baseThemeId, colorMode } = useTheme();
-  const cacheKey = theme.baseId ? `${baseThemeId}:${colorMode}` : String(themeId);
+  const {
+    colors,
+    isDark,
+    theme,
+    themeId,
+    baseThemeId,
+    colorMode,
+    visualStyleId,
+    visualStyle,
+    fontsLoaded,
+  } = useTheme();
+  const basePart = theme.baseId ? `${baseThemeId}:${colorMode}` : String(themeId);
+  const cacheKey = `${basePart}:${visualStyleId}:${fontsLoaded ? '1' : '0'}`;
 
   return useMemo(() => {
     let themeCache = stylesCache.get(cacheKey);
@@ -185,9 +294,9 @@ export function useThemedStyles<T extends Record<string, any>>(
 
     let cachedStyles = themeCache.get(styleFactory);
     if (!cachedStyles) {
-      cachedStyles = styleFactory(colors, isDark);
+      cachedStyles = styleFactory(colors, isDark, visualStyle);
       themeCache.set(styleFactory, cachedStyles);
     }
     return cachedStyles as T;
-  }, [colors, isDark, cacheKey, styleFactory]);
+  }, [colors, isDark, visualStyle, cacheKey, styleFactory]);
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +13,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
-import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import { TrainingDegree } from '../../types/compendium';
 import { confirmAction } from '../../utils/alert';
 import {
@@ -32,7 +34,7 @@ const TRAINING_DEGREES: Array<{ label: string; value: TrainingDegree }> = [
 
 export default function DiceScreen() {
   const { rollSkillTest, rollFormula, rollHistory, clearRollHistory } = useApp();
-  const { colors } = useTheme();
+  const { colors, visualStyle } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 10);
   const styles = useThemedStyles(createStyles);
@@ -84,7 +86,9 @@ export default function DiceScreen() {
   const totalBonus = training + otherBonus;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: 90 + bottomInset }]}>
+    <View style={styles.container}>
+      <AtmosphericBackground />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingBottom: 90 + bottomInset }]}>
       {/* Card 1: Teste de Perícia (Sistema Ordem Paranormal) */}
       <View style={styles.card}>
         <View style={styles.cardHeader}>
@@ -362,18 +366,28 @@ export default function DiceScreen() {
                 style={{ backgroundColor: colors.primary, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 6 }}
                 onPress={handleAddFormula}
               >
-                <Text style={{ color: '#FFF', fontWeight: '800' }}>Salvar Dado</Text>
+                <Text style={{ color: visualStyle.surfaces.onPrimary, fontWeight: '800' }}>Salvar Dado</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => {
+  const isGlass = visualStyle.id === 'cris_glass';
+  const glassCardExtras: any = {
+    ...(isGlass
+      ? { borderTopColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)' }
+      : {}),
+    ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+      ? { backdropFilter: visualStyle.surfaces.webBackdropBlur }
+      : {}),
+  };
+  return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background,
@@ -384,12 +398,13 @@ const createStyles = (colors: ThemeColors) =>
       gap: 14,
     },
     card: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 16,
       gap: 12,
+      ...glassCardExtras,
     },
     cardHeader: {
       flexDirection: 'row',
@@ -400,6 +415,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.text,
       fontSize: 16,
       fontWeight: '800',
+      fontFamily: visualStyle.fonts.display,
     },
     subLabel: {
       color: colors.textSecondary,
@@ -471,11 +487,11 @@ const createStyles = (colors: ThemeColors) =>
       gap: 8,
       backgroundColor: colors.primary,
       paddingVertical: 14,
-      borderRadius: 12,
+      borderRadius: visualStyle.radii.button,
       marginTop: 4,
     },
     rollMainBtnText: {
-      color: '#FFF',
+      color: visualStyle.surfaces.onPrimary,
       fontSize: 15,
       fontWeight: '900',
     },
@@ -488,7 +504,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surfaceElevated,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 10,
+      borderRadius: visualStyle.radii.input,
       paddingHorizontal: 12,
       color: colors.text,
       fontSize: 15,
@@ -498,7 +514,7 @@ const createStyles = (colors: ThemeColors) =>
     formulaRollBtn: {
       backgroundColor: colors.accent,
       paddingHorizontal: 18,
-      borderRadius: 10,
+      borderRadius: visualStyle.radii.button,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -596,3 +612,4 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: '900',
     },
   });
+};

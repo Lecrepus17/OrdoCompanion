@@ -6,7 +6,26 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Correção do título `11 PDFs`, atualização dos 10 prints e re-renderização do vídeo promocional:
+### 1. Sistema de 14 Estilos Visuais + 10 Temas Base (280 combinações) + modal padronizado em 2 colunas + gradiente e tipografia OFL:
+
+#### Título:
+`feat(themes,ui): expande para 14 estilos visuais e 10 temas em grade 2 colunas com gradiente e WCAG AA`
+
+#### Descrição (Body):
+- Adiciona 6 fontes OFL offline em `assets/fonts/` (`Cinzel`, `Crimson Pro`, `Girassol`, `Oswald`, `Space Grotesk`, `Special Elite`) e loader não bloqueante em `src/theme/typography.ts`
+- Adiciona 4 novos temas base (`sobrevivente`, `cris`, `tenebris`, `santo_berco` — Escuro e Claro) em `src/theme/themes.ts`, totalizando 10 temas / 20 paletas oficiais
+- Adiciona 14 estilos de interface em `src/theme/visualStyles.ts` (`dossie`, `cris_glass`, `arquivos_secretos`, `grimorio_oculto`, `foco_tatico`, `neo_brutal`, `crt_terminal`, `suico_industrial`, `hud_tatico`, `caderno_campo`, `art_deco`, `e_ink`, `soft_craft`, `classico`), totalizando 280 combinações com contraste WCAG 2.1 AA nas 140 variantes claras
+- Padroniza `ThemeSelectorModal.tsx` exibindo **Estilo da Interface** e **Cor do Tema** na mesma grade compacta de 2 colunas dentro do `ScrollView`, com `header` e `Escuro / Claro` fixos no topo
+- Suporta padrões sutis de fundo (`grain`, `scanlines`, `grid`) em `AtmosphericBackground.tsx`, banners em `OrdoEditorialPrimitives.tsx`, assinaturas de card em `EntityCard.tsx`, `CustomBottomTabBar.tsx` e `_layout.tsx`
+- Corrige empilhamento de abas (`AtmosphericBackground` por cena opaca) e adiciona `surfaces.onPrimary` + cores condicionais `isDark` no modo Claro/Papel; validado com `typecheck`, `31/31` testes direcionados, `test:db` e `build:pc`
+
+#### Comando Git Pronto:
+```bash
+git add assets/fonts/ src/theme/ src/components/AtmosphericBackground.tsx src/components/OrdoEditorialPrimitives.tsx src/components/ThemeSelectorModal.tsx src/components/CustomBottomTabBar.tsx src/components/EntityCard.tsx src/components/SupportCenterView.tsx src/app/_layout.tsx src/app/+html.tsx public/index.html "src/app/(tabs)/" "src/app/entity/" tests/setup.ts tests/themes.test.ts tests/visualStyles.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "feat(themes,ui): expande para 14 estilos visuais e 10 temas em grade 2 colunas com gradiente e WCAG AA" -m "- Adiciona 4 novos temas (sobrevivente, cris, tenebris, santo_berco) e 8 novos estilos (total: 14 estilos x 10 temas = 280 combinacoes)" -m "- Padroniza selecao de Cor do Tema no mesmo padrao de grade 2 colunas do Estilo da Interface" -m "- Adiciona padroes scanlines/grid/grain, token onPrimary, empilhamento corrigido e fontes OFL offline" -m "- Atualiza tests/themes.test.ts e tests/visualStyles.test.tsx validando 140 modos claros WCAG AA"
+```
+
+### 2. Correção do título `11 PDFs`, atualização dos 10 prints e re-renderização do vídeo promocional:
 
 #### Título:
 `fix(books,docs): corrige titulo para 11 PDFs e atualiza 10 prints e video promocional`

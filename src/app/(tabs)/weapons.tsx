@@ -16,7 +16,8 @@ import { useApp } from '../../context/AppContext';
 import { CriticalModePromptModal } from '../../components/CriticalModePromptModal';
 import { ItemEditorModal, ItemEditorSaveResult } from '../../components/ItemEditorModal';
 import { WeaponEditorModal } from '../../components/WeaponEditorModal';
-import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import {
   CharacterSheet,
   CriticalDamageMode,
@@ -373,6 +374,7 @@ export default function WeaponsScreen() {
 
   return (
     <View style={styles.container}>
+      <AtmosphericBackground />
       {/* Top action bar */}
       <View style={styles.topBar}>
         <View style={{ flex: 1, minWidth: 160, marginRight: 8 }}>
@@ -1542,8 +1544,17 @@ export default function WeaponsScreen() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => {
+  const isGlass = visualStyle.id === 'cris_glass';
+  const glassCardExtras: any = {
+    ...(isGlass
+      ? { borderTopColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)' }
+      : {}),
+    ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+      ? { backdropFilter: visualStyle.surfaces.webBackdropBlur }
+      : {}),
+  };
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -1562,6 +1573,7 @@ const createStyles = (colors: ThemeColors) =>
     color: colors.text,
     fontSize: 20,
     fontWeight: '900',
+    fontFamily: visualStyle.fonts.display,
   },
   subHeading: {
     color: colors.textSecondary,
@@ -1575,10 +1587,10 @@ const createStyles = (colors: ThemeColors) =>
     backgroundColor: colors.primary,
     paddingHorizontal: 11,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: visualStyle.radii.button,
   },
   createBtnText: {
-    color: '#FFF',
+    color: visualStyle.surfaces.onPrimary,
     fontSize: 13,
     fontWeight: '800',
   },
@@ -1590,13 +1602,14 @@ const createStyles = (colors: ThemeColors) =>
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    backgroundColor: visualStyle.surfaces.cardBg,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
+    borderRadius: visualStyle.radii.input,
     paddingHorizontal: 12,
     paddingVertical: 8,
     gap: 8,
+    ...glassCardExtras,
   },
   searchInput: {
     flex: 1,
@@ -1635,19 +1648,21 @@ const createStyles = (colors: ThemeColors) =>
     gap: 14,
   },
   emptyCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
+    backgroundColor: visualStyle.surfaces.cardBg,
+    borderRadius: visualStyle.radii.card,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 32,
     alignItems: 'center',
     gap: 8,
     marginTop: 20,
+    ...glassCardExtras,
   },
   emptyTitle: {
     color: colors.text,
     fontSize: 17,
     fontWeight: '800',
+    fontFamily: visualStyle.fonts.display,
   },
   emptySub: {
     color: colors.textSecondary,
@@ -1656,12 +1671,13 @@ const createStyles = (colors: ThemeColors) =>
     lineHeight: 19,
   },
   weaponCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
+    backgroundColor: visualStyle.surfaces.cardBg,
+    borderRadius: visualStyle.radii.card,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 14,
     gap: 12,
+    ...glassCardExtras,
   },
   weaponHeader: {
     flexDirection: 'row',
@@ -2589,3 +2605,4 @@ const createStyles = (colors: ThemeColors) =>
     paddingVertical: 4,
   },
 });
+};

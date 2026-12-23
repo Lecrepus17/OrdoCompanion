@@ -126,11 +126,11 @@ describe('Sistema de Temas e Paletas (themes.ts)', () => {
     assert.strictEqual(retrieved.name, 'Tema de Teste');
   });
 
-  it('deve disponibilizar variantes Escuro e Claro para todos os 6 temas base (12 temas oficiais)', () => {
+  it('deve disponibilizar variantes Escuro e Claro para todos os 10 temas base (20 temas oficiais)', () => {
     const darkThemes = getThemesByMode('dark');
     const lightThemes = getThemesByMode('light');
-    assert.strictEqual(darkThemes.length, 6);
-    assert.strictEqual(lightThemes.length, 6);
+    assert.strictEqual(darkThemes.length, 10);
+    assert.strictEqual(lightThemes.length, 10);
 
     for (const baseId of BASE_THEME_ORDER) {
       const darkVariant = getThemeVariant(baseId, 'dark');
@@ -146,6 +146,10 @@ describe('Sistema de Temas e Paletas (themes.ts)', () => {
     assert.strictEqual(composeThemeId('padrao', 'dark'), 'dark');
     assert.strictEqual(composeThemeId('padrao', 'light'), 'light');
     assert.strictEqual(composeThemeId('sangue', 'light'), 'sangue_light');
+    assert.strictEqual(composeThemeId('sobrevivente', 'light'), 'sobrevivente_light');
+    assert.strictEqual(composeThemeId('cris', 'light'), 'cris_light');
+    assert.strictEqual(composeThemeId('tenebris', 'light'), 'tenebris_light');
+    assert.strictEqual(composeThemeId('santo_berco', 'light'), 'santo_berco_light');
   });
 
   it('deve resolver corretamente IDs legados e compostos em resolveBaseThemeAndMode e getTheme', () => {
@@ -169,7 +173,7 @@ describe('Sistema de Temas e Paletas (themes.ts)', () => {
     assert.strictEqual(getTheme('purple').id, 'energia');
   });
 
-  it('todos os 6 temas claros devem atender contraste WCAG 2.1 AA (>= 4.5:1)', () => {
+  it('todos os 10 temas claros devem atender contraste WCAG 2.1 AA (>= 4.5:1)', () => {
     const lightThemes = getThemesByMode('light');
     for (const theme of lightThemes) {
       const { colors } = theme;

@@ -1,5 +1,13 @@
-import React, { useEffect, useRef } from 'react';
-import { Stack, usePathname, useRouter, type ErrorBoundaryProps } from 'expo-router';
+import React, { useEffect, useMemo, useRef } from 'react';
+import {
+  DarkTheme as NavDarkTheme,
+  DefaultTheme as NavDefaultTheme,
+  Stack,
+  ThemeProvider as NavThemeProvider,
+  usePathname,
+  useRouter,
+  type ErrorBoundaryProps,
+} from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +22,7 @@ import { RecordPreviewModal } from '../components/RecordPreviewModal';
 import { PdfUploadAccessModal } from '../components/PdfUploadAccessModal';
 import { OnboardingModal } from '../components/OnboardingModal';
 import { QuickSearchModal } from '../components/QuickSearchModal';
+import { AtmosphericBackground } from '../components/AtmosphericBackground';
 import { hasCompletedOnboarding, shouldAutoShowOnboarding } from '../utils/onboarding';
 import { attachGlobalWebKeyboardListeners } from '../utils/webKeyboardShortcuts';
 
@@ -23,7 +32,23 @@ WebBrowser.maybeCompleteAuthSession();
 function RootLayoutContent() {
   const router = useRouter();
   const pathname = usePathname();
-  const { colors, theme } = useTheme();
+  const { colors, theme, isDark } = useTheme();
+  const navTheme = useMemo(() => {
+    const baseNav = isDark ? NavDarkTheme : NavDefaultTheme;
+    return {
+      ...baseNav,
+      dark: isDark,
+      colors: {
+        ...baseNav.colors,
+        primary: colors.primary,
+        background: colors.background,
+        card: colors.surface,
+        text: colors.text,
+        border: colors.border,
+        notification: colors.primary,
+      },
+    };
+  }, [colors, isDark]);
   const {
     ready,
     manualModalVisible,
@@ -66,7 +91,9 @@ function RootLayoutContent() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AtmosphericBackground />
       <StatusBar style={theme.statusBarStyle} />
+      <NavThemeProvider value={navTheme}>
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.surface },
@@ -182,6 +209,7 @@ function RootLayoutContent() {
           }}
         />
       </Stack>
+      </NavThemeProvider>
       <DiceToast />
       <AppManualModal
         visible={manualModalVisible}

@@ -11,7 +11,7 @@ import { MoreTabsModal } from '../../components/MoreTabsModal';
 import { resolveNavigationTabs } from '../../utils/tabNavigation';
 
 export default function TabsLayout() {
-  const { colors } = useTheme();
+  const { colors, visualStyle, visualStyleId, isDark } = useTheme();
   const { userProfile, syncStatus, syncAuthState, openManual } = useApp();
   const pathname = usePathname();
   const router = useRouter();
@@ -53,6 +53,140 @@ export default function TabsLayout() {
   const isLandscape = width > height && height < 500;
   const isNarrow = width < 400;
 
+  const isDarkHeader = visualStyleId === 'arquivos_secretos' ? true : isDark;
+  const headerTextColor = visualStyleId === 'arquivos_secretos' ? '#F4EDE0' : colors.text;
+  const headerBorderColor =
+    visualStyleId === 'arquivos_secretos'
+      ? colors.primary
+      : visualStyleId === 'dossie'
+      ? visualStyle.surfaces.borderStrong
+      : colors.border;
+
+  const headerBtnStyle = (accentActive = false) => {
+    const base = {
+      paddingHorizontal: btnPaddingH,
+      paddingVertical: btnPaddingV,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      minWidth: btnMinDim,
+      minHeight: btnMinDim,
+      borderWidth: 1,
+    };
+
+    if (visualStyleId === 'dossie') {
+      return {
+        ...base,
+        borderRadius: 2,
+        backgroundColor: accentActive ? colors.primarySoft : 'transparent',
+        borderColor: accentActive ? colors.primary : colors.border,
+      };
+    }
+
+    if (visualStyleId === 'arquivos_secretos') {
+      return {
+        ...base,
+        borderRadius: 0,
+        backgroundColor: accentActive ? 'rgba(200, 30, 43, 0.22)' : 'rgba(255,255,255,0.04)',
+        borderColor: accentActive ? colors.primary : '#4B3E35',
+      };
+    }
+
+    if (visualStyleId === 'cris_glass') {
+      return {
+        ...base,
+        borderRadius: 999,
+        backgroundColor: accentActive
+          ? colors.primarySoft
+          : isDark
+          ? 'rgba(255,255,255,0.07)'
+          : 'rgba(15,23,42,0.06)',
+        borderColor: accentActive ? colors.primary : colors.border,
+      };
+    }
+
+    if (visualStyleId === 'grimorio_oculto') {
+      return {
+        ...base,
+        borderRadius: 6,
+        backgroundColor: accentActive ? colors.primarySoft : 'transparent',
+        borderColor: accentActive ? colors.primary : colors.border,
+      };
+    }
+
+    if (visualStyleId === 'foco_tatico') {
+      return {
+        ...base,
+        borderRadius: 5,
+        backgroundColor: accentActive ? colors.primarySoft : colors.surfaceElevated,
+        borderColor: accentActive ? colors.primary : colors.border,
+      };
+    }
+
+    if (visualStyleId === 'neo_brutal') {
+      return {
+        ...base,
+        borderRadius: 4,
+        backgroundColor: accentActive ? colors.primarySoft : colors.surfaceElevated,
+        borderColor: visualStyle.surfaces.borderStrong,
+        borderWidth: 1.5,
+      };
+    }
+
+    if (visualStyleId === 'crt_terminal') {
+      return {
+        ...base,
+        borderRadius: 0,
+        backgroundColor: accentActive ? colors.primarySoft : 'transparent',
+        borderColor: accentActive ? colors.primary : colors.border,
+        borderStyle: 'dashed' as const,
+      };
+    }
+
+    if (visualStyleId === 'soft_craft' || visualStyleId === 'suico_industrial') {
+      return {
+        ...base,
+        borderRadius: 999,
+        backgroundColor: accentActive ? colors.primarySoft : colors.surfaceElevated,
+        borderColor: accentActive ? colors.primary : colors.border,
+      };
+    }
+
+    if (visualStyleId === 'e_ink') {
+      return {
+        ...base,
+        borderRadius: 2,
+        backgroundColor: accentActive ? colors.primarySoft : 'transparent',
+        borderColor: visualStyle.surfaces.borderStrong,
+        borderWidth: 1.5,
+      };
+    }
+
+    if (visualStyleId === 'hud_tatico' || visualStyleId === 'art_deco' || visualStyleId === 'caderno_campo') {
+      return {
+        ...base,
+        borderRadius: visualStyle.radii.button,
+        backgroundColor: accentActive ? colors.primarySoft : 'transparent',
+        borderColor: accentActive ? colors.primary : colors.border,
+      };
+    }
+
+    // classico
+    return {
+      ...base,
+      borderRadius: 8,
+      backgroundColor: colors.primarySoft,
+      borderColor: colors.primary,
+    };
+  };
+
+  const btnPaddingH = isLandscape ? 5 : isNarrow ? 6 : 9;
+  const btnPaddingV = isLandscape ? 3 : isNarrow ? 4 : 6;
+  const btnMinDim = isLandscape ? 28 : isNarrow ? 30 : 34;
+  const iconSize = isLandscape ? 14 : isNarrow ? 15 : 17;
+  const containerGap = isLandscape ? 4 : isNarrow ? 4 : 6;
+  const marginRight = isLandscape ? 6 : isNarrow ? 6 : 10;
+
   return (
     <>
       <Tabs
@@ -65,15 +199,26 @@ export default function TabsLayout() {
           />
         )}
         screenOptions={{
+          sceneStyle: {
+            backgroundColor: colors.background,
+          },
           headerStyle: {
-            backgroundColor: colors.surface,
+            backgroundColor: visualStyle.surfaces.headerBg,
             height: isLandscape ? 40 : undefined,
+            borderBottomWidth: visualStyleId === 'arquivos_secretos' ? 2 : 1,
+            borderBottomColor: headerBorderColor,
+            ...(visualStyleId === 'cris_glass' && visualStyle.surfaces.webBackdropBlur
+              ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+              : {}),
           },
           headerStatusBarHeight: isLandscape ? 0 : undefined,
-          headerTintColor: colors.text,
+          headerTintColor: headerTextColor,
           headerTitleStyle: {
             fontWeight: '800',
-            fontSize: isLandscape ? 13 : isNarrow ? 14 : 15,
+            fontFamily: visualStyle.fonts.display,
+            fontSize: isLandscape ? 13 : isNarrow ? 14 : 15.5,
+            letterSpacing: visualStyleId === 'dossie' || visualStyleId === 'arquivos_secretos' ? 0.6 : 0,
+            color: headerTextColor,
           },
           headerTitleContainerStyle: {
             maxWidth: isNarrow ? '50%' : '65%',
@@ -83,12 +228,14 @@ export default function TabsLayout() {
           tabBarInactiveTintColor: colors.textMuted,
           headerLeft: () => null,
           headerRight: () => {
-            const btnPaddingH = isLandscape ? 5 : isNarrow ? 6 : 9;
-            const btnPaddingV = isLandscape ? 3 : isNarrow ? 4 : 6;
-            const btnMinDim = isLandscape ? 28 : isNarrow ? 30 : 34;
-            const iconSize = isLandscape ? 14 : isNarrow ? 15 : 17;
-            const containerGap = isLandscape ? 4 : isNarrow ? 4 : 6;
-            const marginRight = isLandscape ? 6 : isNarrow ? 6 : 10;
+            const actionIconColor =
+              visualStyleId === 'classico'
+                ? colors.primary
+                : visualStyleId === 'arquivos_secretos'
+                ? '#D8C6A8'
+                : isDarkHeader
+                ? colors.textSecondary
+                : colors.text;
 
             return (
               <View
@@ -104,22 +251,14 @@ export default function TabsLayout() {
                   <TouchableOpacity
                     onPress={() => router.navigate('/(tabs)/oracle' as any)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={{
-                      paddingHorizontal: btnPaddingH,
-                      paddingVertical: btnPaddingV,
-                      borderRadius: 8,
-                      backgroundColor: colors.primarySoft,
-                      borderWidth: 1,
-                      borderColor: colors.primary,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      minWidth: btnMinDim,
-                      minHeight: btnMinDim,
-                    }}
+                    style={headerBtnStyle(true)}
                     accessibilityLabel="G.L.I.T.C.H. - Inteligência Artificial"
                   >
-                    <Ionicons name="sparkles" size={iconSize} color={colors.primary} />
+                    <Ionicons
+                      name="sparkles"
+                      size={iconSize}
+                      color={visualStyleId === 'arquivos_secretos' ? '#F4EDE0' : colors.primary}
+                    />
                   </TouchableOpacity>
                 )}
 
@@ -127,44 +266,24 @@ export default function TabsLayout() {
                 <TouchableOpacity
                   onPress={() => openManual(getSectionFromPathname(pathname))}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={{
-                    paddingHorizontal: btnPaddingH,
-                    paddingVertical: btnPaddingV,
-                    borderRadius: 8,
-                    backgroundColor: colors.primarySoft,
-                    borderWidth: 1,
-                    borderColor: colors.primary,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minWidth: btnMinDim,
-                    minHeight: btnMinDim,
-                  }}
+                  style={headerBtnStyle(false)}
                   accessibilityLabel="Manual e Guia da Tela Atual"
                 >
-                  <Ionicons name="help-circle-outline" size={iconSize + 1} color={colors.primary} />
+                  <Ionicons name="help-circle-outline" size={iconSize + 1} color={actionIconColor} />
                 </TouchableOpacity>
 
                 {/* Botão de Trocar Tema */}
                 <TouchableOpacity
                   onPress={() => setThemeModalVisible(true)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={{
-                    paddingHorizontal: btnPaddingH,
-                    paddingVertical: btnPaddingV,
-                    borderRadius: 8,
-                    backgroundColor: colors.primarySoft,
-                    borderWidth: 1,
-                    borderColor: colors.primary,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minWidth: btnMinDim,
-                    minHeight: btnMinDim,
-                  }}
+                  style={headerBtnStyle(false)}
                   accessibilityLabel="Trocar Tema"
                 >
-                  <Ionicons name="color-palette" size={iconSize} color={colors.primary} />
+                  <Ionicons
+                    name="color-palette"
+                    size={iconSize}
+                    color={visualStyleId === 'classico' ? colors.primary : actionIconColor}
+                  />
                 </TouchableOpacity>
 
                 {/* Botão de Perfil / Informações Gerais */}
@@ -174,25 +293,19 @@ export default function TabsLayout() {
                     setUserProfileModalVisible(true);
                   }}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={{
-                    paddingHorizontal: btnPaddingH,
-                    paddingVertical: btnPaddingV,
-                    borderRadius: 8,
-                    backgroundColor: userProfile?.playerName ? colors.primarySoft : colors.surfaceElevated,
-                    borderWidth: 1,
-                    borderColor: userProfile?.playerName ? colors.primary : colors.border,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minWidth: btnMinDim,
-                    minHeight: btnMinDim,
-                  }}
+                  style={headerBtnStyle(Boolean(userProfile?.playerName))}
                   accessibilityLabel="Informações do Jogador e Perfil"
                 >
                   <Ionicons
                     name={userProfile?.playerName ? 'person' : 'person-outline'}
                     size={iconSize}
-                    color={userProfile?.playerName ? colors.primary : colors.textSecondary}
+                    color={
+                      userProfile?.playerName
+                        ? visualStyleId === 'arquivos_secretos'
+                          ? '#F4EDE0'
+                          : colors.primary
+                        : actionIconColor
+                    }
                   />
                   {(userProfile?.cloudSyncEnabled || syncAuthState?.isAuthenticated) && (
                     <View

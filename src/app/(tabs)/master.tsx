@@ -16,7 +16,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
-import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import {
   Campaign,
   CampaignAgentLink,
@@ -743,6 +744,7 @@ export default function MasterScreen() {
 
   return (
     <View style={styles.container}>
+      <AtmosphericBackground />
       {/* Top Header / Seletor de Campanhas */}
       <View style={styles.header}>
         <View style={styles.headerTopRow}>
@@ -2480,20 +2482,32 @@ export default function MasterScreen() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => {
+  const isGlass = visualStyle.id === 'cris_glass';
+  const glassCardExtras: any = {
+    ...(isGlass
+      ? { borderTopColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)' }
+      : {}),
+    ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+      ? { backdropFilter: visualStyle.surfaces.webBackdropBlur }
+      : {}),
+  };
+  return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background,
     },
     header: {
-      backgroundColor: colors.surface,
+      backgroundColor: visualStyle.surfaces.headerBg,
       borderBottomWidth: 1,
       borderColor: colors.border,
       paddingHorizontal: 14,
       paddingTop: 10,
       paddingBottom: 8,
       gap: 10,
+      ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+        ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+        : {}),
     },
     headerTopRow: {
       flexDirection: 'row',
@@ -2506,6 +2520,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 18,
       fontWeight: '900',
       color: colors.text,
+      fontFamily: visualStyle.fonts.display,
     },
     headerSub: {
       fontSize: 12,
@@ -2586,11 +2601,11 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.primary,
       paddingHorizontal: 20,
       paddingVertical: 12,
-      borderRadius: 12,
+      borderRadius: visualStyle.radii.button,
       marginTop: 8,
     },
     bigCreateBtnText: {
-      color: '#FFF',
+      color: visualStyle.surfaces.onPrimary,
       fontWeight: '800',
       fontSize: 14,
     },
@@ -2598,16 +2613,18 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      backgroundColor: colors.surfaceElevated,
+      backgroundColor: visualStyle.surfaces.cardBg,
       paddingHorizontal: 14,
       paddingVertical: 10,
       borderBottomWidth: 1,
       borderColor: colors.border,
+      ...glassCardExtras,
     },
     campBannerTitle: {
       fontSize: 16,
       fontWeight: '900',
       color: colors.text,
+      fontFamily: visualStyle.fonts.display,
     },
     campBannerSub: {
       fontSize: 12,
@@ -3572,4 +3589,5 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: 16,
     },
   });
+};
 

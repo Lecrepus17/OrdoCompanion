@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ThemeColors, useTheme, useThemedStyles } from '../theme';
+import { ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../theme';
 import { useApp } from '../context/AppContext';
 import { showAlert } from '../utils/alert';
 import { copyToClipboard } from '../utils/clipboard';
@@ -1209,8 +1209,17 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean, visualStyle: VisualStyleTokens) => {
+  const isGlass = visualStyle.id === 'cris_glass';
+  const glassCardExtras: any = {
+    ...(isGlass
+      ? { borderTopColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.72)' }
+      : {}),
+    ...(Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+      ? { backdropFilter: visualStyle.surfaces.webBackdropBlur }
+      : {}),
+  };
+  return StyleSheet.create({
     scrollWrapper: {
       flex: 1,
       backgroundColor: colors.background,
@@ -1235,15 +1244,16 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'flex-start',
       gap: 12,
       padding: 14,
-      borderRadius: 14,
-      backgroundColor: colors.surface,
+      borderRadius: visualStyle.radii.card,
+      backgroundColor: visualStyle.surfaces.cardBg,
       borderWidth: 1,
       borderColor: colors.primary,
+      ...glassCardExtras,
     },
     heroIconWrap: {
       width: 44,
       height: 44,
-      borderRadius: 12,
+      borderRadius: visualStyle.radii.button,
       backgroundColor: colors.primarySoft,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1265,6 +1275,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 16,
       fontWeight: '900',
       color: colors.text,
+      fontFamily: visualStyle.fonts.display,
     },
     heroSubtitle: {
       fontSize: 12,
@@ -1273,12 +1284,13 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 3,
     },
     sectionCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 14,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       padding: 14,
       borderWidth: 1,
       borderColor: colors.border,
       gap: 10,
+      ...glassCardExtras,
     },
     sectionHeaderRow: {
       flexDirection: 'row',
@@ -1290,6 +1302,7 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: '900',
       letterSpacing: 0.7,
       color: colors.primary,
+      fontFamily: visualStyle.fonts.display,
     },
     sectionHint: {
       fontSize: 12,
@@ -1327,8 +1340,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'flex-start',
       gap: 12,
       padding: 12,
-      borderRadius: 12,
-      backgroundColor: colors.surfaceElevated,
+      borderRadius: visualStyle.radii.cardCompact,
+      backgroundColor: visualStyle.surfaces.cardElevatedBg,
       borderWidth: 1,
       borderColor: colors.border,
     },
@@ -1792,3 +1805,4 @@ const createStyles = (colors: ThemeColors) =>
       gap: 8,
     },
   });
+};

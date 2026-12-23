@@ -13,7 +13,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
-import { CATEGORY_LABELS, COLORS, getElementStyle, ThemeColors, useTheme, useThemedStyles } from '../../theme';
+import { CATEGORY_LABELS, COLORS, getElementStyle, ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
+import { getSolidElementSealColors, OrdoClassifiedStamp } from '../../components/OrdoEditorialPrimitives';
+import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import { PdfViewerModal, PdfViewerMode } from '../../components/PdfViewerModal';
 import {
   NativePdfReader,
@@ -47,7 +49,7 @@ export default function EntityDetailScreen() {
     openPdfAccessModal,
   } = useApp();
 
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, visualStyle, visualStyleId } = useTheme();
   const styles = useThemedStyles(createStyles);
   const entity = getEntityById(id || '');
   const [pageViewerOpen, setPageViewerOpen] = useState(false);
@@ -92,6 +94,7 @@ export default function EntityDetailScreen() {
 
   const isFav = favoriteIds.has(entity.id);
   const elStyle = getElementStyle(entity.element, colors);
+  const solidSeal = getSolidElementSealColors(entity.element, isDark);
   const catInfo = CATEGORY_LABELS[entity.category] || CATEGORY_LABELS.all;
   const pageData = entityBook && entity.pageNumber ? getBookPage(entityBook.id, entity.pageNumber) : undefined;
   const canRestoreDefault = hasOriginalVersion(entity.id);
@@ -127,28 +130,44 @@ export default function EntityDetailScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <AtmosphericBackground />
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + bottomInset }]}>
         {/* Header Card */}
         <View style={styles.headerCard}>
           <View style={styles.badgeRow}>
-            <View style={[styles.catBadge, { borderColor: catInfo.color }]}>
-              <Text style={[styles.catBadgeText, { color: catInfo.color }]}>
-                {entity.subCategory || catInfo.singular}
+            <View style={[styles.catBadge, { borderColor: visualStyleId === 'arquivos_secretos' ? colors.border : catInfo.color }]}>
+              <Text style={[styles.catBadgeText, { color: visualStyleId === 'arquivos_secretos' ? colors.textSecondary : catInfo.color }]}>
+                {visualStyleId === 'arquivos_secretos'
+                  ? `[${String(entity.subCategory || catInfo.singular).toUpperCase()}]`
+                  : entity.subCategory || catInfo.singular}
               </Text>
             </View>
             {entity.element && entity.element !== 'Nenhum' && (
               <View
                 style={[
                   styles.elBadge,
-                  { backgroundColor: elStyle.bg, borderColor: elStyle.border },
+                  visualStyle.flags.useSolidElementSeals
+                    ? { backgroundColor: solidSeal.bg, borderColor: solidSeal.border }
+                    : { backgroundColor: elStyle.bg, borderColor: elStyle.border },
                 ]}
               >
-                <Text style={[styles.elBadgeText, { color: elStyle.text }]}>
+                <Text
+                  style={[
+                    styles.elBadgeText,
+                    {
+                      color: visualStyle.flags.useSolidElementSeals ? solidSeal.text : elStyle.text,
+                      textTransform: visualStyle.flags.useSolidElementSeals ? 'uppercase' : 'none',
+                    },
+                  ]}
+                >
                   {entity.element}
                 </Text>
               </View>
             )}
+            {visualStyle.flags.useClassifiedStamps ? (
+              <OrdoClassifiedStamp label="RESTRITO" compact />
+            ) : null}
             {entity.isCustom && (
               <View style={styles.customBadge}>
                 <Text style={styles.customBadgeText}>CRIADO PELO USUÁRIO</Text>
@@ -156,7 +175,7 @@ export default function EntityDetailScreen() {
             )}
             {entity.isEdited && !entity.isCustom && (
               <View style={[styles.customBadge, { backgroundColor: 'rgba(245,158,11,0.2)' }]}>
-                <Text style={[styles.customBadgeText, { color: '#FBBF24' }]}>EDITADO</Text>
+                <Text style={[styles.customBadgeText, { color: isDark ? '#FBBF24' : '#92400E' }]}>EDITADO</Text>
               </View>
             )}
           </View>
@@ -239,8 +258,8 @@ export default function EntityDetailScreen() {
                 style={[styles.actionBtn, styles.actionBtnBook]}
                 onPress={() => handleOpenPageReader('pdf_scroll')}
               >
-                <Ionicons name="document-attach-outline" size={17} color="#FCA5A5" />
-                <Text style={[styles.actionBtnText, { color: '#FCA5A5' }]}>
+                <Ionicons name="document-attach-outline" size={17} color={isDark ? '#FCA5A5' : colors.primary} />
+                <Text style={[styles.actionBtnText, { color: isDark ? '#FCA5A5' : colors.primary }]}>
                   Ver no PDF (Pág. {entity.pageNumber})
                 </Text>
               </TouchableOpacity>
@@ -370,7 +389,7 @@ export default function EntityDetailScreen() {
                         style={styles.rollBigBtn}
                         onPress={() => rollFormula(atk.testFormula, `${entity.name}: ${atk.name} (Teste)`)}
                       >
-                        <Ionicons name="dice" size={16} color="#FFF" />
+                        <Ionicons name="dice" size={16} color={visualStyle.surfaces.onPrimary} />
                         <Text style={styles.rollBigBtnText}>Teste {atk.testFormula}</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -378,7 +397,7 @@ export default function EntityDetailScreen() {
                         onPress={() => rollFormula(atk.damageFormula, `${entity.name}: ${atk.name} (Dano)`)}
                       >
                         <Ionicons name="flame" size={16} color="#FFF" />
-                        <Text style={styles.rollBigBtnText}>Dano {atk.damageFormula}</Text>
+                        <Text style={[styles.rollBigBtnText, { color: '#FFF' }]}>Dano {atk.damageFormula}</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -530,7 +549,7 @@ export default function EntityDetailScreen() {
                     style={styles.rollBigBtn}
                     onPress={() => rollFormula(formula, `${entity.name} (${formula})`)}
                   >
-                    <Ionicons name="dice" size={18} color="#FFF" />
+                    <Ionicons name="dice" size={18} color={visualStyle.surfaces.onPrimary} />
                     <Text style={styles.rollBigBtnText}>Rolar {formula}</Text>
                   </TouchableOpacity>
                 ))}
@@ -660,7 +679,7 @@ export default function EntityDetailScreen() {
                 style={styles.openFullPageBtn}
                 onPress={openPdfAccessModal}
               >
-                <Ionicons name="cloud-upload-outline" size={16} color="#FFF" />
+                <Ionicons name="cloud-upload-outline" size={16} color={visualStyle.surfaces.onPrimary} />
                 <Text style={styles.openFullPageBtnText}>Enviar PDF</Text>
               </TouchableOpacity>
             </View>
@@ -763,7 +782,7 @@ const StatItem: React.FC<{
   highlight?: boolean;
   fullWidth?: boolean;
 }> = ({ label, value, highlight, fullWidth }) => {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, visualStyle, visualStyleId } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.statBox, fullWidth && { minWidth: '100%', width: '100%', flex: undefined }]}>
@@ -775,11 +794,18 @@ const StatItem: React.FC<{
   );
 };
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, _isDark: boolean, visualStyle: VisualStyleTokens) {
+  const isDossie = visualStyle.id === 'dossie';
+  const isArquivos = visualStyle.id === 'arquivos_secretos';
+  const webBlur =
+    Platform.OS === 'web' && visualStyle.surfaces.webBackdropBlur
+      ? ({ backdropFilter: visualStyle.surfaces.webBackdropBlur } as any)
+      : {};
+
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.background,
+      backgroundColor: 'transparent',
     },
     topBackBar: {
       flexDirection: 'row',
@@ -787,12 +813,13 @@ function createStyles(colors: ThemeColors) {
       gap: 6,
       paddingVertical: 7,
       paddingHorizontal: 12,
-      borderRadius: 10,
-      backgroundColor: colors.surface,
+      borderRadius: visualStyle.radii.button,
+      backgroundColor: visualStyle.surfaces.cardBg,
       borderWidth: 1,
       borderColor: colors.border,
       alignSelf: 'flex-start',
       marginBottom: 10,
+      ...webBlur,
     },
     topBackBarText: {
       color: colors.primary,
@@ -814,11 +841,14 @@ function createStyles(colors: ThemeColors) {
       gap: 12,
     },
     headerCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: isDossie ? visualStyle.surfaces.borderStrong : colors.border,
+      borderTopWidth: isArquivos ? 3 : 1,
+      borderTopColor: isArquivos ? colors.primary : isDossie ? visualStyle.surfaces.borderStrong : colors.border,
       padding: 16,
+      ...webBlur,
     },
     badgeRow: {
       flexDirection: 'row',
@@ -828,40 +858,48 @@ function createStyles(colors: ThemeColors) {
     },
     catBadge: {
       borderWidth: 1,
-      borderRadius: 6,
+      borderRadius: visualStyle.radii.badge,
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
     catBadgeText: {
-      fontSize: 11,
+      fontSize: isArquivos ? 10 : 11,
       fontWeight: '800',
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.mono : undefined,
     },
     elBadge: {
       borderWidth: 1,
-      borderRadius: 6,
+      borderRadius: visualStyle.radii.badge,
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
     elBadgeText: {
       fontSize: 11,
       fontWeight: '800',
+      fontFamily: isArquivos ? visualStyle.fonts.mono : undefined,
     },
     customBadge: {
-      backgroundColor: 'rgba(16, 185, 129, 0.2)',
-      borderRadius: 6,
+      backgroundColor: isArquivos ? visualStyle.surfaces.kraftBg : 'rgba(16, 185, 129, 0.2)',
+      borderRadius: visualStyle.radii.badge,
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
     customBadgeText: {
-      color: '#34D399',
+      color: isArquivos ? visualStyle.surfaces.kraftText : '#34D399',
       fontSize: 10,
       fontWeight: '800',
+      fontFamily: isArquivos ? visualStyle.fonts.mono : undefined,
     },
     title: {
       color: colors.text,
-      fontSize: 22,
+      fontSize: isDossie ? 23 : 22,
       fontWeight: '900',
       marginBottom: 6,
+      fontFamily: visualStyle.fonts.display,
+      letterSpacing: isDossie || isArquivos ? 0.5 : 0,
+      paddingBottom: isDossie ? 6 : 0,
+      borderBottomWidth: isDossie ? 1.5 : 0,
+      borderBottomColor: isDossie ? visualStyle.surfaces.borderStrong : 'transparent',
     },
     sourceRow: {
       flexDirection: 'row',
@@ -871,7 +909,8 @@ function createStyles(colors: ThemeColors) {
     },
     sourceText: {
       color: colors.textSecondary,
-      fontSize: 13,
+      fontSize: isDossie || isArquivos ? 12 : 13,
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.mono : undefined,
     },
     actionButtonsRow: {
       flexDirection: 'row',
@@ -882,12 +921,12 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      backgroundColor: colors.surfaceElevated,
+      backgroundColor: visualStyle.surfaces.cardElevatedBg,
       borderWidth: 1,
       borderColor: colors.border,
       paddingHorizontal: 11,
       paddingVertical: 8,
-      borderRadius: 10,
+      borderRadius: visualStyle.radii.button,
     },
     actionBtnActive: {
       borderColor: colors.warning,
@@ -902,18 +941,21 @@ function createStyles(colors: ThemeColors) {
       fontWeight: '700',
     },
     statsCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 15,
       gap: 10,
+      ...webBlur,
     },
     sectionTitle: {
       color: colors.text,
       fontSize: 15,
       fontWeight: '800',
       marginBottom: 4,
+      fontFamily: visualStyle.fonts.display,
+      letterSpacing: isDossie || isArquivos ? 0.4 : 0,
     },
     gridStats: {
       flexDirection: 'row',
@@ -980,49 +1022,54 @@ function createStyles(colors: ThemeColors) {
       maxWidth: '100%',
     },
     rollBigBtnText: {
-      color: '#FFF',
+      color: visualStyle.surfaces.onPrimary,
       fontWeight: '800',
       fontSize: 13,
       flexShrink: 1,
     },
     descCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 16,
       gap: 12,
+      ...webBlur,
     },
     descriptionText: {
       color: colors.text,
-      fontSize: 14,
-      lineHeight: 22,
+      fontSize: isDossie ? 15.5 : isArquivos ? 13 : 14,
+      lineHeight: isDossie ? 24 : 22,
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.serif : undefined,
     },
     upgradeBox: {
-      backgroundColor: colors.surfaceElevated,
-      borderLeftWidth: 3,
-      borderColor: colors.primary,
-      borderRadius: 8,
+      backgroundColor: isArquivos ? visualStyle.surfaces.kraftBg : visualStyle.surfaces.cardElevatedBg,
+      borderLeftWidth: 3.5,
+      borderColor: isArquivos ? visualStyle.surfaces.kraftBorder : colors.primary,
+      borderRadius: visualStyle.radii.cardCompact,
       padding: 12,
       gap: 4,
     },
     upgradeLabel: {
-      color: colors.primary,
+      color: isArquivos ? visualStyle.surfaces.kraftText : colors.primary,
       fontSize: 11,
       fontWeight: '900',
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.mono : undefined,
     },
     upgradeText: {
-      color: colors.text,
-      fontSize: 13,
+      color: isArquivos ? visualStyle.surfaces.kraftText : colors.text,
+      fontSize: isDossie ? 14 : 13,
       lineHeight: 20,
+      fontFamily: isDossie || isArquivos ? visualStyle.fonts.serif : undefined,
     },
     bookContextCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
+      backgroundColor: visualStyle.surfaces.cardBg,
+      borderRadius: visualStyle.radii.card,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 15,
       gap: 12,
+      ...webBlur,
     },
     bookContextHeader: {
       flexDirection: 'row',
@@ -1051,7 +1098,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 10,
     },
     openFullPageBtnText: {
-      color: '#FFF',
+      color: visualStyle.surfaces.onPrimary,
       fontSize: 12,
       fontWeight: '800',
     },
