@@ -180,11 +180,21 @@ describe('Sistema de 14 Estilos Visuais + 10 Temas + Fundo Gradiente Atmosféric
     // Default deve ser 'cris_glass'
     assert.equal(getByTestId('vs-probe-id').textContent, 'cris_glass');
     assert.equal(getByTestId('vs-probe-radius').textContent, '18');
+    assert.ok(getByTestId('visual-style-active-badge-cris_glass'));
+
+    // Confirma que todos os 14 estilos renderizam a miniatura de prévia
+    for (const styleId of VISUAL_STYLE_ORDER) {
+      assert.ok(
+        getByTestId(`visual-style-preview-${styleId}`),
+        `miniatura de prévia ausente para ${styleId}`
+      );
+    }
 
     // Troca para Dossiê & Livro Base
     await fireClick(getByTestId('visual-style-option-dossie'));
     assert.equal(getByTestId('vs-probe-id').textContent, 'dossie');
     assert.equal(getByTestId('vs-probe-radius').textContent, '3');
+    assert.ok(getByTestId('visual-style-active-badge-dossie'));
     assert.equal(await AsyncStorage.getItem(VISUAL_STYLE_STORAGE_KEY), 'dossie');
 
     // Troca para Arquivos Secretos
@@ -242,7 +252,7 @@ describe('Sistema de 14 Estilos Visuais + 10 Temas + Fundo Gradiente Atmosféric
     assert.equal(await AsyncStorage.getItem(VISUAL_STYLE_STORAGE_KEY), 'dossie');
   });
 
-  it('deve renderizar AtmosphericBackground na Web e no Android sem erros', async () => {
+  it('deve renderizar AtmosphericBackground na Web e no Android sem orbes circulares brutos', async () => {
     const webRender = await renderWithProviders(<AtmosphericBackground />, { mobile: false });
     assert.ok(webRender.getByTestId('atmospheric-background'));
     await cleanup();
@@ -250,7 +260,36 @@ describe('Sistema de 14 Estilos Visuais + 10 Temas + Fundo Gradiente Atmosféric
     const androidRender = await renderWithProviders(<AtmosphericBackground />, {
       mobile: 'android',
     });
-    assert.ok(androidRender.getByTestId('atmospheric-background'));
+    const androidBg = androidRender.getByTestId('atmospheric-background');
+    assert.ok(androidBg);
+    assert.equal(
+      androidBg.children.length,
+      0,
+      'Android não deve renderizar Views circulares sobrepostas dentro de AtmosphericBackground'
+    );
+    const bgStyle = (androidBg as any).style || {};
+    const bgImage = String(bgStyle.backgroundImage || '');
+    assert.ok(
+      bgImage.includes('radial-gradient') && bgImage.includes('linear-gradient'),
+      `Android backgroundImage deve combinar radial-gradient e linear-gradient (recebido: "${bgImage}")`
+    );
+    assert.ok(
+      !bgImage.includes('transparent'),
+      `backgroundImage não deve usar keyword transparent para evitar banding escuro (${bgImage})`
+    );
+    // JSDOM normaliza espaços após vírgulas em element.style.backgroundImage;
+    // validamos a forma serializada sem espaços diretamente no token de gradiente.
+    assert.ok(
+      /rgba\(\d+,\s*\d+,\s*\d+,\s*0\)/.test(bgImage),
+      `backgroundImage deve finalizar stops radiais em rgba(r, g, b, 0) (${bgImage})`
+    );
+    const sampleTheme = getThemeVariant('padrao', 'dark');
+    const sampleColors = resolveStyledThemeColors(sampleTheme, 'cris_glass');
+    const sampleTokens = resolveVisualStyleTokens(sampleTheme, sampleColors, 'cris_glass', true);
+    assert.ok(
+      /rgba\(\d+,\d+,\d+,0\)/.test(sampleTokens.gradient.webCssBackground),
+      `token webCssBackground deve finalizar stops radiais em rgba(r,g,b,0) sem espaços (${sampleTokens.gradient.webCssBackground})`
+    );
   });
 
   it('deve renderizar EntityCard nos 4 estilos visuais preservando testIDs e conteúdo', async () => {

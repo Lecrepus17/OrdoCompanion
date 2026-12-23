@@ -350,6 +350,23 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/**
+ * Formata cor RGBA sem espaços internos para compatibilidade total entre
+ * CSS Web, parser JS do React Native e parser C++ CSSBackgroundImage.h no Android/iOS.
+ */
+function hexToRgbaCss(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const a = Number(Math.max(0, Math.min(1, alpha)).toFixed(3));
+  if (clean.length !== 6) return `rgba(18,18,20,${a})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+    return `rgba(18,18,20,${a})`;
+  }
+  return `rgba(${r},${g},${b},${a})`;
+}
+
 function resolveElementBaseKey(baseTheme: ThemeDefinition): BaseThemeId {
   if (baseTheme.baseId) return baseTheme.baseId;
   const id = String(baseTheme.id || '').toLowerCase();
@@ -1320,9 +1337,12 @@ function buildAtmosphericGradient(
   const topPos = topOrbAlign === 'right' ? '86% 10%' : '14% 8%';
   const botPos = topOrbAlign === 'right' ? '12% 88%' : '88% 84%';
 
+  const topMidOpacity = Number((topOrbOpacity * 0.42).toFixed(3));
+  const botMidOpacity = Number((bottomOrbOpacity * 0.42).toFixed(3));
+
   const webCssBackground = [
-    `radial-gradient(circle at ${topPos}, ${hexToRgba(topOrbColor, topOrbOpacity)}, transparent 52%)`,
-    `radial-gradient(circle at ${botPos}, ${hexToRgba(bottomOrbColor, bottomOrbOpacity)}, transparent 56%)`,
+    `radial-gradient(circle at ${topPos}, ${hexToRgbaCss(topOrbColor, topOrbOpacity)} 0%, ${hexToRgbaCss(topOrbColor, topMidOpacity)} 30%, ${hexToRgbaCss(topOrbColor, 0)} 60%)`,
+    `radial-gradient(circle at ${botPos}, ${hexToRgbaCss(bottomOrbColor, bottomOrbOpacity)} 0%, ${hexToRgbaCss(bottomOrbColor, botMidOpacity)} 32%, ${hexToRgbaCss(bottomOrbColor, 0)} 62%)`,
     `linear-gradient(180deg, ${baseStart} 0%, ${baseEnd} 100%)`,
   ].join(', ');
 

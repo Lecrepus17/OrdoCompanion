@@ -6,7 +6,24 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Sistema de 14 Estilos Visuais + 10 Temas Base (280 combinações) + modal padronizado em 2 colunas + gradiente e tipografia OFL:
+### 1. Miniatura de prévia nos Estilos de Interface + gradiente nativo real no Android APK:
+
+#### Título:
+`fix(themes,android): adiciona previa em miniatura nos estilos e gradiente nativo real no APK`
+
+#### Descrição (Body):
+- Adiciona `<StyleMiniPreview />` puro-RN em `src/components/ThemeSelectorModal.tsx` exibindo prévia dinâmica de cabeçalho, cards, barra inferior e texturas (scanlines, grade, cantoneiras, moldura dupla) para os 14 estilos, contador de 280 combinações e selo sólido **Ativo**
+- Remove as 5 `Views` circulares sobrepostas de `src/components/AtmosphericBackground.tsx` no Android/iOS, passando a usar `backgroundImage` com shaders nativos `RadialGradient` + `LinearGradient` do React Native 0.88+
+- Adiciona `hexToRgbaCss` (sem espaços internos) e fade radial de 3 stops para mesma matiz `rgba(r,g,b,0)` em `src/theme/visualStyles.ts` (eliminando `transparent` e banding)
+- Atualiza `tests/visualStyles.test.tsx` cobrindo miniaturas, badge `Ativo`, ausência de `View`s circulares no Android e sintaxe dos stops radiais
+
+#### Comando Git Pronto:
+```bash
+git add src/theme/visualStyles.ts src/components/AtmosphericBackground.tsx src/components/ThemeSelectorModal.tsx tests/visualStyles.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "fix(themes,android): adiciona previa em miniatura nos estilos e gradiente nativo real no APK" -m "- Adiciona StyleMiniPreview puro-RN nos 14 estilos do ThemeSelectorModal com contador de 280 combinacoes e selo Ativo" -m "- Substitui circulos sobrepostos no Android por backgroundImage nativo (RadialGradient + LinearGradient) do RN 0.88+" -m "- Refina stops radiais para 3 pontos com rgba(r,g,b,0) sem espacos internos e atualiza visualStyles.test.tsx"
+```
+
+### 2. Sistema de 14 Estilos Visuais + 10 Temas Base (280 combinações) + modal padronizado em 2 colunas + gradiente e tipografia OFL:
 
 #### Título:
 `feat(themes,ui): expande para 14 estilos visuais e 10 temas em grade 2 colunas com gradiente e WCAG AA`
