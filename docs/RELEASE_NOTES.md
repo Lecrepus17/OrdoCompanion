@@ -1,14 +1,13 @@
-# 🩸 Ordo Companion v1.8.0-beta.10
+# 🩸 Ordo Companion v1.9.0-beta.1
 
-## 🚀 Principais Novidades da v1.8.0-beta.10
+## 🚀 Principais Novidades da v1.9.0-beta.1
 
-* **Compêndio — Linhas de Filtro Separadas**:
-  * Elementos Paranormais agora ficam em uma linha própria e dedicada, separados dos chips contextuais de **Círculos de Ritual** (+ impressão A4) e **Tipos de Poder**.
-* **Compêndio — Filtros Avançados & Filtro por Agente**:
-  * Novo filtro **por Agente** no botão de Filtros Avançados (à direita da busca), permitindo visualizar **tudo vinculado ao agente** (classe, trilha, origem, perícias treinadas, poderes, rituais, armas, itens e condições ativas, ignorando exclusões globais) ou alternar para **Compatível (Classe/NEX)**.
-  * Novos filtros avançados: **Ordenar Resultados** (Relevância, Nome A→Z/Z→A, Círculo, VD), **Elemento Paranormal**, **Execução (Rituais)**, **Com Rolagem de Dados** e **Com Página no Livro**, além de badge numérico de filtros ativos e banner rápido do agente selecionado.
-* **Sinalização Visual de Scroll Lateral em Todo o App**:
-  * Novo indicador intuitivo (`‹ ━━━ ›`) abaixo de todas as barras roláveis horizontalmente (filtros do Compêndio, ações da ficha do agente como Interlúdio/Recalcular, abas de Perícias/Habilidades/Inventário, Armaria, Mestre, Mesa Virtual, Oráculo, Livros e modais), exibindo automaticamente quando há conteúdo lateral, a proporção visível e a posição atual — com setas clicáveis no PC/mobile.
+- **Segurança & Direitos Autorais Blindados**: Remoção de chaves de API padrão de `eas.json` e do link público hardcoded do Google Drive em `src/utils/pdfUrl.ts`, além de isolamento estrito de `.env` (`EXPO_NO_DOTENV=1` + allowlist + scanner pós-export) no build e deploy Web/PC.
+- **Prévia Rica nas Redes Sociais (Open Graph & Twitter Cards)**: Adicionada capa `public/og-image.png` (`1200×630`) e meta tags de descrição, `og:*` e `twitter:card` em `public/index.html` e `src/app/+html.tsx` para previews perfeitos no LinkedIn, Discord, WhatsApp e X.
+- **Agente de Demonstração em 1 Clique**: Novo botão **"Explorar Agente de Demonstração"** no estado vazio de Agentes que carrega a ficha pronta *Agente Verônica Dias (Demo)* (Combatente NEX 15%, Operador) para testar rolagens, combate, inventário, temas e exportação PDF/PNG sem precisar importar PDFs.
+- **Integração Contínua (CI) & Documentação Atualizada**: Novo workflow `.github/workflows/ci.yml` (`typecheck`, `test` e `test:db`) com badge no `README.md`, remoção do relatório interno `TEST_READY.md`, números atualizados (`1.226` testes em `105` arquivos, `1.766` entidades, `6` temas / `12` paletas) e vídeo promocional/legendas atualizados.
+- **14 Estilos Visuais Intercambiáveis + 10 Temas Base (280 combinações) + Grade Padronizada em 2 Colunas**: O modal *Aparência & Temas* agora exibe **Estilo da Interface** (14 estilos: **Dossiê & Livro Base**, **Tático C.R.I.S.**, **Arquivos Secretos**, **Grimório Ocultista**, **Foco & Mestre**, **Neo-Brutalismo**, **Terminal CRT**, **Industrial Suíço**, **HUD Tático**, **Caderno de Campo**, **Art Déco**, **E-Ink Leitura**, **Soft Craft** e **Clássico**) e **Cor do Tema** (10 temas Escuro/Claro, incluindo **Sobrevivendo ao Horror**, **Terminal C.R.I.S.**, **Tenebris** e **Santo Berço**) ambos no mesmo padrão compacto de **2 colunas** com header e `Escuro / Claro` fixos no topo, 6 fontes OFL offline embutidas (`Cinzel`, `Crimson Pro`, `Girassol`, `Oswald`, `Space Grotesk`, `Special Elite`), gradientes atmosféricos e padrões (`grain`, `scanlines`, `grid` na Web).
+- **Correções de Empilhamento e Contraste**: Restaurada opacidade por cena (`sceneStyle` e containers raiz com `<AtmosphericBackground />` em cada tela de aba), adicionado token automático `onPrimary` (alto contraste em botões primários do tema `Morte` escuro) e adaptadas cores fixas de modo escuro para o modo Claro/Papel.
 
 ---
 
