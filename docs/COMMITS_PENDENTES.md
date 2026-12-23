@@ -6,169 +6,37 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Miniatura de prévia nos Estilos de Interface + gradiente nativo real no Android APK:
+### 1. Contingência de build local assinado (cota EAS), blindagem de credenciais, higiene de commits e pendência `expo prebuild`:
 
 #### Título:
-`fix(themes,android): adiciona previa em miniatura nos estilos e gradiente nativo real no APK`
+`chore(build,docs): estrutura fallback local de APK, higiene de commits e pendencia do prebuild`
 
 #### Descrição (Body):
-- Adiciona `<StyleMiniPreview />` puro-RN em `src/components/ThemeSelectorModal.tsx` exibindo prévia dinâmica de cabeçalho, cards, barra inferior e texturas (scanlines, grade, cantoneiras, moldura dupla) para os 14 estilos, contador de 280 combinações e selo sólido **Ativo**
-- Remove as 5 `Views` circulares sobrepostas de `src/components/AtmosphericBackground.tsx` no Android/iOS, passando a usar `backgroundImage` com shaders nativos `RadialGradient` + `LinearGradient` do React Native 0.88+
-- Adiciona `hexToRgbaCss` (sem espaços internos) e fade radial de 3 stops para mesma matiz `rgba(r,g,b,0)` em `src/theme/visualStyles.ts` (eliminando `transparent` e banding)
-- Atualiza `tests/visualStyles.test.tsx` cobrindo miniaturas, badge `Ativo`, ausência de `View`s circulares no Android e sintaxe dos stops radiais
+- Registra pendência técnica `SOL-MEL-001` sobre aviso não bloqueante do `expo prebuild` (`androidNavigationBar` → `expo-navigation-bar` e `userInterfaceStyle` → `expo-system-ui`) com lembrete obrigatório na próxima mensagem em `GEMINI.md` e `docs/SOLICITACOES.md`
+- Blinda `credencial.json`, `credentials.json`, `*.keystore` (preservando `!android/app/debug.keystore`) e `android/keystores/` em `.gitignore` e `.easignore`
+- Habilita assinatura de produção dinâmica via variáveis `ORDO_UPLOAD_*` em `android/app/build.gradle` sem gravar senhas no repositório
+- Evolui `scripts/build_and_upload_apk.js` (e adiciona `build:apk:local` / `build:apk:clean` em `package.json`) com detecção de cota EAS (código `2`), parsing multi-formato de credenciais, ambiente Gradle limpo (`EXPO_NO_DOTENV=1`), validação `keytool` contra `CN=Android Debug` e limpeza automática de temporários
+- Higieniza a fila de commits, atualiza `commit-generator`, `update-recorder`, `scripts/create_release.js`, `docs/GUIA_ATUALIZACOES.md` e adiciona `tests/buildAndUploadApk.test.ts` (validado com `typecheck` + `29/29` testes)
 
 #### Comando Git Pronto:
 ```bash
-git add src/theme/visualStyles.ts src/components/AtmosphericBackground.tsx src/components/ThemeSelectorModal.tsx tests/visualStyles.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "fix(themes,android): adiciona previa em miniatura nos estilos e gradiente nativo real no APK" -m "- Adiciona StyleMiniPreview puro-RN nos 14 estilos do ThemeSelectorModal com contador de 280 combinacoes e selo Ativo" -m "- Substitui circulos sobrepostos no Android por backgroundImage nativo (RadialGradient + LinearGradient) do RN 0.88+" -m "- Refina stops radiais para 3 pontos com rgba(r,g,b,0) sem espacos internos e atualiza visualStyles.test.tsx"
-```
-
-### 2. Sistema de 14 Estilos Visuais + 10 Temas Base (280 combinações) + modal padronizado em 2 colunas + gradiente e tipografia OFL:
-
-#### Título:
-`feat(themes,ui): expande para 14 estilos visuais e 10 temas em grade 2 colunas com gradiente e WCAG AA`
-
-#### Descrição (Body):
-- Adiciona 6 fontes OFL offline em `assets/fonts/` (`Cinzel`, `Crimson Pro`, `Girassol`, `Oswald`, `Space Grotesk`, `Special Elite`) e loader não bloqueante em `src/theme/typography.ts`
-- Adiciona 4 novos temas base (`sobrevivente`, `cris`, `tenebris`, `santo_berco` — Escuro e Claro) em `src/theme/themes.ts`, totalizando 10 temas / 20 paletas oficiais
-- Adiciona 14 estilos de interface em `src/theme/visualStyles.ts` (`dossie`, `cris_glass`, `arquivos_secretos`, `grimorio_oculto`, `foco_tatico`, `neo_brutal`, `crt_terminal`, `suico_industrial`, `hud_tatico`, `caderno_campo`, `art_deco`, `e_ink`, `soft_craft`, `classico`), totalizando 280 combinações com contraste WCAG 2.1 AA nas 140 variantes claras
-- Padroniza `ThemeSelectorModal.tsx` exibindo **Estilo da Interface** e **Cor do Tema** na mesma grade compacta de 2 colunas dentro do `ScrollView`, com `header` e `Escuro / Claro` fixos no topo
-- Suporta padrões sutis de fundo (`grain`, `scanlines`, `grid`) em `AtmosphericBackground.tsx`, banners em `OrdoEditorialPrimitives.tsx`, assinaturas de card em `EntityCard.tsx`, `CustomBottomTabBar.tsx` e `_layout.tsx`
-- Corrige empilhamento de abas (`AtmosphericBackground` por cena opaca) e adiciona `surfaces.onPrimary` + cores condicionais `isDark` no modo Claro/Papel; validado com `typecheck`, `31/31` testes direcionados, `test:db` e `build:pc`
-
-#### Comando Git Pronto:
-```bash
-git add assets/fonts/ src/theme/ src/components/AtmosphericBackground.tsx src/components/OrdoEditorialPrimitives.tsx src/components/ThemeSelectorModal.tsx src/components/CustomBottomTabBar.tsx src/components/EntityCard.tsx src/components/SupportCenterView.tsx src/app/_layout.tsx src/app/+html.tsx public/index.html "src/app/(tabs)/" "src/app/entity/" tests/setup.ts tests/themes.test.ts tests/visualStyles.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "feat(themes,ui): expande para 14 estilos visuais e 10 temas em grade 2 colunas com gradiente e WCAG AA" -m "- Adiciona 4 novos temas (sobrevivente, cris, tenebris, santo_berco) e 8 novos estilos (total: 14 estilos x 10 temas = 280 combinacoes)" -m "- Padroniza selecao de Cor do Tema no mesmo padrao de grade 2 colunas do Estilo da Interface" -m "- Adiciona padroes scanlines/grid/grain, token onPrimary, empilhamento corrigido e fontes OFL offline" -m "- Atualiza tests/themes.test.ts e tests/visualStyles.test.tsx validando 140 modos claros WCAG AA"
-```
-
-### 2. Correção do título `11 PDFs`, atualização dos 10 prints e re-renderização do vídeo promocional:
-
-#### Título:
-`fix(books,docs): corrige titulo para 11 PDFs e atualiza 10 prints e video promocional`
-
-#### Descrição (Body):
-- Corrige `headerTitle` em `src/app/(tabs)/_layout.tsx` de `Acervo de Livros (10 PDFs)` para `Acervo de Livros (11 PDFs)` e republica na Web (`npm run deploy:web`)
-- Atualiza `video/scripts/capture_web_screenshots.mjs` para hidratar os 11 packs curados no IndexedDB (`1.766` entidades, `1.389` páginas), ocultar onboarding, popular Armaria/Campanha/Conversa IA e suportar `--only=books`
-- Recaptura e audita visualmente todos os 10 prints de `docs/screenshots/` e os 9 prints 2x Retina de `video/public/screenshots/`, além de atualizar `docs/screenshots/README.md`
-- Corrige strings remanescentes em `video/src/Promo.tsx` (`12 Paletas`) e `video/src/components/EndCard.tsx` (`1.766 ITENS`) e re-renderiza os vídeos finais em `video/out/`
-
-#### Comando Git Pronto:
-```bash
-git add "src/app/(tabs)/_layout.tsx" docs/screenshots/ video/public/screenshots/ video/scripts/capture_web_screenshots.mjs video/src/Promo.tsx video/src/components/EndCard.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "fix(books,docs): corrige titulo para 11 PDFs e atualiza 10 prints e video promocional" -m "- Corrige headerTitle da aba Livros para Acervo de Livros (11 PDFs)" -m "- Atualiza script de captura com hidratacao dos 11 packs no IndexedDB e flag --only=books" -m "- Recaptura todos os 10 prints do README e 9 prints 2x Retina do video" -m "- Alinha textos de Promo.tsx (12 Paletas) e EndCard.tsx (1.766 ITENS) e re-renderiza videos"
-```
-
-### 2. Preparação completa para publicação pública (segurança, Open Graph, demo em 1 clique, CI e docs):
-
-#### Título:
-`chore(security,web,docs): blinda segredos e Drive, adiciona Open Graph, agente demo, CI e atualiza video/README`
-
-#### Descrição (Body):
-- Remove `EXPO_PUBLIC_DEFAULT_GEMINI_API_KEY`, `EXPO_PUBLIC_DEFAULT_GROQ_API_KEY` e `EXPO_PUBLIC_GDRIVE_BOOKS_FOLDER_URL` dos 3 perfis de `eas.json` e elimina fallbacks hardcoded do Drive em `src/utils/pdfUrl.ts`
-- Blinda `scripts/build_web_pc.js` com `SAFE_PUBLIC_WEB_ENV_KEYS`, `EXPO_NO_DOTENV=1` e scanner pós-export `scanWebDistForLeakedSecrets` para impedir vazamento do `.env` local no bundle Web/PC
-- Adiciona `public/og-image.png` (`1200×630`), meta tags Open Graph/Twitter/SEO em `public/index.html` e `src/app/+html.tsx`, além de validação obrigatória no build Web (`deploy:web` publicado no EAS Hosting)
-- Cria `src/utils/demoAgent.ts` e integra o card **Explorar Agente de Demonstração** (`load-demo-agent-btn`) no estado vazio de `src/app/(tabs)/characters.tsx`
-- Adiciona workflow CI (`.github/workflows/ci.yml`), remove `TEST_READY.md`, atualiza `README.md`, `video/src/copy.ts` e `video/LEGENDAS_POSTS.md` com números reais (`1.226` testes / `105` arquivos, `1.766` entidades, `6` temas / `12` paletas)
-- Adiciona `tests/demoAgent.test.tsx` e amplia `tests/desktopPwaSupport.test.ts`, `tests/pdfUrl.test.ts`, `tests/compendiumPdfIntegration.test.tsx` e `tests/pdfViewerModes.test.tsx`
-
-#### Comando Git Pronto:
-```bash
-git add eas.json src/utils/pdfUrl.ts src/utils/demoAgent.ts "src/app/(tabs)/characters.tsx" src/app/+html.tsx public/index.html public/og-image.png scripts/build_web_pc.js .github/workflows/ci.yml README.md TEST_READY.md video/src/copy.ts video/LEGENDAS_POSTS.md tests/demoAgent.test.tsx tests/desktopPwaSupport.test.ts tests/pdfUrl.test.ts tests/compendiumPdfIntegration.test.tsx tests/pdfViewerModes.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "chore(security,web,docs): blinda segredos e Drive, adiciona Open Graph, agente demo, CI e atualiza video/README" -m "- Remove chaves padrao de IA e URL do Drive de eas.json e fallbacks de pdfUrl.ts" -m "- Isola build_web_pc.js com allowlist, EXPO_NO_DOTENV=1 e scanner pos-export de segredos" -m "- Adiciona public/og-image.png e meta tags Open Graph/Twitter/SEO na Web" -m "- Adiciona Agente de Demonstracao em 1 clique no estado vazio de characters.tsx" -m "- Adiciona CI no GitHub Actions, remove TEST_READY.md e atualiza README e video promocional"
-```
-
-### 2. Filtros separados no Compêndio, filtro avançado por agente e indicador visual de scroll horizontal:
-
-#### Título:
-`feat(compendium,ui): separa linhas de filtro, adiciona filtro por agente e indicador de scroll horizontal`
-
-#### Descrição (Body):
-- Separa a 3ª linha de filtros em `src/app/(tabs)/index.tsx` mantendo Elementos Paranormais em linha própria e exibindo Círculos de Ritual / Tipos de Poder em uma 4ª linha contextual dedicada
-- Adiciona filtro por Agente (modos `Tudo do agente` ignorando exclusões globais e `Compatível (Classe/NEX)`), ordenação, execução de ritual e filtros rápidos (`onlyWithDice`, `onlyWithPageRef`) em `src/types/compendium.ts`, `src/utils/compendiumAgentFilter.ts`, `OfflineDataRepository.ts`, `AppContext.tsx` e no modal de Filtros Avançados
-- Cria `src/utils/horizontalScrollMetrics.ts` e `src/components/HorizontalScrollView.tsx` com trilho proporcional e setas clicáveis (tema claro/escuro e sincronização Web/Desktop isolada do Hermes Android) e migra todos os 52 scrolls horizontais do app em 22 arquivos (incluindo barras de ações e abas de `characters.tsx`)
-- Adiciona `tests/horizontalScrollMetrics.test.ts` e `tests/compendiumAdvancedFilters.test.tsx`; validado com `npm run typecheck`, 50/50 testes direcionados e `npm run test:front` (344/344)
-
-#### Comando Git Pronto:
-```bash
-git add src/utils/horizontalScrollMetrics.ts src/components/HorizontalScrollView.tsx src/utils/compendiumAgentFilter.ts src/types/compendium.ts src/repositories/IDataRepository.ts src/repositories/OfflineDataRepository.ts src/context/AppContext.tsx "src/app/(tabs)/index.tsx" "src/app/(tabs)/characters.tsx" "src/app/(tabs)/weapons.tsx" "src/app/(tabs)/master.tsx" "src/app/(tabs)/oracle.tsx" "src/app/(tabs)/table.tsx" "src/app/(tabs)/books.tsx" src/app/entity/editor.tsx src/components/AnnotationToolbar.tsx src/components/AppManualModal.tsx src/components/BookWhatsNewModal.tsx src/components/ConditionsModal.tsx src/components/CreateAgentModal.tsx src/components/ItemEditorModal.tsx src/components/LevelUpModal.tsx src/components/MasterScreenModal.tsx src/components/PdfViewerModal.tsx src/components/ProtectionModal.tsx src/components/RitualCardsBatchPrintModal.tsx src/components/RitualSymbolPickerModal.tsx src/components/ThreatCreatorModal.tsx src/components/WeaponEditorModal.tsx src/components/cardImage/RecordImageExportModal.tsx tests/horizontalScrollMetrics.test.ts tests/compendiumAdvancedFilters.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "feat(compendium,ui): separa linhas de filtro, adiciona filtro por agente e indicador de scroll horizontal" -m "- Separa Elementos Paranormais de Circulos de Ritual e Tipos de Poder em linhas distintas no Compendio" -m "- Adiciona filtro por Agente (modos Tudo do agente e Compativel), ordenacao, execucao e flags rapidas nos Filtros Avancados" -m "- Cria HorizontalScrollView com indicador proporcional e setas clicaveis e migra todos os scrolls horizontais do app" -m "- Adiciona testes unitarios/UI e valida typecheck e npm run test:front (344/344)"
-```
-
-### 2. Ocultar poderes já possuídos no NEX assistido + popup interativo de recálculo de atributos:
-
-#### Título:
-`feat(characters,progression): oculta poderes repetidos no avanco assistido e adiciona popup de recalculo`
-
-#### Descrição (Body):
-- Adiciona `isRepeatablePower` e `characterAlreadyHasPower` em `src/utils/progression.ts` para ocultar poderes de classe, gerais e paranormais já presentes em `entityIds` ou `abilities` manuais no `LevelUpModal`, preservando repetíveis (*Transcender*, *Treinamento em Perícia*, *Aprender Ritual*, *Foco em Perícia*, *<Habilidade> Aprimorada*)
-- Cria `src/utils/recalculateStats.ts` com detecção de transcendências (incluindo poderes paranormais manuais, exceção de *Cultista Arrependido* e exclusão de *Dedo Decepado*), detalhamento linha a linha e aplicação seletiva sem duplicar bônus de itens ou máscara
-- Cria `src/components/RecalculateStatsModal.tsx` (responsivo mobile/desktop, `BackHandler` protegido) com checkboxes por atributo, stepper manual de transcendências no card de SAN e toggle para sincronizar valores atuais
-- Conecta o popup ao botão `Recalcular Status` e adiciona atalho `Recalcular` no card `Status Vital` em `src/app/(tabs)/characters.tsx`
-- Adiciona `tests/recalculateStats.test.ts` (7 testes), `tests/recalculateStatsModal.test.tsx` (2 testes), amplia `tests/levelUpModal.test.tsx` e adapta o teste `1.5` de `tests/e2e/tier1_features_p1_p2.test.tsx`; validado com `npm run test:all` (1211/1211 + `typecheck` + `test:db`)
-
-#### Comando Git Pronto:
-```bash
-git add src/utils/progression.ts src/components/LevelUpModal.tsx src/utils/recalculateStats.ts src/components/RecalculateStatsModal.tsx "src/app/(tabs)/characters.tsx" tests/recalculateStats.test.ts tests/recalculateStatsModal.test.tsx tests/levelUpModal.test.tsx tests/e2e/tier1_features_p1_p2.test.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "feat(characters,progression): oculta poderes repetidos no avanco assistido e adiciona popup de recalculo" -m "- Adiciona isRepeatablePower e characterAlreadyHasPower em progression.ts e filtra poderes ja possuidos no LevelUpModal mantendo repetiveis" -m "- Cria recalculateStats.ts com deteccao de transcendencias manuais, Cultista Arrependido, Dedo Decepado, breakdown detalhado e patch seletivo" -m "- Cria RecalculateStatsModal e integra ao botao Recalcular Status e ao card Status Vital em characters.tsx" -m "- Adiciona testes unitarios/UI e valida npm run test:all (1211 testes, typecheck e test:db)"
-```
-
-### 2. Persistência de Longa Duração do Login Google (Android APK + Web/PC PWA):
-
-#### Título:
-`fix(sync,auth,web): garante persistencia de longa duracao do login Google no Android e Web/PWA`
-
-#### Descrição (Body):
-- Impede perda do `GOOGLE_REFRESH_TOKEN` em falhas transitórias/offline no `GoogleDriveService.ts`, distinguindo revogação permanente (`invalid_grant`) de erro de rede e preservando o refresh token quando omitido na rotação
-- Adiciona janela de renovação proativa (5 min), lock contra refresh concorrente (`refreshInFlight`), timer preventivo, retry automático em HTTP `401` na Drive API e `login_hint` + `prompt: ''` na reconexão Web GIS
-- Implementa cofre cifrado AES-GCM 256-bit em IndexedDB (`vault` e `session_vault`) em `src/utils/secureStorage.ts` para manter sessão entre fechamentos de janela no PWA sem gravar tokens em `localStorage`
-- Cria e implanta Edge Function `supabase/functions/google-oauth-broker/index.ts` (troca/refresh/revogação com `session_handle` cifrado e CORS restritivo) e configura `EXPO_PUBLIC_GOOGLE_OAUTH_BROKER_URL` em `eas.json` e `.env.example`
-- Conecta renovação automática ao voltar ao foreground/online em `CloudSyncManager.ts` e botão `Reconectar Conta Google` com e-mail lembrado em `UserProfileModal.tsx`
-- Adiciona `tests/googleAuthPersistence.test.ts` (7 testes) e valida `npm run test:all` (1201 testes) + `npm run build:pc`
-
-#### Comando Git Pronto:
-```bash
-git add .env.example eas.json src/utils/secureStorage.ts src/services/sync/GoogleDriveService.ts src/services/sync/CloudSyncManager.ts src/components/UserProfileModal.tsx supabase/functions/google-oauth-broker/index.ts tests/googleAuthPersistence.test.ts docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "fix(sync,auth,web): garante persistencia de longa duracao do login Google no Android e Web/PWA" -m "- Preserva refresh_token em falhas offline/transitorias e distingue revogacao permanente invalid_grant em GoogleDriveService" -m "- Adiciona renovacao proativa (5 min), lock de concorrencia, retry automatico em 401 e prompt inteligente no Web GIS" -m "- Adiciona cofre cifrado AES-GCM em IndexedDB (vault/session_vault) em secureStorage.ts sem gravar em localStorage" -m "- Cria Edge Function google-oauth-broker e integra renovacao em foreground/online no CloudSyncManager e UI" -m "- Adiciona tests/googleAuthPersistence.test.ts e valida npm run test:all (1201 testes) e npm run build:pc"
-```
-
-### 2. Símbolos Ocultistas Reais de Ordem Paranormal nas Cartas & Interface + Higienização de Governança:
-
-#### Título:
-`feat(rituals,cards,themes): integra simbolos reais de Ordem Paranormal nas cartas A4, exportacao e UI`
-
-#### Descrição (Body):
-- Salva os 154 PNGs originais do Google Drive em `data/simbolos_drive/` (ignorado em `.gitignore`) e cria `scripts/sync_ritual_symbols.py` gerando `src/data/officialRitualSymbols.json` (`780.9 KB`, variantes `onLight` e `onDark`)
-- Cria `src/utils/officialRitualSymbols.ts` (`resolveOfficialRitualSymbol`, `resolveElementSymbolUri`, `listOfficialRitualSymbols`, referências `official:<seção>:<chave>`) com prioridade `official:/custom -> official_ritual -> official_element -> svg fallback`
-- Cria a galeria `src/components/RitualSymbolPickerModal.tsx` (abas Rituais/Elementos/Invocações, busca sem acentos, upload manual e reset automático) integrada ao Editor, Lote A4 e Exportação de Carta (incluindo suporte em `cardDataExtractor.ts`)
-- Integra os símbolos reais nas Cartas de Rituais A4 (`ritualCardsPrinter.ts`), exportação SVG/PNG e cards padrão (`svgCardRenderer.ts`, `RecordImageCard.tsx`, `RecordImageExportModal.tsx`), Lote A4 (`RitualCardsBatchPrintModal.tsx`), Detalhes/Editor de Rituais (`entity/[id].tsx`, `entity/editor.tsx`) e Seletor de Temas (`ThemeSelectorModal.tsx`)
-- Amplia testes em `tests/ritualCardsAndBatchPrint.test.tsx` e higieniza `docs/SOLICITACOES.md`, `docs/ATUALIZACOES_PENDENTES.md` e `docs/COMMITS_PENDENTES.md`
-
-#### Comando Git Pronto:
-```bash
-git add .gitignore scripts/sync_ritual_symbols.py src/data/officialRitualSymbols.json src/utils/officialRitualSymbols.ts src/services/cardImage/cardDataExtractor.ts src/utils/ritualCardsPrinter.ts src/services/cardImage/svgCardRenderer.ts src/components/cardImage/RecordImageCard.tsx src/components/cardImage/RecordImageExportModal.tsx src/components/RitualCardsBatchPrintModal.tsx src/components/RitualSymbolPickerModal.tsx src/components/ThemeSelectorModal.tsx "src/app/entity/[id].tsx" src/app/entity/editor.tsx tests/ritualCardsAndBatchPrint.test.tsx docs/SOLICITACOES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "feat(rituals,cards,themes): integra simbolos reais de Ordem Paranormal nas cartas A4, galeria e UI" -m "- Cria scripts/sync_ritual_symbols.py e gera bundle otimizado officialRitualSymbols.json (onLight/onDark) mantendo originais do Drive em data/simbolos_drive/ no .gitignore" -m "- Implementa resolveOfficialRitualSymbol, resolveElementSymbolUri e referencias leves official:<secao>:<chave> com prioridade sobre fallback automatico" -m "- Cria galeria RitualSymbolPickerModal (busca, abas, upload manual e reset) conectada ao Editor, Lote A4 e Exportacao de Carta" -m "- Atualiza impressao A4, exportacao SVG/PNG, preview de cards, detalhes de rituais e ThemeSelectorModal; amplia testes e governanca"
-```
-
-### 3. Atualização de Dependências do Expo SDK 58 & Remoção de Require Cycle (`AppContext` ↔ `PdfViewerModal`):
-
-#### Título:
-`chore(deps,pdf): atualiza dependencias do Expo SDK 58 e remove require cycle de AppContext/PdfViewerModal`
-
-#### Descrição (Body):
-- Atualiza as 17 dependências compatíveis com o Expo SDK 58 via `npx expo install --fix` (`expo ~58.1.4`, `expo-router ~58.1.1`, `react-native 0.88.2`, `react-native-safe-area-context ~5.11.1`, `react-native-screens ~4.31.0`, etc.) e registra `"expo-status-bar"` nos plugins de `app.json`
-- Extrai `pdfDocsCache`, `pdfDocsLoadingPromises` e `clearPdfJsCache` para `src/services/pdf/pdfJsCache.ts`, removendo a dependência circular entre `src/context/AppContext.tsx` e `src/components/PdfViewerModal.tsx`
-- Atualiza `docs/ATUALIZACOES_PENDENTES.md` e `docs/COMMITS_PENDENTES.md` após aprovação integral em `npm run test:all`
-
-#### Comando Git Pronto:
-```bash
-git add package.json package-lock.json app.json src/services/pdf/pdfJsCache.ts src/components/PdfViewerModal.tsx src/context/AppContext.tsx docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
-git commit -m "chore(deps,pdf): atualiza dependencias do Expo SDK 58 e remove require cycle de AppContext/PdfViewerModal" -m "- Atualiza 17 pacotes do Expo SDK 58 (expo ~58.1.4, react-native 0.88.2, expo-router ~58.1.1) e plugin expo-status-bar em app.json" -m "- Move cache de documentos PDF.js (clearPdfJsCache) para src/services/pdf/pdfJsCache.ts eliminando require cycle com AppContext" -m "- Valida com npx expo install --check e npm run test:all (1194 testes e typecheck)"
+git add .gitignore .easignore android/app/build.gradle package.json scripts/build_and_upload_apk.js scripts/create_release.js GEMINI.md .agents/skills/commit-generator/SKILL.md .agents/skills/update-recorder/SKILL.md docs/SOLICITACOES.md docs/GUIA_ATUALIZACOES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md tests/buildAndUploadApk.test.ts
+git commit -m "chore(build,docs): estrutura fallback local de APK, higiene de commits e pendencia do prebuild" -m "- Registra pendencia SOL-MEL-001 (expo-navigation-bar e expo-system-ui) com lembrete obrigatorio em GEMINI.md" -m "- Protege credencial.json, credentials.json e keystores em .gitignore/.easignore mantendo debug.keystore" -m "- Habilita assinatura dinamica ORDO_UPLOAD_* em build.gradle e cria build:apk:local / build:apk:clean com limpeza automatica" -m "- Higieniza fila de commits, atualiza skills/guias e adiciona tests/buildAndUploadApk.test.ts (29/29 aprovados)"
 ```
 
 ---
 
 ## 📜 Histórico de Commits Recentes
+
+- **`68c2e2d`** `fix(themes,android): adiciona previa em miniatura nos estilos e gradiente nativo real no APK` — Miniatura `<StyleMiniPreview />` nos 14 estilos e shaders nativos `RadialGradient`/`LinearGradient` no Android.
+- **`aac6eb1`** `feat(themes,ui): expande para 14 estilos visuais e 10 temas em grade 2 colunas com gradiente e WCAG AA` — 4 novos temas base, 14 estilos visuais (280 combinações), 6 fontes OFL e grade padronizada de 2 colunas.
+- **`9bbc1a0`** `fix(books,docs): corrige titulo para 11 PDFs e atualiza 10 prints e video promocional` — Ajusta `headerTitle` de Livros para 11 PDFs, recaptura prints e atualiza vídeo promocional.
+- **`c757193`** `chore(security,web,docs): blinda segredos e Drive, adiciona Open Graph, agente demo, CI e atualiza video/README` — Allowlist e scanner de segredos no build Web, Open Graph, agente demo, CI e documentação.
+- **`7f22d3d`** `feat(compendium,ui): separa linhas de filtro, adiciona filtro por agente e indicador de scroll horizontal` — Linhas de filtro separadas, filtro avançado por agente e componente `HorizontalScrollView` em todo o app.
+- **`ff215be`** `feat(characters,progression): oculta poderes repetidos no avanco assistido e adiciona popup de recalculo` — Filtra poderes já possuídos no `LevelUpModal` e cria `RecalculateStatsModal` com breakdown detalhado.
+- **`99e08a5`** `fix(sync,auth,web): garante persistencia de longa duracao do login Google no Android e Web/PWA` — Preserva `refresh_token`, renovação proativa, cofre AES-GCM em IndexedDB e Edge Function `google-oauth-broker`.
+- **`36878a7`** `feat(rituals,cards): integra simbolos oficiais de Ordem Paranormal e galeria de simbolos` — 154 símbolos oficiais (`onLight`/`onDark`), galeria `RitualSymbolPickerModal` e integração nas cartas A4.
+- **`chore(deps,pdf)`** *(arquivado da fila antiga)* `atualiza dependencias do Expo SDK 58 e remove require cycle de AppContext/PdfViewerModal` — 17 dependências atualizadas para Expo SDK 58 e extração de `src/services/pdf/pdfJsCache.ts`.
 
 ### ✅ 1. Preparação da Release v1.9.0-beta.2 (versionCode 27):
 ```bash

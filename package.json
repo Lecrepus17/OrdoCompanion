@@ -25,6 +25,8 @@
     "typecheck": "tsc --noEmit",
     "release": "node scripts/create_release.js",
     "build:apk": "node scripts/build_and_upload_apk.js",
+    "build:apk:local": "node scripts/build_and_upload_apk.js --local",
+    "build:apk:clean": "node scripts/build_and_upload_apk.js --cleanup-only",
     "build:web": "node scripts/build_web_pc.js",
     "build:pc": "node scripts/build_web_pc.js",
     "deploy:web": "node scripts/build_web_pc.js --deploy",

@@ -68,7 +68,9 @@ npm run requests:questions
 
 ## 💡 Fila 2: Melhorias Aprovadas Aguardando Implementação (`SOL-MEL-XXX`)
 
-*Nenhuma melhoria pendente na fila atual.*
+| ID | Origem | Descrição | Status |
+| :--- | :--- | :--- | :--- |
+| `SOL-MEL-001` | Chat Direto (`expo prebuild`) | **Pendência Técnica de SDK (não bloqueante)**: migrar `androidNavigationBar` depreciado em `app.json` para configuração do plugin `expo-navigation-bar` e avaliar instalação de `expo-system-ui` para sincronização automática de `userInterfaceStyle` com o sistema. | ⏳ Pendente — lembrar na próxima mensagem |
 
 ---
 

@@ -27,6 +27,11 @@ ios/*.xcodeproj/xcuserdata
 *.mobileprovision
 *.orig.*
 *.pem
+credencial.json
+credentials.json
+*.keystore
+!android/app/debug.keystore
+android/keystores/
 
 # Binaries and archives
 *.apk

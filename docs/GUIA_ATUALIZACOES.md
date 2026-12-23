@@ -194,3 +194,47 @@ git push origin main
 ```
 
 🎉 **Pronto!** Em questão de segundos, qualquer usuário com uma versão anterior (como a `1.0.0`) receberá o modal de atualização com as novidades descritas e o botão direto para baixar a nova versão.
+
+---
+
+## 🔄 Fluxo Automatizado & Contingência quando a Cota Mensal do EAS Acabar
+
+O projeto possui scripts automatizados para reduzir trabalho manual:
+
+1. **Preparar e publicar a Release no GitHub**:
+   ```bash
+   npm run release <versao>
+   ```
+2. **Gerar e subir o APK na Release (EAS Cloud)**:
+   ```bash
+   npm run build:apk
+   ```
+3. **Contingência (se a cota mensal do EAS Build acabar)**:
+   * O `npm run build:apk` detecta automaticamente o erro de cota (código `2`) e exibe as instruções de fallback.
+   * Baixe a keystore/credenciais de produção do EAS:
+     ```bash
+     npx eas credentials -p android
+     ```
+     *(Escolha `production` ➔ `Keystore` ➔ download da keystore existente.)*
+   * Salve `credencial.json` (ou `credentials.json`) na raiz do projeto (ambos protegidos no `.gitignore` e `.easignore`):
+     ```json
+     {
+       "android": {
+         "keystore": {
+           "keystorePath": "caminho/do/seu-upload.jks",
+           "keystorePassword": "SUA_STORE_PASSWORD",
+           "keyAlias": "SEU_KEY_ALIAS",
+           "keyPassword": "SUA_KEY_PASSWORD"
+         }
+       }
+     }
+     ```
+   * Avise no chat (ou rode diretamente):
+     ```bash
+     npm run build:apk:local
+     ```
+     O script compila `assembleRelease` com assinatura de produção, valida que o certificado **não** é `CN=Android Debug`, faz upload do `OrdoCompanion.apk` na Release do GitHub e **apaga automaticamente** `credencial.json`, `credentials.json`, a keystore baixada (preservando `android/app/debug.keystore`) e o `OrdoCompanion.apk` temporário.
+   * Para limpeza manual de resíduos a qualquer momento:
+     ```bash
+     npm run build:apk:clean
+     ```

@@ -8,6 +8,12 @@ web-build/
 *.key
 *.mobileprovision
 *.orig.*
+# Local EAS release credentials & temporary keystores (never commit)
+credencial.json
+credentials.json
+*.keystore
+!android/app/debug.keystore
+android/keystores/
 npm-debug.*
 yarn-debug.*
 yarn-error.*

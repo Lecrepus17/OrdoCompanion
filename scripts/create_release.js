@@ -616,4 +616,11 @@ function publishGitHubReleaseApi(version, releaseBody) {
     console.log('🔗 Link direto com Tag, Título e Notas já preenchidos automaticamente:');
     console.log(`   👉 ${githubNewReleaseUrl}\n`);
   }
+  console.log('📦 Próximo passo — Gerar e subir o APK oficial:');
+  console.log('   • Padrão (EAS Cloud):         npm run build:apk');
+  console.log('   • Se acabar a cota do EAS:');
+  console.log('       1) npx eas credentials -p android');
+  console.log('       2) Criar credencial.json na raiz (protegido no .gitignore)');
+  console.log('       3) npm run build:apk:local  (compila assinado, sobe e limpa os temporários)');
+  console.log('       4) Limpeza manual opcional: npm run build:apk:clean\n');
 })();

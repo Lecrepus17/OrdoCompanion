@@ -64,7 +64,15 @@ git commit -m "tipo(escopo): descrição concisa" -m "- Detalhe 1" -m "- Detalhe
 
 ---
 
-## 3. Passo a Passo do Agente
+## 3. Higiene da Fila de Commits
+
+* **Fila Pendente Enxuta**: Em `## ⏳ Fila de Commits Pendentes`, mantenha **apenas** commits ainda não executados no `git log`, com numeração sequencial única (`1.`, `2.`, ...).
+* **Arquivamento Imediato**: Assim que um commit for executado, mova-o imediatamente para `## 📜 Histórico de Commits Recentes` em formato compacto (título + 1 frase de resumo), evitando acumular blocos `git add` antigos.
+* **Separação por Domínio Lógico**: Nunca misture entregas `feat`/`fix` com commits de `chore(release)`.
+
+---
+
+## 4. Passo a Passo do Agente
 
 1. Execute `git status -s` ou inspecione os arquivos alterados nesta sessão.
 2. **Filtragem Estrita de Escopo**: Isole **apenas** os arquivos que foram modificados ou criados pela sua demanda atual. Arquivos alterados por outras IAs em paralelo ou pelo usuário devem ser sumariamente ignorados do staging, a menos que o usuário solicite explicitamente para incluí-los.

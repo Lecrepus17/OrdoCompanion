@@ -1,8 +1,8 @@
 # 📋 Atualizações Pendentes para o Próximo Release
 
 > **Versão Atual Publicada**: `1.9.0-beta.2` (Android `versionCode: 27`)  
-> **Versão Sugerida**: `1.9.0-beta.3` (Motivo: [Aguardando novas entregas] Ciclo limpo iniciado após a release `v1.9.0-beta.2`)  
-> **Última Atualização**: 2026-12-23 22:53
+> **Versão Sugerida**: `1.9.0-beta.3` (Motivo: [Patch] - Automação de build local assinado em contingência à cota do EAS, blindagem de credenciais, higiene da fila de commits e registro de pendência do `expo prebuild`)  
+> **Última Atualização**: 2026-12-23 14:22
 
 > [!IMPORTANT]
 > **Isolamento Estrito de Ciclo**: Este arquivo acumula **exclusivamente** o que for desenvolvido a partir de agora para a futura versão (`1.9.0-beta.3`). Tudo o que pertenceu à `v1.9.0-beta.2` e versões anteriores já foi exportado para `docs/RELEASE_NOTES.md` e arquivado em `docs/HISTORICO_RELEASES.md`.
@@ -10,20 +10,26 @@
 ---
 
 ## 🚀 Resumo do Próximo Release v1.9.0-beta.3 (Changelog de Usuário)
-*(Nenhuma atualização pendente registrada neste ciclo ainda)*
+* **Contingência de Build Local Assinado do APK**:
+  * Detecção automática de cota mensal atingida no EAS Cloud com instruções guiadas (`npx eas credentials -p android` + `credencial.json`), compilação `assembleRelease` assinada localmente (`npm run build:apk:local`), bloqueio de certificado `CN=Android Debug` e limpeza automática de arquivos temporários ao concluir.
+* **Estruturação de Commits & Governança**:
+  * Fila de commits higienizada com arquivamento imediato de entregas já commitadas e novas diretrizes em `commit-generator`, `update-recorder`, `GEMINI.md` e `docs/GUIA_ATUALIZACOES.md`.
 
 ---
 
 ## 📦 Detalhamento Técnico das Modificações
 
 ### ✨ Novas Funcionalidades (Features)
-- *(Nenhuma modificação técnica registrada neste ciclo ainda)*
+- **Build APK & Fallback EAS** (`scripts/build_and_upload_apk.js`, `android/app/build.gradle`, `package.json`): adicionados scripts `build:apk:local` e `build:apk:clean`, assinatura dinâmica via variáveis `ORDO_UPLOAD_*`, detecção de cota EAS (código `2`), parsing multi-formato de `credencial.json`/`credentials.json`, isolamento de variáveis privadas (`EXPO_NO_DOTENV=1` + `eas.json` production env), validação `keytool` contra `CN=Android Debug` e limpeza segura automática preservando `android/app/debug.keystore`.
+- **Segurança de Repositório** (`.gitignore`, `.easignore`): adicionados `credencial.json`, `credentials.json`, `*.keystore` (com exceção `!android/app/debug.keystore`) e `android/keystores/`.
 
-### 🐛 Correções de Bugs (Fixes)
-- *(Nenhuma correção registrada neste ciclo ainda)*
+### 📝 Documentação & Governança (Docs/Chore)
+- **Pendência com Lembrete Obrigatório** (`GEMINI.md`, `docs/SOLICITACOES.md`): registrada pendência técnica `SOL-MEL-001` sobre aviso não bloqueante do `expo prebuild` (`androidNavigationBar` → `expo-navigation-bar` e `userInterfaceStyle` → `expo-system-ui`) com alerta de lembrete obrigatório na próxima mensagem.
+- **Governança de Commits & Releases** (`docs/COMMITS_PENDENTES.md`, `.agents/skills/commit-generator/SKILL.md`, `.agents/skills/update-recorder/SKILL.md`, `scripts/create_release.js`, `docs/GUIA_ATUALIZACOES.md`): fila de commits higienizada (9 itens antigos arquivados em formato compacto), regras de higiene e protocolo de 2 fases do fallback de cota EAS documentados.
 
 ### 🧪 Testes Automatizados
-- *(Aguardando novos testes do ciclo)*
+- Criado `tests/buildAndUploadApk.test.ts` cobrindo detecção de cota EAS, parsing de flags CLI e credenciais, bloqueio de `debug.keystore`, ambiente Gradle limpo, validação `keytool`, limpeza segura e integridade de `.gitignore`, `.easignore`, `package.json` e `android/app/build.gradle`.
+- Validado com `node --check`, `npm run typecheck` e `npx tsx --test tests/buildAndUploadApk.test.ts tests/appJson.adversarial.test.ts tests/desktopPwaSupport.test.ts` (`29/29` aprovados).
 
 ---
 
