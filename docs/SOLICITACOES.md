@@ -68,9 +68,7 @@ npm run requests:questions
 
 ## 💡 Fila 2: Melhorias Aprovadas Aguardando Implementação (`SOL-MEL-XXX`)
 
-| ID | Origem | Descrição | Status |
-| :--- | :--- | :--- | :--- |
-| `SOL-MEL-001` | Chat Direto (`expo prebuild`) | **Pendência Técnica de SDK (não bloqueante)**: migrar `androidNavigationBar` depreciado em `app.json` para configuração do plugin `expo-navigation-bar` e avaliar instalação de `expo-system-ui` para sincronização automática de `userInterfaceStyle` com o sistema. | ⏳ Pendente — lembrar na próxima mensagem |
+*Nenhuma melhoria pendente na fila atual.*
 
 ---
 
@@ -212,6 +210,7 @@ Para economizar contexto/tokens e manter validação rigorosa (`npm run typechec
 | `SOL-MEL-HIST-30` | 💡 Melhoria | Discord `#melhorias` (`#ORD-3272V9` — Lote 12) | Consentimento LGPD na Central de Suporte memorizado localmente por versão da Política (`LEGAL_DOCS_UPDATED_AT`), com revogação imediata pelo interruptor em `SupportCenterView.tsx`, limpeza em `clearAllLocalData()` e alinhamento em `PRIVACY.md` / `legalDocs.ts` | `2026-12-13` / `v1.8.0-beta.5` |
 | `SOL-MEL-HIST-31` | 💡 Melhoria | Discord `#melhorias` (`#ORD-5814IO` — Lote 13) | G.L.I.T.C.H. (`SOL-MEL-001`): toggle `"⚡ Curtas"` (`max_tokens: 550` em Gemini/Groq/OpenRouter/Ollama) e modo diálogo curto entre 2 personas no Roleplay Livre em 1 única requisição (`parseDualPersonaDialogue`), fallback offline via `specificTargets` e turnos estruturados em `oracle.tsx` e `AiChatMessageItem.tsx` | `2026-12-13` / `v1.8.0-beta.5` |
 | `SOL-MEL-HIST-32` | 💡 Melhoria | Discord `#melhorias` (`#ORD-4796DR`) + Chat Direto (`SOL-MEL-007` — Lote 13) | Cartas de Rituais padronizadas (layout bipartido fiel ao esboço com Nome, Descrição/Parâmetros, Elemento/Símbolo e Avançados), upload de imagem de símbolo `≤ 48KB` no editor/modal (`ritualSymbolImage.ts`) com sigilos vetoriais automáticos por elemento e impressão em lote empilhando várias cartas em folhas A4 (`2×2`, `2×3`, `3×3`, modo econômico branco ou temático escuro e guias de corte em `ritualCardsPrinter.ts` + `RitualCardsBatchPrintModal.tsx`) | `2026-12-13` / `v1.8.0-beta.6` |
+| `SOL-MEL-HIST-33` | 💡 Melhoria | Chat Direto (`SOL-MEL-001` / `expo prebuild`) | Migração SDK Expo 58: remoção da propriedade raiz depreciada `androidNavigationBar` em `app.json`, instalação de `expo-navigation-bar@~58.0.4` (plugin `{ "style": "light" }`) e `expo-system-ui@~58.0.7` (`userInterfaceStyle: "automatic"`), atualização de `styles.xml`/`strings.xml`, sincronização dinâmica de barra de navegação e fundo raiz Android em `ThemeContext.tsx`, mocks e testes em `appJson.adversarial.test.ts` (`0` warnings no `expo config --type prebuild`) | `2026-12-31` / `v1.9.0-beta.3` |
 
 ---
 

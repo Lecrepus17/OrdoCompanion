@@ -1,8 +1,8 @@
 # 📋 Atualizações Pendentes para o Próximo Release
 
 > **Versão Atual Publicada**: `1.9.0-beta.2` (Android `versionCode: 27`)  
-> **Versão Sugerida**: `1.9.0-beta.3` (Motivo: [Patch] - Automação de build local assinado em contingência à cota do EAS, blindagem de credenciais, higiene da fila de commits e registro de pendência do `expo prebuild`)  
-> **Última Atualização**: 2026-12-23 14:22
+> **Versão Sugerida**: `1.9.0-beta.3` (Motivo: [Patch] - Automação de build local assinado em contingência à cota do EAS, migração `expo-navigation-bar` + `expo-system-ui` (`SOL-MEL-001`) e higiene da fila de commits)  
+> **Última Atualização**: 2026-12-31 00:23
 
 > [!IMPORTANT]
 > **Isolamento Estrito de Ciclo**: Este arquivo acumula **exclusivamente** o que for desenvolvido a partir de agora para a futura versão (`1.9.0-beta.3`). Tudo o que pertenceu à `v1.9.0-beta.2` e versões anteriores já foi exportado para `docs/RELEASE_NOTES.md` e arquivado em `docs/HISTORICO_RELEASES.md`.
@@ -12,6 +12,8 @@
 ## 🚀 Resumo do Próximo Release v1.9.0-beta.3 (Changelog de Usuário)
 * **Contingência de Build Local Assinado do APK**:
   * Detecção automática de cota mensal atingida no EAS Cloud com instruções guiadas (`npx eas credentials -p android` + `credencial.json`), compilação `assembleRelease` assinada localmente (`npm run build:apk:local`), bloqueio de certificado `CN=Android Debug` e limpeza automática de arquivos temporários ao concluir.
+* **Migração SDK Expo 58 (`expo-navigation-bar` + `expo-system-ui`)**:
+  * Removidos os avisos do `expo prebuild` com migração da barra de navegação e sincronização dinâmica de barra/fundo no Android ao alternar entre temas claros e escuros.
 * **Estruturação de Commits & Governança**:
   * Fila de commits higienizada com arquivamento imediato de entregas já commitadas e novas diretrizes em `commit-generator`, `update-recorder`, `GEMINI.md` e `docs/GUIA_ATUALIZACOES.md`.
 
@@ -24,10 +26,12 @@
 - **Segurança de Repositório** (`.gitignore`, `.easignore`): adicionados `credencial.json`, `credentials.json`, `*.keystore` (com exceção `!android/app/debug.keystore`) e `android/keystores/`.
 
 ### 📝 Documentação & Governança (Docs/Chore)
+- **Migração SDK Expo (`SOL-MEL-001` / `SOL-MEL-HIST-33`)** (`package.json`, `package-lock.json`, `app.json`, `android/app/src/main/res/values/styles.xml`, `android/app/src/main/res/values/strings.xml`, `src/theme/ThemeContext.tsx`, `GEMINI.md`, `docs/SOLICITACOES.md`): removida chave depreciada `androidNavigationBar`, instalados `expo-navigation-bar@~58.0.4` (`style: "light"`) e `expo-system-ui@~58.0.7` (`userInterfaceStyle: "automatic"`), adicionada sincronização dinâmica de barra/fundo raiz no Android em `ThemeContext.tsx` e removido lembrete imediato de `GEMINI.md`.
 - **Pendência com Lembrete Obrigatório** (`GEMINI.md`, `docs/SOLICITACOES.md`): registrada pendência técnica `SOL-MEL-001` sobre aviso não bloqueante do `expo prebuild` (`androidNavigationBar` → `expo-navigation-bar` e `userInterfaceStyle` → `expo-system-ui`) com alerta de lembrete obrigatório na próxima mensagem.
 - **Governança de Commits & Releases** (`docs/COMMITS_PENDENTES.md`, `.agents/skills/commit-generator/SKILL.md`, `.agents/skills/update-recorder/SKILL.md`, `scripts/create_release.js`, `docs/GUIA_ATUALIZACOES.md`): fila de commits higienizada (9 itens antigos arquivados em formato compacto), regras de higiene e protocolo de 2 fases do fallback de cota EAS documentados.
 
 ### 🧪 Testes Automatizados
+- Adicionados mocks de `expo-navigation-bar` e `expo-system-ui` em `tests/setup.ts` e asserções estritas da migração em `tests/appJson.adversarial.test.ts`; validado com `npx expo config --type prebuild` (`0` warnings), `npm run typecheck` e `41/41` testes (`appJson.adversarial`, `buildAndUploadApk`, `desktopPwaSupport`, `themes` e `frontendThemes`).
 - Criado `tests/buildAndUploadApk.test.ts` cobrindo detecção de cota EAS, parsing de flags CLI e credenciais, bloqueio de `debug.keystore`, ambiente Gradle limpo, validação `keytool`, limpeza segura e integridade de `.gitignore`, `.easignore`, `package.json` e `android/app/build.gradle`.
 - Validado com `node --check`, `npm run typecheck` e `npx tsx --test tests/buildAndUploadApk.test.ts tests/appJson.adversarial.test.ts tests/desktopPwaSupport.test.ts` (`29/29` aprovados).
 

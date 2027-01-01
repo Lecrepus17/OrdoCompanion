@@ -332,16 +332,9 @@ Executado **automaticamente** pelos agentes `release-manager` e `git-commit-arch
 ## 7. Pendências Aprovadas (Backlog para Execução Futura)
 
 > [!IMPORTANT]
-> **🔔 Lembrete Obrigatório na Próxima Mensagem do Usuário**:
-> Na próxima interação com o usuário neste repositório, **lembrar proativamente** sobre a pendência técnica do `expo prebuild`:
-> - `androidNavigationBar` em `app.json` está marcado como depreciado no SDK atual (migrar para o plugin `expo-navigation-bar`);
-> - `userInterfaceStyle` sugere instalar `expo-system-ui` se desejar sincronização automática com o tema do sistema.
-> *(Perguntar se ele deseja resolver agora ou manter apenas no backlog; após confirmação, remover este bloco de lembrete imediato mantendo a linha na tabela se adiado.)*
-
-> [!IMPORTANT]
 > Os itens abaixo **já foram planejados e aprovados** pelo usuário. Quando ele pedir algum deles, **não replaneje do zero**: leia o documento vinculado e execute seguindo as instruções e decisões registradas lá.
 
 | Pendência | Gatilhos do Usuário | Documento do Plano | Status |
 | :--- | :--- | :--- | :--- |
 | 🎬 **Vídeo Promocional do APK** (Remotion + captura no emulador, música, textos animados, saídas 16:9 / 9:16 / Discord) | "faz o vídeo", "vídeo promocional", "vídeo do apk", "vídeo para LinkedIn/Discord" | [`docs/PLANO_VIDEO_PROMOCIONAL.md`](docs/PLANO_VIDEO_PROMOCIONAL.md) | ⏳ Pendente |
-| ⚙️ **Migração SDK Expo (`expo-navigation-bar` + `expo-system-ui`)** — substituir `androidNavigationBar` depreciado em `app.json` pelo plugin `expo-navigation-bar` e avaliar `expo-system-ui` para `userInterfaceStyle` | "androidNavigationBar", "expo-navigation-bar", "expo-system-ui", "aviso do prebuild", "pendência do prebuild" | [`docs/SOLICITACOES.md`](docs/SOLICITACOES.md) (`SOL-MEL-001`) | ⏳ Pendente (🔔 Lembrar na próxima mensagem) |
+| ⚙️ **Migração SDK Expo (`expo-navigation-bar` + `expo-system-ui`)** — substituir `androidNavigationBar` depreciado em `app.json` pelo plugin `expo-navigation-bar` e avaliar `expo-system-ui` para `userInterfaceStyle` | "androidNavigationBar", "expo-navigation-bar", "expo-system-ui", "aviso do prebuild", "pendência do prebuild" | [`docs/SOLICITACOES.md`](docs/SOLICITACOES.md) (`SOL-MEL-HIST-33`) | ✅ Concluído (`2026-12-31`) |

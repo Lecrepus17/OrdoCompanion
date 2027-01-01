@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as NavigationBar from 'expo-navigation-bar';
+import * as SystemUI from 'expo-system-ui';
 import { Platform } from 'react-native';
 import {
   BaseThemeId,
@@ -123,6 +125,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     syncLegacyColorsObject(colors);
   }, [colors]);
+
+  // Sincroniza barra de navegação e cor de fundo raiz no Android nativo
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    try {
+      NavigationBar.setStyle(isDark ? 'light' : 'dark');
+    } catch {}
+    try {
+      void SystemUI.setBackgroundColorAsync(colors.background);
+    } catch {}
+  }, [colors.background, isDark]);
 
   // Sincroniza <meta name="theme-color"> e color-scheme na Web / PWA
   useEffect(() => {

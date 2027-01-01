@@ -611,6 +611,20 @@ Module.prototype.require = function (id: string) {
       StatusBar: () => null,
     };
   }
+  if (id === 'expo-navigation-bar') {
+    return {
+      __esModule: true,
+      setStyle: () => {},
+      setVisibilityAsync: async () => {},
+    };
+  }
+  if (id === 'expo-system-ui') {
+    return {
+      __esModule: true,
+      setBackgroundColorAsync: async () => {},
+      getBackgroundColorAsync: async () => '#0A0A0C',
+    };
+  }
   if (id === 'expo-router') {
     return {
       useRouter: () => mockRouter,

@@ -6,28 +6,14 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## ⏳ Fila de Commits Pendentes
 
-### 1. Contingência de build local assinado (cota EAS), blindagem de credenciais, higiene de commits e pendência `expo prebuild`:
-
-#### Título:
-`chore(build,docs): estrutura fallback local de APK, higiene de commits e pendencia do prebuild`
-
-#### Descrição (Body):
-- Registra pendência técnica `SOL-MEL-001` sobre aviso não bloqueante do `expo prebuild` (`androidNavigationBar` → `expo-navigation-bar` e `userInterfaceStyle` → `expo-system-ui`) com lembrete obrigatório na próxima mensagem em `GEMINI.md` e `docs/SOLICITACOES.md`
-- Blinda `credencial.json`, `credentials.json`, `*.keystore` (preservando `!android/app/debug.keystore`) e `android/keystores/` em `.gitignore` e `.easignore`
-- Habilita assinatura de produção dinâmica via variáveis `ORDO_UPLOAD_*` em `android/app/build.gradle` sem gravar senhas no repositório
-- Evolui `scripts/build_and_upload_apk.js` (e adiciona `build:apk:local` / `build:apk:clean` em `package.json`) com detecção de cota EAS (código `2`), parsing multi-formato de credenciais, ambiente Gradle limpo (`EXPO_NO_DOTENV=1`), validação `keytool` contra `CN=Android Debug` e limpeza automática de temporários
-- Higieniza a fila de commits, atualiza `commit-generator`, `update-recorder`, `scripts/create_release.js`, `docs/GUIA_ATUALIZACOES.md` e adiciona `tests/buildAndUploadApk.test.ts` (validado com `typecheck` + `29/29` testes)
-
-#### Comando Git Pronto:
-```bash
-git add .gitignore .easignore android/app/build.gradle package.json scripts/build_and_upload_apk.js scripts/create_release.js GEMINI.md .agents/skills/commit-generator/SKILL.md .agents/skills/update-recorder/SKILL.md docs/SOLICITACOES.md docs/GUIA_ATUALIZACOES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md tests/buildAndUploadApk.test.ts
-git commit -m "chore(build,docs): estrutura fallback local de APK, higiene de commits e pendencia do prebuild" -m "- Registra pendencia SOL-MEL-001 (expo-navigation-bar e expo-system-ui) com lembrete obrigatorio em GEMINI.md" -m "- Protege credencial.json, credentials.json e keystores em .gitignore/.easignore mantendo debug.keystore" -m "- Habilita assinatura dinamica ORDO_UPLOAD_* em build.gradle e cria build:apk:local / build:apk:clean com limpeza automatica" -m "- Higieniza fila de commits, atualiza skills/guias e adiciona tests/buildAndUploadApk.test.ts (29/29 aprovados)"
-```
+*(Nenhum commit pendente na fila no momento)*
 
 ---
 
 ## 📜 Histórico de Commits Recentes
 
+- **`chore(android,theme)`** *(recém-commitado)* `migra androidNavigationBar para expo-navigation-bar e adiciona expo-system-ui (SOL-MEL-001)` — Remove `androidNavigationBar` depreciado, ativa plugins `expo-navigation-bar`/`expo-system-ui`, sincroniza `styles.xml`/`strings.xml` e `ThemeContext.tsx`, adiciona mocks/testes e encerra `SOL-MEL-001`.
+- **`55ad195`** `chore(build,docs): estrutura fallback local de APK, higiene de commits e pendencia do prebuild` — Fallback local assinado (`build:apk:local`/`build:apk:clean`), blindagem de credenciais, higiene de commits e registro inicial de `SOL-MEL-001`.
 - **`68c2e2d`** `fix(themes,android): adiciona previa em miniatura nos estilos e gradiente nativo real no APK` — Miniatura `<StyleMiniPreview />` nos 14 estilos e shaders nativos `RadialGradient`/`LinearGradient` no Android.
 - **`aac6eb1`** `feat(themes,ui): expande para 14 estilos visuais e 10 temas em grade 2 colunas com gradiente e WCAG AA` — 4 novos temas base, 14 estilos visuais (280 combinações), 6 fontes OFL e grade padronizada de 2 colunas.
 - **`9bbc1a0`** `fix(books,docs): corrige titulo para 11 PDFs e atualiza 10 prints e video promocional` — Ajusta `headerTitle` de Livros para 11 PDFs, recaptura prints e atualiza vídeo promocional.

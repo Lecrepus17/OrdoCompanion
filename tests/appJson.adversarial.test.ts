@@ -82,9 +82,31 @@ test('ADVERSARIAL CHALLENGE — app.json syntax, structure & Android APK configu
 
     assert.equal(expo.slug, 'ordo-companion');
     assert.equal(expo.scheme, 'com.ordemparanormal.ordo');
+    assert.equal(
+      expo.androidNavigationBar,
+      undefined,
+      'androidNavigationBar raiz depreciado não deve existir em app.json'
+    );
+    assert.equal(
+      expo.userInterfaceStyle,
+      'automatic',
+      'userInterfaceStyle deve ser automatic para suportar temas claros/escuros com expo-system-ui'
+    );
     assert.ok(Array.isArray(expo.plugins), 'expo.plugins deve ser array');
     assert.ok(expo.plugins.includes('expo-router'), 'expo.plugins deve incluir expo-router');
     assert.ok(expo.plugins.includes('expo-secure-store'), 'expo.plugins deve incluir expo-secure-store');
     assert.ok(expo.plugins.includes('expo-sharing'), 'expo.plugins deve incluir expo-sharing');
+    assert.ok(expo.plugins.includes('expo-system-ui'), 'expo.plugins deve incluir expo-system-ui');
+
+    const navBarPlugin = expo.plugins.find(
+      (entry: unknown) => Array.isArray(entry) && entry[0] === 'expo-navigation-bar'
+    );
+    assert.ok(navBarPlugin, 'expo.plugins deve incluir o plugin expo-navigation-bar');
+    assert.deepEqual(navBarPlugin, ['expo-navigation-bar', { style: 'light' }]);
+
+    const pkgPath = path.resolve(__dirname, '../package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+    assert.ok(pkg.dependencies['expo-navigation-bar'], 'package.json deve depender de expo-navigation-bar');
+    assert.ok(pkg.dependencies['expo-system-ui'], 'package.json deve depender de expo-system-ui');
   });
 });
