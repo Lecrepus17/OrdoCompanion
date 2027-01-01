@@ -18,7 +18,7 @@ Para adicionar as imagens ao `README.md`, basta salvar os prints com os nomes ab
 | `06-glitch-ia.png` | ✅ Adicionado | **G.L.I.T.C.H. (IA Paranormal)** | Chat com a IA respondendo dúvidas de regras dos 11 livros oficiais. |
 | `07-rolador-dados.png` | ✅ Adicionado | **Rolador de Dados Oficial** | Tela de rolagens com atributos positivo/negativo e histórico de dados. |
 | `08-acervo-livros.png` | ✅ Adicionado | **Visualizador de Livros & PDFs** | Acervo com os 11 livros oficiais indexados e leitor em alta nitidez. |
-| `09-temas-paranormais.png` | ✅ Adicionado | **6 Temas Paranormais (Claro e Escuro)** | Modal de temas (12 paletas) com Padrão, Sangue, Morte, Conhecimento, Energia e Medo. |
+| `09-temas-paranormais.png` | ✅ Adicionado | **10 Temas × 14 Estilos Visuais (Claro e Escuro)** | Modal em grade 2 colunas com 280 combinações (10 temas base × 14 estilos visuais em Claro/Escuro) com prévia em miniatura. |
 | `10-exportacao-pdf.png` | ✅ Adicionado | **Exportação de Fichas em PDF** | O PDF gerado fiel às fichas oficiais do Livro Base ou Sobrevivendo ao Horror. |
 
 ---

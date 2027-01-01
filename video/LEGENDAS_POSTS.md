@@ -16,7 +16,7 @@ Como fã do universo criado pelo Cellbit e publicado pela Jambô Editora, queria
 - 📱💻 **Experiência Multiplataforma (Web/PC + Android):** acesse direto no navegador, instale como Desktop PWA offline ou baixe o APK nativo no Android.
 - 📚 **Compêndio & Acervo com 11 livros oficiais indexados:** **1.766 entidades** e **1.389 páginas** com busca fonética instantânea, leitor de PDF integrado (`PDF.js` + `IndexedDB` no PC e leitor nativo no Android) e anotações na página.
 - 🛡️ **Fichas de Agentes automatizadas + PDF Oficial:** cálculo em tempo real de PV, PE, Sanidade, **Pontos de Determinação (PD)**, Limite de PE por turno, DT de rituais e exportação fiel para PDF pronto para imprimir.
-- 🎲 **Rolador Ordem Paranormal & Armaria Tática:** testes com maior/menor dado, margem de ameaça, fórmulas livres, forja de armas com modificações/maldições e **12 paletas (6 temas Claro e Escuro dos Elementos do Outro Lado)**.
+- 🎲 **Rolador Ordem Paranormal & Armaria Tática:** testes com maior/menor dado, margem de ameaça, fórmulas livres, forja de armas com modificações/maldições e **10 temas × 14 estilos visuais em Claro/Escuro (280 combinações)**.
 - 🔮 **G.L.I.T.C.H. Paranormal:** assistente tático de regras com personas das Relíquias, citações de página e motor local 100% offline.
 
 🛠️ **Stack Técnica:**
@@ -46,7 +46,7 @@ Salve, agentes! O **Ordo Companion** está disponível tanto direto no **PC / Na
 • 📱💻 **Web/PC & Android:** acesse no navegador/PC instalável ou pelo APK nativo no celular
 • 📚 **Compêndio & Acervo (11 livros • 1.766 entidades):** rituais, criaturas, armas, poderes e leitor PDF integrado com 1.389 páginas
 • 🪪 **Fichas de Agentes + PDF Oficial:** calcula PV, PE, Sanidade, Pontos de Determinação (PD) e DT de rituais automaticamente, com exportação em PDF
-• 🎲 **Rolador de Dados + Armaria & 12 Paletas:** testes oficiais, forja de armas modificadas/amaldiçoadas e 6 temas (Claro e Escuro) dos Elementos
+• 🎲 **Rolador de Dados + Armaria & Visual:** testes oficiais, forja de armas modificadas/amaldiçoadas e **10 temas × 14 estilos visuais em Claro/Escuro (280 combinações)**
 • 🔮 **G.L.I.T.C.H. Paranormal:** IA tática com personas das Relíquias que funciona até offline
 
 🌐 **Abrir na Web / Instalar no PC:** <https://ordo-companion.expo.app/>
@@ -69,7 +69,7 @@ Conheça o **Ordo Companion**: o grimório tático multiplataforma para **Ordem 
 ✅ Roda na Web / PC (Desktop PWA Offline) e no Celular (Android APK)
 ✅ 11 livros oficiais indexados (1.766 entidades e leitor de PDFs integrado)
 ✅ Fichas de Agentes com PV, PE, SAN/PD e DT calculados + PDF oficial para imprimir
-✅ Rolador de Dados + Armaria Tática + 12 Paletas (6 Temas Claro & Escuro)
+✅ Rolador de Dados + Armaria Tática + 10 Temas × 14 Estilos Visuais em Claro/Escuro (280 combinações)
 ✅ IA G.L.I.T.C.H. Paranormal que funciona até offline
 ✅ 100% Gratuito, sem anúncios e Open Source
 
@@ -92,7 +92,7 @@ Fiz um app gratuito, offline e open source pra comunidade de Ordem Paranormal RP
 O **Ordo Companion** tem:
 📚 Compêndio + 11 livros (1.766 itens)
 🪪 Fichas + PDF oficial automático
-🎲 Rolador + Armaria & 12 Paletas
+🎲 Rolador + Armaria & 10 Temas × 14 Estilos
 🔮 IA G.L.I.T.C.H. offline
 
 Web/PC: https://ordo-companion.expo.app/

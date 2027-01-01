@@ -129,11 +129,11 @@ Toda a documentação técnica, manuais e guias do projeto estão padronizados e
 
 | 🎲 Rolador de Dados Canônico | 📚 Visualizador de Livros & PDFs |
 | :---: | :---: |
-| <img src="docs/screenshots/07-rolador-dados.png" alt="Rolador de Dados Oficial" width="420" /><br /><sub><b>`07-rolador-dados.png`</b> — Maior/menor dado, fórmulas e detecção de crítico</sub> | <img src="docs/screenshots/08-acervo-livros.png" alt="Visualizador de Livros & PDFs" width="420" /><br /><sub><b>`08-acervo-livros.png`</b> — 1.271 páginas oficiais navegáveis em alta nitidez</sub> |
+| <img src="docs/screenshots/07-rolador-dados.png" alt="Rolador de Dados Oficial" width="420" /><br /><sub><b>`07-rolador-dados.png`</b> — Maior/menor dado, fórmulas e detecção de crítico</sub> | <img src="docs/screenshots/08-acervo-livros.png" alt="Visualizador de Livros & PDFs" width="420" /><br /><sub><b>`08-acervo-livros.png`</b> — 1.389 páginas oficiais navegáveis em alta nitidez</sub> |
 
-| 🎨 6 Temas Paranormais (Claro & Escuro) | 📄 Exportação de Fichas em PDF |
+| 🎨 10 Temas × 14 Estilos Visuais (Claro & Escuro) | 📄 Exportação de Fichas em PDF |
 | :---: | :---: |
-| <img src="docs/screenshots/09-temas-paranormais.png" alt="6 Temas Paranormais em Claro e Escuro" width="300" /><br /><sub><b>`09-temas-paranormais.png`</b> — 12 paletas: Padrão, Sangue, Morte, Conhecimento, Energia e Medo</sub> | <img src="docs/screenshots/10-exportacao-pdf.png" alt="Exportação de Fichas em PDF" width="420" /><br /><sub><b>`10-exportacao-pdf.png`</b> — PDF pronto para impressão fiel aos livros oficiais</sub> |
+| <img src="docs/screenshots/09-temas-paranormais.png" alt="10 Temas × 14 Estilos Visuais em Claro e Escuro" width="300" /><br /><sub><b>`09-temas-paranormais.png`</b> — 280 combinações: 10 temas base × 14 estilos visuais em Claro e Escuro com prévia em miniatura</sub> | <img src="docs/screenshots/10-exportacao-pdf.png" alt="Exportação de Fichas em PDF" width="420" /><br /><sub><b>`10-exportacao-pdf.png`</b> — PDF pronto para impressão fiel aos livros oficiais</sub> |
 
 </div>
 
@@ -182,14 +182,10 @@ Toda a documentação técnica, manuais e guias do projeto estão padronizados e
 - **Parser de Fórmulas Livres & Presets**: Suporte a expressões complexas (ex: `4d6+10`, `2d8+1d6+4`, `5d20+15`) e presets customizados salvos localmente.
 - **Notificação Global (`DiceToast`)**: Alerta sonoro/visual no topo de qualquer tela com destaque para Sucesso Crítico (20 natural) ou Desastre (1) e atalho rápido para rolar dano.
 
-### 🎨 6 Temas Paranormais (Claro & Escuro — 12 Paletas)
-- Alternância rápida entre 6 temas base com variantes **Escuro** e **Claro** (totalizando **12 paletas** calibradas) centralizadas no **Perfil do Usuário**:
-  - 🌑 **Padrão** (*Tema Tático Noturno ou Arquivo Investigativo Claro*)
-  - 🩸 **Sangue** (*Sentimento, Dor & Rubro*)
-  - ⏳ **Morte** (*Lodo, Espirais & Cinza Fúnebre*)
-  - 📜 **Conhecimento** (*Sigilos Dourados & Razão*)
-  - ⚡ **Energia** (*Caos, Chamas & Violeta Neon*)
-  - 👁️ **Medo** (*O Insondável & Névoa Cósmica*)
+### 🎨 10 Temas Paranormais × 14 Estilos Visuais (280 Combinações)
+- Alternância rápida entre **10 temas base** com variantes **Escuro** e **Claro** combinados a **14 estilos visuais** (totalizando **280 combinações** com prévia em miniatura, 6 fontes OFL e gradientes atmosféricos nativos no Android APK), centralizados no **Perfil do Usuário**:
+  - **10 Temas Base (Escuro & Claro)**: `Padrão`, `Sangue`, `Morte`, `Conhecimento`, `Energia`, `Medo`, `Sobrevivente`, `C.R.I.S.`, `Tenebris` e `Santo Berço`.
+  - **14 Estilos Visuais**: `C.R.I.S. Glass`, `Dossiê`, `Arquivos Secretos`, `Grimório Oculto`, `Foco Tático`, `Neo-Brutal`, `CRT Terminal`, `Suíço Industrial`, `HUD Tático`, `Caderno de Campo`, `Art Déco`, `E-Ink`, `Soft Craft` e `Clássico`.
 
 ### ☁️ Sincronização Google Drive, 100% Offline & Central de Suporte
 - **Google Drive `appDataFolder`**: Sincronização automática na pasta privada do jogador com login OAuth para Android e Web/PC e diagnóstico integrado.
@@ -292,7 +288,7 @@ OrdoCompanion/
 │   ├── components/          # Componentes visuais reutilizáveis
 │   ├── context/             # Provedores de estado (Ficha, Temas, Mesa)
 │   ├── services/            # Google Drive, IA G.L.I.T.C.H., Supabase VTT
-│   ├── theme/               # Paletas dos 6 Temas Paranormais (Claro e Escuro)
+│   ├── theme/               # 10 Temas Paranormais (Claro/Escuro) e 14 Estilos Visuais (280 combinações)
 │   ├── types/               # Definições de tipagem TypeScript
 │   └── utils/               # Rolador de dados, impressor de PDF, armas
 └── tests/                   # Bateria de testes automatizados com node:test
