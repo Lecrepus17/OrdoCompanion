@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
 import { useApp } from '../../context/AppContext';
+import { confirmAction } from '../../utils/alert';
 import { useTheme } from '../../theme';
 import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import {
@@ -107,7 +108,9 @@ export default function OracleScreen() {
     () => normalizeConversationsStore(null).store
   );
   const [inputText, setInputText] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [pendingConvIds, setPendingConvIds] = useState<Record<string, number>>({});
+  const threadVersionRef = useRef<Record<string, number>>({});
+  const isLoading = Boolean(pendingConvIds[conversationsStore.activeConversationId]);
   const [isListening, setIsListening] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
@@ -146,7 +149,7 @@ export default function OracleScreen() {
   const activeRelic = config.relicPersona || (config.anfitriaoMode ? 'anfitriao' : 'none');
   const effectiveApiKey = getEffectiveApiKey(config);
   const isMissingKey =
-    config.provider === 'offline'
+    config.provider === 'offline' || config.provider === 'ollama'
       ? false
       : config.provider === 'gemini'
       ? !validateKey(effectiveApiKey)
@@ -163,21 +166,25 @@ export default function OracleScreen() {
     isMountedRef.current = true;
     (async () => {
       try {
-        const [storedConfig, storedApiKey] = await Promise.all([
+        const [storedConfig, storedVaultKey, storedSessionKey] = await Promise.all([
           AsyncStorage.getItem(AI_STORAGE_KEYS.CONFIG),
+          getSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, 'vault'),
           getSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, 'session'),
         ]);
+        const storedApiKey = storedVaultKey || storedSessionKey;
         if (storedConfig && isMountedRef.current) {
           const parsed = JSON.parse(storedConfig);
           const legacyApiKey = typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
 
-          // Migra chave de API legada em plaintext do AsyncStorage para o cofre seguro
+          // Migra chave de API legada ou de sessionStorage para o cofre seguro AES-GCM ('vault')
           if (legacyApiKey) {
             if (!storedApiKey) {
-              await setSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, legacyApiKey, 'session');
+              await setSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, legacyApiKey, 'vault');
             }
             const { apiKey: _removed, ...cleanParsed } = parsed;
             await AsyncStorage.setItem(AI_STORAGE_KEYS.CONFIG, JSON.stringify(cleanParsed));
+          } else if (!storedVaultKey && storedSessionKey) {
+            await setSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, storedSessionKey, 'vault');
           }
 
           // Migra automaticamente modelos descontinuados
@@ -250,7 +257,7 @@ export default function OracleScreen() {
       await AsyncStorage.setItem(AI_STORAGE_KEYS.CONFIG, JSON.stringify(nonSecretConfig));
       const trimmedKey = typeof apiKey === 'string' ? apiKey.trim() : '';
       if (trimmedKey) {
-        await setSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, trimmedKey, 'session');
+        await setSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY, trimmedKey, 'vault');
       } else {
         await deleteSecureItem(SECURE_STORAGE_KEYS.AI_API_KEY);
       }
@@ -329,26 +336,40 @@ export default function OracleScreen() {
     [persistConversationsStore]
   );
 
-  const clearChatHistory = async () => {
+  const clearChatHistory = () => {
     if (!isMountedRef.current || !activeConversation) return;
-    const nextStore = clearConversationMessages(
-      conversationsStoreRef.current,
-      activeConversation.id
-    );
-    isNearBottomRef.current = true;
-    setShowScrollToBottom(false);
-    await persistConversationsStore(nextStore);
+    confirmAction({
+      title: 'Limpar Histórico',
+      message: 'Deseja apagar todas as mensagens desta conversa? Esta ação não pode ser desfeita.',
+      confirmText: 'Limpar',
+      destructive: true,
+      onConfirm: async () => {
+        if (!isMountedRef.current) return;
+        const convId = activeConversation.id;
+        threadVersionRef.current[convId] = (threadVersionRef.current[convId] || 0) + 1;
+        const nextStore = clearConversationMessages(
+          conversationsStoreRef.current,
+          convId
+        );
+        isNearBottomRef.current = true;
+        setShowScrollToBottom(false);
+        await persistConversationsStore(nextStore);
+      },
+    });
   };
 
   // Envio de Mensagem
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend ?? inputText).trim();
-    if (!text || isLoading) return;
+    const targetConvId =
+      conversationsStoreRef.current.activeConversationId || activeConversation?.id || 'conv_default_1';
+    if (!text || pendingConvIds[targetConvId]) return;
 
     setInputText('');
 
-    const targetConvId =
-      conversationsStoreRef.current.activeConversationId || activeConversation?.id || 'conv_default_1';
+    const reqVersion = (threadVersionRef.current[targetConvId] || 0) + 1;
+    threadVersionRef.current[targetConvId] = reqVersion;
+
     const currentThread =
       conversationsStoreRef.current.conversations.find((c) => c.id === targetConvId) ||
       conversationsStoreRef.current.conversations[0];
@@ -371,7 +392,7 @@ export default function OracleScreen() {
     isNearBottomRef.current = true;
     setShowScrollToBottom(false);
     await persistConversationsStore(storeWithUser);
-    setIsLoading(true);
+    setPendingConvIds((prev) => ({ ...prev, [targetConvId]: reqVersion }));
 
     try {
       const response = await sendAiChatMessage({
@@ -382,20 +403,32 @@ export default function OracleScreen() {
       });
 
       if (!isMountedRef.current) return;
+      // Descarta resposta obsoleta caso a conversa tenha sido limpa ou excluída durante a chamada
       const latestThread =
         conversationsStoreRef.current.conversations.find((c) => c.id === targetConvId);
-      const baseMessages = latestThread ? latestThread.messages : withUserMessages;
+      if (!latestThread || threadVersionRef.current[targetConvId] !== reqVersion) {
+        return;
+      }
       const storeWithReply = updateConversationMessages(
         conversationsStoreRef.current,
         targetConvId,
-        [...baseMessages, response]
+        [...latestThread.messages, response]
       );
       await persistConversationsStore(storeWithReply);
-      if (config.voiceEnabled && config.voiceAutoRead) {
+      if (
+        config.voiceEnabled &&
+        config.voiceAutoRead &&
+        conversationsStoreRef.current.activeConversationId === targetConvId
+      ) {
         handleToggleSpeak(response.content, response.id);
       }
     } catch (err: any) {
       if (!isMountedRef.current) return;
+      const latestThread =
+        conversationsStoreRef.current.conversations.find((c) => c.id === targetConvId);
+      if (!latestThread || threadVersionRef.current[targetConvId] !== reqVersion) {
+        return;
+      }
       const errorMsg: AiMessage = {
         id: `msg_err_${Date.now()}`,
         role: 'assistant',
@@ -403,23 +436,28 @@ export default function OracleScreen() {
         timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
         isError: true,
       };
-      const latestThread =
-        conversationsStoreRef.current.conversations.find((c) => c.id === targetConvId);
-      const baseMessages = latestThread ? latestThread.messages : withUserMessages;
       const storeWithError = updateConversationMessages(
         conversationsStoreRef.current,
         targetConvId,
-        [...baseMessages, errorMsg]
+        [...latestThread.messages, errorMsg]
       );
       await persistConversationsStore(storeWithError);
     } finally {
       if (isMountedRef.current) {
-        setIsLoading(false);
-        setTimeout(() => {
-          if (isMountedRef.current && isNearBottomRef.current) {
-            flatListRef.current?.scrollToEnd({ animated: true });
+        setPendingConvIds((prev) => {
+          const next = { ...prev };
+          if (next[targetConvId] === reqVersion) {
+            delete next[targetConvId];
           }
-        }, 100);
+          return next;
+        });
+        if (conversationsStoreRef.current.activeConversationId === targetConvId) {
+          setTimeout(() => {
+            if (isMountedRef.current && isNearBottomRef.current) {
+              flatListRef.current?.scrollToEnd({ animated: true });
+            }
+          }, 100);
+        }
       }
     }
   };
@@ -515,6 +553,8 @@ export default function OracleScreen() {
     await GlitchVoiceService.speak(content, {
       militaryTone: config.voiceMilitaryTone ?? true,
       lang: config.voiceLanguage || 'pt-BR',
+      pitch: config.voicePitch,
+      rate: config.voiceRate,
       onEnd: () => {
         if (isMountedRef.current) setSpeakingMessageId(null);
       },
@@ -782,6 +822,10 @@ export default function OracleScreen() {
                   ? 'Gemini'
                   : config.provider === 'groq'
                   ? 'Groq'
+                  : config.provider === 'ollama'
+                  ? 'Ollama'
+                  : config.provider === 'openrouter'
+                  ? 'OpenRouter'
                   : 'Offline'}
               </Text>
               <Ionicons
@@ -1101,36 +1145,18 @@ export default function OracleScreen() {
         {characters.length > 0 && (
           <View style={styles.agentSelectorRow}>
             <Text style={[styles.agentSelectorLabel, { color: colors.textMuted }]}>Ficha:</Text>
-            <TouchableOpacity
-              onPress={() => setSelectedAgentId(null)}
-              style={[
-                styles.agentChip,
-                {
-                  backgroundColor: selectedAgentId === null ? colors.primary : colors.surfaceElevated,
-                  borderColor: selectedAgentId === null ? colors.primary : colors.border,
-                },
-              ]}
+            <HorizontalScrollView
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              style={{ flex: 1 }}
             >
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: '700',
-                  color: selectedAgentId === null ? '#FFFFFF' : colors.textSecondary,
-                }}
-              >
-                Geral
-              </Text>
-            </TouchableOpacity>
-
-            {characters.slice(0, 4).map((agent) => (
               <TouchableOpacity
-                key={agent.id}
-                onPress={() => setSelectedAgentId(agent.id)}
+                onPress={() => setSelectedAgentId(null)}
                 style={[
                   styles.agentChip,
                   {
-                    backgroundColor: selectedAgentId === agent.id ? colors.primary : colors.surfaceElevated,
-                    borderColor: selectedAgentId === agent.id ? colors.primary : colors.border,
+                    backgroundColor: selectedAgentId === null ? colors.primary : colors.surfaceElevated,
+                    borderColor: selectedAgentId === null ? colors.primary : colors.border,
                   },
                 ]}
               >
@@ -1138,14 +1164,38 @@ export default function OracleScreen() {
                   style={{
                     fontSize: 11,
                     fontWeight: '700',
-                    color: selectedAgentId === agent.id ? '#FFFFFF' : colors.textSecondary,
+                    color: selectedAgentId === null ? '#FFFFFF' : colors.textSecondary,
                   }}
-                  numberOfLines={1}
                 >
-                  {agent.name || agent.player || 'Agente'}
+                  Geral
                 </Text>
               </TouchableOpacity>
-            ))}
+
+              {characters.map((agent) => (
+                <TouchableOpacity
+                  key={agent.id}
+                  onPress={() => setSelectedAgentId(agent.id)}
+                  style={[
+                    styles.agentChip,
+                    {
+                      backgroundColor: selectedAgentId === agent.id ? colors.primary : colors.surfaceElevated,
+                      borderColor: selectedAgentId === agent.id ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color: selectedAgentId === agent.id ? '#FFFFFF' : colors.textSecondary,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {agent.name || agent.player || 'Agente'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </HorizontalScrollView>
           </View>
         )}
       </View>

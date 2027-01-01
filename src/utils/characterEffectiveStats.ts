@@ -555,10 +555,31 @@ export function resolveCharacterEffectiveStats(
     hasTanqueDeGuerra: passiveBonuses.hasTanqueDeGuerra,
   });
 
+  const hasAnyProtectionInInventory = (char.inventory || []).some((it) => {
+    const isExplicitProt =
+      it.itemType === 'protecao' ||
+      it.itemType === 'escudo' ||
+      Boolean(it.id && it.id.startsWith('inv_prot_'));
+    const normName = normalizeStr(it.name);
+    const isLedShieldAsGeneral =
+      !isExplicitProt &&
+      (it.sourceEntityId === 'item__arquivos_secretos_09__escudo_balistico_led' ||
+        normName.includes('escudo balistico led'));
+    if (isLedShieldAsGeneral) return false;
+    return isProtectionInventoryEntry(it);
+  });
+
+  const defenseEquipManualOffset =
+    typeof char.defenseEquipManualOffset === 'number'
+      ? char.defenseEquipManualOffset
+      : 0;
+
   const effectiveDefenseEquip =
-    (char.defenseEquip || 0) > 0
+    hasAnyProtectionInInventory
+      ? Math.max(0, equippedProtections.totalDefenseEquip + defenseEquipManualOffset)
+      : (char.defenseEquip || 0) > 0
       ? char.defenseEquip || 0
-      : equippedProtections.totalDefenseEquip;
+      : Math.max(0, equippedProtections.totalDefenseEquip + defenseEquipManualOffset);
   const trackEntityResolved = effectiveChar.trackId
     ? resolveEntity(effectiveChar.trackId)
     : undefined;
@@ -590,18 +611,26 @@ export function resolveCharacterEffectiveStats(
   );
 
   const basePeRoundForDt = isSobreviventeClass ? 1 : getPeRoundLimit(char.nex ?? 5);
-  const rawSavedBaseDt =
-    10 + (char.peRound || basePeRoundForDt) + (char.attributes?.PRE || 0);
-  const canonicalBaseDt = 10 + basePeRoundForDt + (char.attributes?.PRE || 0);
-  const dtManualOffset =
-    !char.dtRituals || char.dtRituals === rawSavedBaseDt || char.dtRituals === canonicalBaseDt
-      ? 0
-      : char.dtRituals - canonicalBaseDt;
-  const peRoundForDt = basePeRoundForDt;
   const dtAttrKey =
     vitalsMods.hasMonstruosoDtSwap && vitalsMods.monstruosoPeAttrKey
       ? vitalsMods.monstruosoPeAttrKey
       : 'PRE';
+  const savedDtAttrVal = char.attributes?.[dtAttrKey] || 0;
+  const rawSavedBaseDt =
+    10 + (char.peRound || basePeRoundForDt) + savedDtAttrVal;
+  const rawSavedPreBaseDt =
+    10 + (char.peRound || basePeRoundForDt) + (char.attributes?.PRE || 0);
+  const canonicalBaseDt = 10 + basePeRoundForDt + savedDtAttrVal;
+  const canonicalPreBaseDt = 10 + basePeRoundForDt + (char.attributes?.PRE || 0);
+  const dtManualOffset =
+    !char.dtRituals ||
+    char.dtRituals === rawSavedBaseDt ||
+    char.dtRituals === canonicalBaseDt ||
+    char.dtRituals === rawSavedPreBaseDt ||
+    char.dtRituals === canonicalPreBaseDt
+      ? 0
+      : char.dtRituals - canonicalBaseDt;
+  const peRoundForDt = basePeRoundForDt;
   const effectiveDtRitual =
     10 +
     peRoundForDt +

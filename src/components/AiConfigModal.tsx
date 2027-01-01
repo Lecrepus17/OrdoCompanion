@@ -145,6 +145,7 @@ export function AiConfigModal({
         provider,
         apiKey: sanitizeApiKey(apiKey),
         model,
+        endpoint: config.endpoint,
         temperature: config.temperature,
         offlineFallback,
         relicPersona,
@@ -506,7 +507,7 @@ export function AiConfigModal({
                 <Text style={[styles.sectionLabel, { color: colors.text }]}>Modelo</Text>
                 <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                   {(provider === 'gemini'
-                    ? ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.8-flash']
+                    ? ['gemini-flash-lite-latest', 'gemini-flash-latest']
                     : ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']
                   ).map((m) => (
                     <TouchableOpacity
@@ -537,7 +538,7 @@ export function AiConfigModal({
                 <View style={[styles.inputWrap, { backgroundColor: colors.surfaceElevated, borderColor: colors.border, marginTop: 8, height: 38 }]}>
                   <TextInput
                     style={[styles.input, { color: colors.text, height: 38, fontSize: 12 }]}
-                    placeholder="Ou digite outro modelo (ex: gemini-3.8-flash)..."
+                    placeholder="Ou digite outro modelo (ex: gemini-flash-latest)..."
                     placeholderTextColor={colors.textMuted}
                     value={model}
                     onChangeText={setModel}
@@ -591,8 +592,42 @@ export function AiConfigModal({
                 </View>
               )}
 
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                {CATEGORY_TABS.map((tab) => {
+                  const isActive = selectedPersonaTab === tab.id;
+                  return (
+                    <TouchableOpacity
+                      key={tab.id}
+                      testID={`persona-tab-${tab.id}`}
+                      onPress={() => setSelectedPersonaTab(tab.id)}
+                      style={[
+                        styles.modelChip,
+                        {
+                          backgroundColor: isActive ? colors.primary : colors.surfaceElevated,
+                          borderColor: isActive ? colors.primary : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '700',
+                          color: isActive ? '#FFFFFF' : colors.textSecondary,
+                        }}
+                      >
+                        {tab.emoji} {tab.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
               <View style={styles.relicGrid}>
-                {RELIC_OPTIONS.map((opt) => {
+                {RELIC_OPTIONS.filter(
+                  (opt) =>
+                    selectedPersonaTab === 'all' ||
+                    RELIC_PERSONAS[opt]?.category === selectedPersonaTab
+                ).map((opt) => {
                   const meta = RELIC_PERSONAS[opt];
                   const isSelected = relicPersona === opt;
                   const itemColor = opt === 'none' ? colors.primary : meta.color;
@@ -692,9 +727,13 @@ export function AiConfigModal({
                 placeholderTextColor={colors.textMuted}
                 value={customInstructions}
                 onChangeText={setCustomInstructions}
+                maxLength={500}
                 multiline
                 numberOfLines={3}
               />
+              <Text style={{ fontSize: 10.5, color: colors.textMuted, textAlign: 'right', marginTop: 4 }}>
+                {customInstructions.length}/500
+              </Text>
             </View>
 
             {/* FALLBACK OFFLINE */}
@@ -940,6 +979,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     maxHeight: '90%',
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     overflow: 'hidden',
   },
   header: {

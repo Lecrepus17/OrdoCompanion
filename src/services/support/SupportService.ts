@@ -67,7 +67,7 @@ export const DEFAULT_SUPPORT_CONFIG: SupportContactConfig = {
   supabaseAnonKey: resolveEnvSecret(
     process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
   ),
-  rateLimitCooldownMs: 0,
+  rateLimitCooldownMs: 15000,
 };
 
 export const CATEGORY_LABELS: Record<SupportCategory, { label: string; emoji: string; ghLabel: string; color: number }> = {

@@ -16,11 +16,13 @@ import {
   AgentDamageProfile,
   CharacterAttack,
   CharacterSheet,
+  CompendiumEntity,
   CustomWeapon,
   ParanormalElement,
   ResolvedAttackDamage,
   SituationalDamageToggles,
 } from '../types/compendium';
+import { summarizeActiveConditions } from '../utils/conditionsEffects';
 import { getAtaqueEspecialBonus, resolveAgentAttackDamage } from '../utils/damageModifiers';
 import { calculateCharacterVitals } from '../utils/progression';
 import { hasWeaponCompensador } from '../utils/weapons';
@@ -32,6 +34,7 @@ export interface AttackPreparationModalProps {
   customWeapon?: CustomWeapon;
   profile: AgentDamageProfile;
   versatileMode?: 0 | 1;
+  getEntityById?: (id: string) => CompendiumEntity | undefined;
   onClose: () => void;
   onConfirmRoll: (params: {
     mode: 'attack' | 'damage' | 'crit';
@@ -49,6 +52,7 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
   customWeapon,
   profile,
   versatileMode,
+  getEntityById,
   onClose,
   onConfirmRoll,
 }) => {
@@ -85,8 +89,9 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
       customWeapon,
       toggles,
       profile,
+      getEntityById,
     });
-  }, [attack, character, customWeapon, toggles, profile]);
+  }, [attack, character, customWeapon, toggles, profile, getEntityById]);
 
   const passiveResolved = useMemo<ResolvedAttackDamage | null>(() => {
     if (!attack || !character) return null;
@@ -96,8 +101,9 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
       customWeapon,
       toggles: toggles.versatileMode === 1 ? { versatileMode: 1 } : {},
       profile,
+      getEntityById,
     });
-  }, [attack, character, customWeapon, profile, toggles.versatileMode]);
+  }, [attack, character, customWeapon, profile, toggles.versatileMode, getEntityById]);
 
   if (!visible || !attack || !character || !resolved || !passiveResolved) {
     return null;
@@ -150,6 +156,19 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
   const specialPeOptions = [0, 2, 3, 4, 5];
   const currentSpecialPe = toggles.ataqueEspecialPeSpent || 0;
   const currentAlloc = toggles.ataqueEspecialAllocation || 'damage';
+  const condSummary = summarizeActiveConditions(character.activeConditions);
+  const isGrabbed = condSummary.effectiveIds.includes('agarrado');
+  const activeConditionAlerts: string[] = [];
+  if (condSummary.peCostDelta > 0) {
+    activeConditionAlerts.push(
+      `Alquebrado: +${condSummary.peCostDelta} ${effortLabel} por uso de habilidade/ritual ou ataque com gasto de ${effortLabel}.`
+    );
+  }
+  if (isGrabbed) {
+    activeConditionAlerts.push(
+      'Agarrado: penalidade em ataques (-2) e só pode atacar com armas leves.'
+    );
+  }
 
   return (
     <Modal
@@ -197,6 +216,33 @@ export const AttackPreparationModal: React.FC<AttackPreparationModalProps> = ({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={true}
           >
+            {activeConditionAlerts.length > 0 && (
+              <View
+                style={{
+                  backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                  borderWidth: 1,
+                  borderColor: colors.warning,
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 10,
+                  gap: 4,
+                }}
+                testID="prep-active-conditions-warning"
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="warning-outline" size={16} color={colors.warning} />
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: colors.warning, letterSpacing: 0.4 }}>
+                    AVISOS DE CONDIÇÕES ATIVAS
+                  </Text>
+                </View>
+                {activeConditionAlerts.map((msg, i) => (
+                  <Text key={i} style={{ fontSize: 12, color: colors.text, lineHeight: 17 }}>
+                    • {msg}
+                  </Text>
+                ))}
+              </View>
+            )}
+
             {/* SEÇÃO 1: BÔNUS PERMANENTES DO AGENTE */}
             <View style={styles.sectionBox}>
               <Text style={styles.sectionHeader}>1. BÔNUS PERMANENTES DO AGENTE</Text>

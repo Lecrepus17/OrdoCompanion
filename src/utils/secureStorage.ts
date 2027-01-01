@@ -112,22 +112,32 @@ function idbDelete(db: IDBDatabase, storeName: string, key: string): Promise<voi
   });
 }
 
-async function getOrCreateWebVaultMasterKey(db: IDBDatabase, subtle: SubtleCrypto): Promise<CryptoKey | null> {
-  try {
-    const existing = await idbGet<CryptoKey>(db, WEB_VAULT_KEYS_STORE, WEB_VAULT_MASTER_KEY_ID);
-    if (existing) return existing;
+let masterKeyInitPromise: Promise<CryptoKey | null> | null = null;
 
-    // Chave AES-GCM 256-bit não-exportável armazenada no IndexedDB (nunca em localStorage)
-    const generated = await subtle.generateKey(
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt']
-    );
-    await idbPut(db, WEB_VAULT_KEYS_STORE, WEB_VAULT_MASTER_KEY_ID, generated);
-    return generated;
-  } catch {
-    return null;
+async function getOrCreateWebVaultMasterKey(db: IDBDatabase, subtle: SubtleCrypto): Promise<CryptoKey | null> {
+  if (masterKeyInitPromise) {
+    return masterKeyInitPromise;
   }
+  masterKeyInitPromise = (async () => {
+    try {
+      const existing = await idbGet<CryptoKey>(db, WEB_VAULT_KEYS_STORE, WEB_VAULT_MASTER_KEY_ID);
+      if (existing) return existing;
+
+      // Chave AES-GCM 256-bit não-exportável armazenada no IndexedDB (nunca em localStorage)
+      const generated = await subtle.generateKey(
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+      await idbPut(db, WEB_VAULT_KEYS_STORE, WEB_VAULT_MASTER_KEY_ID, generated);
+      return generated;
+    } catch {
+      return null;
+    } finally {
+      masterKeyInitPromise = null;
+    }
+  })();
+  return masterKeyInitPromise;
 }
 
 async function writeEncryptedWebVaultItem(safeKey: string, value: string): Promise<boolean> {

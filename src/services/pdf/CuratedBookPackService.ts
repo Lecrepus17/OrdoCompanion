@@ -718,6 +718,16 @@ export async function fetchCuratedBookPack(
 
     const data = (await res.json().catch(() => null)) as Record<string, any> | null;
 
+    if (res.status === 403 && data?.error === 'ORIGIN_NOT_ALLOWED') {
+      return {
+        status: 'offline_or_unavailable',
+        bookId,
+        message:
+          data?.message ||
+          'Origem não autorizada para sincronizar o pack curado neste ambiente.',
+      };
+    }
+
     if (
       res.status === 403 ||
       data?.error === 'PROOF_MISMATCH' ||

@@ -24,6 +24,7 @@ import { resetMockStorage } from './setup';
 describe('Features 1, 2, 3, 4: Support Transparency, Permanent Discord, APK Download & OAuth Redirect (supportAndUpdates.test.ts)', () => {
   beforeEach(async () => {
     resetMockStorage();
+    supportService.resetRateLimit();
     await supportService.clearTicketHistory();
   });
 

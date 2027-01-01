@@ -22,14 +22,24 @@ export default function OAuthRedirectScreen() {
   const router = useRouter();
   const { colors } = useTheme();
 
-  // Executa conclusão da autenticação e redireciona automaticamente
+  // Executa conclusão da autenticação e redireciona automaticamente sem carregar o app dentro de popups Web
   useEffect(() => {
-    WebBrowser.maybeCompleteAuthSession();
+    const completion = WebBrowser.maybeCompleteAuthSession();
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        if (window.opener && window.opener !== window) {
+          if (completion?.type === 'success' || completion?.type === 'failed') {
+            window.close();
+          }
+          return;
+        }
+      } catch {}
+    }
 
     const timer = setTimeout(() => {
       if (router.canGoBack()) {
         router.back();
-      } else {
+      } else if (Platform.OS === 'web') {
         router.replace('/');
       }
     }, 900);

@@ -206,6 +206,20 @@ export function pickJsonFileOnWeb(): Promise<{ fileName: string; content: string
       };
 
       input.oncancel = () => finish(null);
+      let focusTimer: any = null;
+      const onWindowFocus = () => {
+        focusTimer = setTimeout(() => {
+          if (!settled && (!input.files || input.files.length === 0)) {
+            finish(null);
+          }
+        }, 400);
+      };
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('focus', onWindowFocus, { once: true });
+      }
+      const prevFinish = finish;
+      void prevFinish;
+      void focusTimer;
 
       document.body.appendChild(input);
       input.click();

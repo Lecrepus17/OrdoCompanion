@@ -324,10 +324,25 @@ export function isValidCharacterSheet(obj: any): obj is CharacterSheet {
 }
 
 function sanitizeImportedSheet(sheet: CharacterSheet): CharacterSheet {
-  if (!sheet.avatarUri) return sheet;
-  const check = validateAvatarDataUri(sheet.avatarUri);
-  if (check.valid) return sheet;
-  const { avatarUri: _dropInvalid, ...rest } = sheet;
+  const safeSheet: CharacterSheet = {
+    ...sheet,
+    nex: Number.isFinite(Number(sheet.nex)) ? Math.min(99, Math.max(0, Math.round(Number(sheet.nex)))) : 5,
+    prestige: Number.isFinite(Number(sheet.prestige)) ? Math.max(0, Math.round(Number(sheet.prestige))) : 0,
+    ...(sheet.itemLimits && typeof sheet.itemLimits === 'object'
+      ? {
+          itemLimits: {
+            cat1: Math.max(0, Number(sheet.itemLimits.cat1) || 0),
+            cat2: Math.max(0, Number(sheet.itemLimits.cat2) || 0),
+            cat3: Math.max(0, Number(sheet.itemLimits.cat3) || 0),
+            cat4: Math.max(0, Number(sheet.itemLimits.cat4) || 0),
+          },
+        }
+      : {}),
+  };
+  if (!safeSheet.avatarUri) return safeSheet;
+  const check = validateAvatarDataUri(safeSheet.avatarUri);
+  if (check.valid) return safeSheet;
+  const { avatarUri: _dropInvalid, ...rest } = safeSheet;
   return rest;
 }
 

@@ -135,12 +135,12 @@ export async function removePdfFilesFromCacheAndStorage(
         let matches = false;
         for (const target of targets) {
           if (!target) continue;
+          const targetSlug = normalizePdfSlug(target);
           if (
             lowerFile === target ||
             lowerFile === `${target}.pdf` ||
             fileWithoutExt === target ||
-            fileSlug === target ||
-            (target.length >= 4 && (lowerFile.includes(target) || fileSlug.includes(target)))
+            (targetSlug && fileSlug === targetSlug)
           ) {
             matches = true;
             break;

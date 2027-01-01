@@ -12,6 +12,8 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## 📜 Histórico de Commits Recentes
 
+- **`fix(audit)`** *(recém-commitado)* `corrige 32 erros (ERR-01..ERR-32) e aplica 22 melhorias (MEL-01..MEL-22)` — Regras/fichas, sync/tombstones/OAuth, PDF/anotações, VTT/mestre/horror/som, IA/voz, export/PWA/suporte, endurecimento Supabase (migração `20270101` + 3 Edge Functions deployadas); `1245/1245` testes + `typecheck` + `test:db` aprovados.
+
 ### ✅ 1. Preparação da Release v1.9.0-beta.3 (versionCode 28):
 ```bash
 git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md

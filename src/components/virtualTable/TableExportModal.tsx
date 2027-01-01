@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeColors, useTheme, useThemedStyles } from '../../theme';
 import { TableRollEvent, VirtualTableRoomState } from '../../types/virtualTable';
 import {
@@ -17,6 +20,7 @@ import {
   exportSessionToPdfFile,
 } from '../../services/virtualTable/tableSessionExportService';
 import { showAlert } from '../../utils/alert';
+import { useWebEscapeClose } from '../../utils/webKeyboardShortcuts';
 
 interface TableExportModalProps {
   visible: boolean;
@@ -34,8 +38,22 @@ export function TableExportModal({
   campaignTitle,
 }: TableExportModalProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
   const [isExporting, setIsExporting] = useState<'json' | 'pdf' | null>(null);
+
+  useWebEscapeClose(visible, () => {
+    if (isExporting === null) onClose();
+  });
+
+  useEffect(() => {
+    if (!visible || Platform.OS === 'web') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (isExporting === null) onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, isExporting, onClose]);
 
   if (!virtualTable) return null;
 
@@ -81,7 +99,7 @@ export function TableExportModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, { paddingTop: Math.max(16, insets.top), paddingBottom: Math.max(16, insets.bottom) }]}>
         <View style={styles.modalCard}>
           {/* Header */}
           <View style={styles.modalHeader}>

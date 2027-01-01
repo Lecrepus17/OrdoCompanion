@@ -214,6 +214,7 @@ export const InvestigationBoardModal: React.FC<InvestigationBoardModalProps> = (
             <TouchableOpacity
               onPress={() => {
                 if (selectedNodeId === node.id) setSelectedNodeId(null);
+                if (connectModeFromId === node.id) setConnectModeFromId(null);
                 void onSaveBoard(removeBoardNode(currentBoard, node.id));
               }}
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -516,6 +517,7 @@ export const InvestigationBoardModal: React.FC<InvestigationBoardModalProps> = (
                     return (
                       <React.Fragment key={edge.id}>
                         <View
+                          pointerEvents="none"
                           style={[
                             styles.edgeLine,
                             {
@@ -528,6 +530,7 @@ export const InvestigationBoardModal: React.FC<InvestigationBoardModalProps> = (
                         />
                         {edge.label ? (
                           <View
+                            pointerEvents="none"
                             style={[
                               styles.edgeLabelFloat,
                               { left: Math.max(4, midX - 42), top: Math.max(4, midY - 11) },

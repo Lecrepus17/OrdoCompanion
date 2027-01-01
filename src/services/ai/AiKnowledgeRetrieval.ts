@@ -6,7 +6,7 @@ import {
   isRoleplayCapablePersona,
   RELIC_PERSONAS,
 } from '../../types/ai';
-import { defaultRepository, normalizeText } from '../../repositories/OfflineDataRepository';
+import { defaultRepository, getEntityClasses, normalizeText } from '../../repositories/OfflineDataRepository';
 import { MANUAL_SECTIONS, ManualSection, searchManual } from '../../data/manualData';
 import { getPeRoundLimit } from '../../utils/progression';
 import { buildPersonaSystemPrompt } from './prompts';
@@ -193,10 +193,12 @@ export function retrieveAiKnowledge(
 
   // Se for Build Advisor e houver agente ativo, prioriza poderes da classe do agente
   if (isBuildAdvisor && activeAgent?.classId) {
-    const classPowers = allEntities.filter(
-      (e) => (e.category === 'power') &&
-             (!(e as any).classRequirement || normalizeText(String((e as any).classRequirement)).includes(normalizeText(activeAgent.classId)))
-    );
+    const agentClassNorm = normalizeText(activeAgent.classId);
+    const classPowers = allEntities.filter((e) => {
+      if (e.category !== 'power') return false;
+      const entClasses = getEntityClasses(e).map((c) => normalizeText(c));
+      return entClasses.length === 0 || entClasses.some((c) => agentClassNorm.includes(c) || c.includes(agentClassNorm));
+    });
     for (const p of classPowers) {
       const norm = normalizeText(p.name);
       if (keywords.some((kw) => norm.includes(kw)) || lowerQuery.includes(norm)) {
@@ -209,24 +211,40 @@ export function retrieveAiKnowledge(
     }
   }
 
-  // Busca geral no Compêndio (Rituais, Poderes, Criaturas, Regras, Armas, etc.)
+  // Busca geral no Compêndio com ranking ponderado e word-boundary para siglas curtas
+  const scoredCandidates: Array<{ ent: CompendiumEntity; score: number }> = [];
   for (const ent of allEntities) {
     if (matchedEntityIds.has(ent.id)) continue;
     const entNameNorm = normalizeText(ent.name);
+    let score = 0;
 
-    if (lowerQuery.includes(entNameNorm) && entNameNorm.length >= 4) {
-      matchedEntityIds.add(ent.id);
-      matchedEntities.push(ent);
-    } else {
-      for (const kw of keywords) {
-        if (entNameNorm.includes(kw)) {
-          matchedEntityIds.add(ent.id);
-          matchedEntities.push(ent);
-          break;
+    if (entNameNorm === lowerQuery.trim() && entNameNorm.length >= 2) {
+      score += 100;
+    } else if (entNameNorm.length >= 4 && lowerQuery.includes(entNameNorm)) {
+      score += 60;
+    }
+
+    for (const kw of keywords) {
+      if (kw.length <= 3) {
+        const escapedKw = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (new RegExp(`\\b${escapedKw}\\b`, 'i').test(entNameNorm)) {
+          score += 20;
         }
+      } else if (entNameNorm.includes(kw)) {
+        score += 25;
       }
     }
+
+    if (score > 0) {
+      scoredCandidates.push({ ent, score });
+    }
+  }
+
+  scoredCandidates.sort((a, b) => b.score - a.score);
+  for (const cand of scoredCandidates) {
     if (matchedEntities.length >= 8) break;
+    matchedEntityIds.add(cand.ent.id);
+    matchedEntities.push(cand.ent);
   }
 
   // 2. Busca nas Páginas dos Livros Canônicos com filtro inteligente
@@ -406,14 +424,16 @@ Use este contexto para dar respostas personalizadas ao agente quando a pergunta 
     systemPrompt += `\n`;
   }
 
-  // 7. Injeção de Entidades do Compêndio (omitido em Roleplay Livre se forem apenas buscas acidentais de diálogo)
+  // 7. Injeção de Entidades do Compêndio com budget de caracteres para evitar estouro de contexto
   if (!roleplayModeActive && matchedEntities.length > 0) {
     systemPrompt += `REGISTROS OFICIAIS DO COMPÊNDIO ENCONTRADOS:\n`;
     for (const ent of matchedEntities) {
+      const rawDesc = String(ent.description || ent.summary || '');
+      const descBudget = rawDesc.length > 600 ? `${rawDesc.slice(0, 600)}...` : rawDesc;
       systemPrompt += `---
 Nome: ${ent.name} (Categoria: ${ent.category}${ent.subCategory ? ` / ${ent.subCategory}` : ''})
 Elemento: ${ent.element || 'Nenhum'} | Fonte: ${ent.bookTitle || 'Livro Base'}${ent.pageNumber ? ` pág. ${ent.pageNumber}` : ''}
-Descrição: ${ent.description || ent.summary}
+Descrição: ${descBudget}
 ${ent.circle ? `Círculo: ${ent.circle}º` : ''} ${ent.execution ? `| Execução: ${ent.execution}` : ''} ${ent.range ? `| Alcance: ${ent.range}` : ''}
 ${ent.damage ? `Dano/Efeito: ${ent.damage}` : ''}
 `;

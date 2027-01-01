@@ -372,6 +372,28 @@ async function isRateLimited(
 
   if (supabaseUrl && serviceKey) {
     try {
+      // Caminho primário atômico (sem race condition TOCTOU e com expurgo automático)
+      const rpcRes = await fetchFn(
+        `${supabaseUrl}/rest/v1/rpc/check_and_record_curated_pack_rate_limit`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            p_ip_hash: ipHash,
+            p_window_seconds: Math.max(1, Math.round(RATE_LIMIT_WINDOW_MS / 1000)),
+            p_max_requests: RATE_LIMIT_MAX_REQUESTS,
+          }),
+        }
+      );
+      if (rpcRes.status === 200) {
+        const blocked = await rpcRes.json().catch(() => null);
+        if (typeof blocked === 'boolean') return blocked;
+      }
+
       const windowStartIso = new Date(now - RATE_LIMIT_WINDOW_MS).toISOString();
       const queryUrl =
         `${supabaseUrl}/rest/v1/curated_pack_rate_limits` +
@@ -577,9 +599,14 @@ export async function handleCuratedPackRequest(
     targetBookId = proof.bookId;
   }
 
+  const xffParts = (req.headers.get('x-forwarded-for') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const clientIp =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('cf-connecting-ip') ||
+    req.headers.get('cf-connecting-ip')?.trim() ||
+    req.headers.get('x-real-ip')?.trim() ||
+    (xffParts.length > 0 ? xffParts[xffParts.length - 1] : '') ||
     'unknown_ip';
   const ipHash = await hashClientIp(clientIp, getEnv('CURATED_PACK_IP_HASH_SALT'));
   const nowMs = deps?.now ? deps.now() : Date.now();

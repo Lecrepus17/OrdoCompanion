@@ -808,7 +808,7 @@ export function openRitualCardsA4Tab(
   const html = generateRitualCardsA4Html(items, options);
   if (!html) return;
 
-  const printWindow = window.open('', '_blank');
+  const printWindow = window.open('', '_blank', 'noopener,noreferrer');
   if (printWindow && printWindow.document) {
     printWindow.document.open();
     printWindow.document.write(html);

@@ -249,7 +249,7 @@ function classifyRoleplayIntent(normalizedQuery: string): RoleplayIntent {
       'postura',
       'elogio',
       'ola',
-      'oi ',
+      'oi',
       'tudo bem',
       'como vai',
       'bom dia',
@@ -638,8 +638,8 @@ export function generateOfflineResponse(
     }
   }
 
-  // 3. Resposta baseada em Trechos dos Livros
-  if (knowledge.citations.length > 0 && knowledge.matchedEntities.length === 0) {
+  // 3. Resposta baseada em Trechos dos Livros (exibe mesmo quando há entidades casadas, limitado no modo curto)
+  if (knowledge.citations.length > 0 && !knowledge.shortResponsesActive) {
     parts.push(`\n\n${bookIntroHeader}`);
 
     for (const cit of knowledge.citations.slice(0, 2)) {

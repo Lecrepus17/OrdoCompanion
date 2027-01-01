@@ -391,7 +391,7 @@ export default function TableScreen() {
 
     // Busca o personagem original ou snapshot
     const char = characters.find((c) => c.id === tableParticipant.agent?.id);
-    const agi = char?.attributes.AGI || 1;
+    const agi = typeof char?.attributes?.AGI === 'number' ? char.attributes.AGI : 1;
     const initEntry = char?.skills?.['Iniciativa'] || { degree: 0, bonus: 0 };
     const bonus = (initEntry.degree || 0) + (initEntry.bonus || 0);
 
@@ -1214,7 +1214,17 @@ export default function TableScreen() {
 
                     <TouchableOpacity
                       style={[styles.turnBtn, { backgroundColor: '#EF4444' }]}
-                      onPress={clearTableCombat}
+                      onPress={() =>
+                        confirmAction({
+                          title: 'Limpar Combate da Mesa',
+                          message: 'Deseja remover todos os combatentes e encerrar a rodada atual?',
+                          confirmText: 'Limpar',
+                          destructive: true,
+                          onConfirm: () => {
+                            void clearTableCombat();
+                          },
+                        })
+                      }
                     >
                       <Ionicons name="trash-outline" size={16} color="#FFF" />
                       <Text style={styles.turnBtnText}>Limpar</Text>
@@ -2628,7 +2638,7 @@ export default function TableScreen() {
         onClose={() => setExportModalVisible(false)}
         virtualTable={virtualTable}
         tableRecentRolls={tableRecentRolls}
-        campaignTitle={activeCampaign ? activeCampaign.title : undefined}
+        campaignTitle={linkedCampaign?.title ?? (activeCampaign ? activeCampaign.title : undefined)}
       />
     </View>
   );

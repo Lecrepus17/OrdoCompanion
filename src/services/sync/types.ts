@@ -39,6 +39,12 @@ export interface UserDataBackupPayload {
   deletedCampaignIds?: string[];
   deletedCustomWeaponIds?: string[];
   deletedCustomItemIds?: string[];
+  deletedDynamicBookIds?: string[];
+  deletedCustomEntityIds?: string[];
+  revertedEditedEntityIds?: string[];
+  deletedSavedListIds?: string[];
+  removedFavoriteIds?: string[];
+  lockedBookIds?: string[];
 }
 
 export type SyncStatus = 'idle' | 'checking' | 'syncing' | 'synced' | 'error';

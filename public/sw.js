@@ -124,9 +124,13 @@ self.addEventListener('fetch', (event) => {
             }
             return networkRes;
           })
-          .catch(() => cached);
+          .catch(() => cached || Response.error());
 
-        return cached || fetchPromise;
+        if (cached) {
+          event.waitUntil(fetchPromise);
+          return cached;
+        }
+        return fetchPromise;
       })
     );
   }

@@ -66,6 +66,28 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
   opacityRef.current = currentOpacity;
 
   const canDraw = isDrawingActive && !readOnly;
+  const pageAspect = height > 0 ? width / height : 1;
+  const lastWebPressureRef = useRef<number | undefined>(undefined);
+
+  // Captura pressão da caneta stylus na Web via Pointer Events sem bloquear PanResponder
+  const webPointerHandlers = useMemo(() => {
+    if (Platform.OS !== 'web') return {};
+    const recordPressure = (evt: any) => {
+      const p = evt?.nativeEvent?.pressure ?? evt?.pressure;
+      if (typeof p === 'number' && p > 0) {
+        lastWebPressureRef.current = Math.max(0.1, Math.min(1, p));
+      } else {
+        lastWebPressureRef.current = undefined;
+      }
+    };
+    return {
+      onPointerDownCapture: recordPressure,
+      onPointerMoveCapture: recordPressure,
+      onPointerUpCapture: () => {
+        lastWebPressureRef.current = undefined;
+      },
+    };
+  }, []);
 
   // PanResponder para capturar toques e caneta stylus com coordenadas normalizadas
   const panResponder = useMemo(
@@ -82,11 +104,15 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
         ) => {
           if (!canDraw) return;
           const { locationX, locationY } = evt.nativeEvent;
-          const pt = normalizePoint(locationX, locationY, width, height);
+          const rawPt = normalizePoint(locationX, locationY, width, height);
+          const pt: AnnotationPoint =
+            lastWebPressureRef.current !== undefined
+              ? { ...rawPt, pressure: lastWebPressureRef.current }
+              : rawPt;
 
           if (toolRef.current === 'eraser') {
             const remaining = strokesRef.current.filter(
-              (s) => !isPointNearStroke(pt, s, 0.025)
+              (s) => !isPointNearStroke(pt, s, 0.025, pageAspect)
             );
             if (remaining.length !== strokesRef.current.length) {
               onStrokesChange(remaining);
@@ -103,11 +129,15 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
         ) => {
           if (!canDraw) return;
           const { locationX, locationY } = evt.nativeEvent;
-          const pt = normalizePoint(locationX, locationY, width, height);
+          const rawPt = normalizePoint(locationX, locationY, width, height);
+          const pt: AnnotationPoint =
+            lastWebPressureRef.current !== undefined
+              ? { ...rawPt, pressure: lastWebPressureRef.current }
+              : rawPt;
 
           if (toolRef.current === 'eraser') {
             const remaining = strokesRef.current.filter(
-              (s) => !isPointNearStroke(pt, s, 0.025)
+              (s) => !isPointNearStroke(pt, s, 0.025, pageAspect)
             );
             if (remaining.length !== strokesRef.current.length) {
               onStrokesChange(remaining);
@@ -164,7 +194,7 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
           setActivePoints([]);
         },
       }),
-    [canDraw, width, height, onStrokesChange]
+    [canDraw, width, height, pageAspect, onStrokesChange]
   );
 
   // Traço temporário em tempo real enquanto o usuário desenha
@@ -180,6 +210,7 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
     };
   }, [activePoints, currentTool, currentColor, currentWidth, currentOpacity]);
 
+  const widthScale = Math.max(0.5, width / 880);
   const allStrokes = useMemo(() => {
     return activeStroke ? [...strokes, activeStroke] : strokes;
   }, [strokes, activeStroke]);
@@ -192,9 +223,11 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
         styles.overlay,
         { width, height },
         canDraw && styles.drawingActiveBorder,
+        canDraw && Platform.OS === 'web' ? ({ touchAction: 'none' } as any) : undefined,
       ]}
       pointerEvents={canDraw ? 'auto' : 'none'}
       {...panResponder.panHandlers}
+      {...(canDraw ? webPointerHandlers : {})}
       testID="page-annotation-overlay"
     >
       {/* RENDERIZAÇÃO NA WEB: SVG VETORIAL NATIVO VIA REACT.CREATEELEMENT (ISOLAMENTO HERMES ANDROID) */}
@@ -219,7 +252,7 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
               key: s.id,
               d: pathD,
               stroke: s.color,
-              strokeWidth: s.width,
+              strokeWidth: s.width * widthScale,
               strokeLinecap: 'round',
               strokeLinejoin: 'round',
               fill: 'none',
@@ -241,7 +274,8 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
 
             if (pts.length === 1) {
               const denorm = denormalizePoint(pts[0], width, height);
-              const r = s.width / 2;
+              const scaledDotW = s.width * widthScale;
+              const r = scaledDotW / 2;
               return (
                 <View
                   key={`dot_${s.id}`}
@@ -250,8 +284,8 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
                     {
                       left: denorm.x - r,
                       top: denorm.y - r,
-                      width: s.width,
-                      height: s.width,
+                      width: scaledDotW,
+                      height: scaledDotW,
                       borderRadius: r,
                       backgroundColor: s.color,
                       opacity: s.opacity,
@@ -273,7 +307,7 @@ export const PageAnnotationOverlay: React.FC<PageAnnotationOverlayProps> = ({
               if (len < 0.4) return null;
 
               const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-              const strokeW = s.width;
+              const strokeW = s.width * widthScale;
 
               return (
                 <View

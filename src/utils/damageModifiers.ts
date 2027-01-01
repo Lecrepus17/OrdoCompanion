@@ -13,6 +13,7 @@ import {
   SituationalDamageToggles,
   WeaponType,
 } from '../types/compendium';
+import { summarizeActiveConditions } from './conditionsEffects';
 import { calculateInventoryMechanicsSummary } from './inventoryItems';
 import {
   calculateCharacterVitals,
@@ -802,7 +803,30 @@ export function resolveAgentAttackDamage(options: {
     });
   }
 
-  if (profile.hasAniquiladorMaquinaDeMatar) {
+  const favoriteInvItems = (character.inventory || []).filter(
+    (it) => it.categoryReductionTag === 'aniquilador_favorita'
+  );
+  const customWpnReductionTag = (customWeapon as { categoryReductionTag?: string } | undefined)
+    ?.categoryReductionTag;
+  const hasAnyMarkedFavoriteWeapon =
+    customWpnReductionTag === 'aniquilador_favorita' ||
+    favoriteInvItems.length > 0;
+  const attackNameNorm = normalizeStr(attack.name);
+  const customWpnNameNorm = normalizeStr(customWeapon?.name);
+  const isThisWeaponFavorite =
+    customWpnReductionTag === 'aniquilador_favorita' ||
+    favoriteInvItems.some((it) => {
+      if (attack.customWeaponId && it.customWeaponId === attack.customWeaponId) return true;
+      if (customWeapon?.id && it.customWeaponId === customWeapon.id) return true;
+      const itNameNorm = normalizeStr(it.name);
+      return Boolean(itNameNorm && (itNameNorm === attackNameNorm || (customWpnNameNorm && itNameNorm === customWpnNameNorm)));
+    });
+  const appliesMaquinaDeMatar =
+    profile.hasAniquiladorMaquinaDeMatar &&
+    !cls.isUnarmed &&
+    (!hasAnyMarkedFavoriteWeapon || isThisWeaponFavorite);
+
+  if (appliesMaquinaDeMatar) {
     totalMultiplicativeBaseCount += 1;
     breakdown.push({
       source: 'Máquina de Matar',
@@ -1373,7 +1397,7 @@ export function resolveAgentAttackDamage(options: {
   if (profile.hasGuerreiroTecnicaLetal && cls.weaponType === 'Corpo a corpo' && !cls.isThrown) {
     criticalThreat = Math.max(1, criticalThreat - 2);
   }
-  if (profile.hasAniquiladorMaquinaDeMatar) {
+  if (appliesMaquinaDeMatar) {
     criticalThreat = Math.max(1, criticalThreat - 2);
   }
   if (profile.hasGolpeDeSorte) {
@@ -1453,6 +1477,17 @@ export function resolveAgentAttackDamage(options: {
 
   if (toggles.energeticaActive) {
     displayDamage = `${displayDamage} (Energia • ignora RD)`;
+  }
+
+  const condSummaryForAttack = summarizeActiveConditions(character.activeConditions);
+  if (totalPeCost > 0 && condSummaryForAttack.peCostDelta > 0) {
+    totalPeCost += condSummaryForAttack.peCostDelta;
+    breakdown.push({
+      source: 'Alquebrado',
+      type: 'flat_bonus',
+      expression: `+${condSummaryForAttack.peCostDelta} PE/PD`,
+      multipliesOnCrit: false,
+    });
   }
 
   const vitalsForLimit = calculateCharacterVitals(character, getEntityById);
@@ -1645,7 +1680,11 @@ export function resolveAgentRitualDamage(options: {
     ? extractRitualDiceFormula(ritual, 'padrao').peCost
     : extractedPeCost;
   const peCost = Math.max(1, rawPeCost - peCostReduction);
-  const totalPeCost = peCost + (toggles.parareligiosidadeActive ? 2 : 0);
+  const condSummaryForRitual = summarizeActiveConditions(character.activeConditions);
+  const totalPeCost =
+    peCost +
+    (toggles.parareligiosidadeActive ? 2 : 0) +
+    condSummaryForRitual.peCostDelta;
   const currentEffort = character.useDeterminationPoints
     ? (character.pdCurrent ?? 0) + (character.pdTemp ?? 0)
     : (character.peCurrent ?? 0) + (character.peTemp ?? 0);

@@ -229,8 +229,9 @@ export function generateSheetHtml(options: GenerateSheetOptions): string {
 
   // Strip duplicate class name from track (e.g., "Piloto de Drone (Especialista)" -> "Piloto de Drone")
   if (className && trackName) {
+    const escapedClass = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     trackName = trackName
-      .replace(new RegExp(`\\s*\\(${className}\\)$`, 'i'), '')
+      .replace(new RegExp(`\\s*\\(${escapedClass}\\)$`, 'i'), '')
       .trim();
     if (trackName.toLowerCase() === className.toLowerCase()) {
       trackName = '';
@@ -1123,7 +1124,8 @@ export function openPrintableTab(options: GenerateSheetOptions): void {
   }
 
   const html = generateSheetHtml(options);
-  const printWindow = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+  const printWindow =
+    typeof window !== 'undefined' ? window.open('', '_blank', 'noopener,noreferrer') : null;
   if (printWindow && printWindow.document) {
     printWindow.document.open();
     printWindow.document.write(html);

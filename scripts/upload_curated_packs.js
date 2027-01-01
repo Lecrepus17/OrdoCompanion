@@ -195,7 +195,22 @@ async function runCli() {
   const syncProofs = args.includes('--sync-proofs');
 
   const dotEnv = readEnvFile(path.join(ROOT_DIR, '.env'));
-  const supabaseUrl = (process.env.SUPABASE_URL || dotEnv.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL || dotEnv.EXPO_PUBLIC_SUPABASE_URL || '').trim();
+  let easSupabaseUrl = '';
+  try {
+    const easJsonPath = path.join(ROOT_DIR, 'eas.json');
+    if (fs.existsSync(easJsonPath)) {
+      const eas = JSON.parse(fs.readFileSync(easJsonPath, 'utf8'));
+      easSupabaseUrl = (eas?.build?.production?.env?.EXPO_PUBLIC_SUPABASE_URL || '').trim();
+    }
+  } catch {}
+  const supabaseUrl = (
+    process.env.SUPABASE_URL ||
+    dotEnv.SUPABASE_URL ||
+    process.env.EXPO_PUBLIC_SUPABASE_URL ||
+    dotEnv.EXPO_PUBLIC_SUPABASE_URL ||
+    easSupabaseUrl ||
+    ''
+  ).trim();
   let serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || dotEnv.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
   if (!dryRun && supabaseUrl && !serviceRoleKey) {
@@ -237,6 +252,12 @@ async function runCli() {
       contentBuffer: buf,
     });
     console.log(`   ✔ Enviado: ${file.objectPath} (${(file.sizeBytes / 1024).toFixed(1)} KB)`);
+  }
+
+  if (syncProofs && proofRows.length === 0) {
+    throw new Error(
+      'Flag --sync-proofs informada, mas proofs_registry.json está ausente ou vazio em data/packs/.'
+    );
   }
 
   if (syncProofs && proofRows.length > 0) {

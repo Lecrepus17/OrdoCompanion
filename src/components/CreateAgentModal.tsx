@@ -25,6 +25,7 @@ import {
 } from '../types/compendium';
 import {
   applyCanonicalSkillGrant,
+  calculateCharacterVitals,
   calculateMaxStats,
   checkPrerequisite,
   checkRitualPrerequisites,
@@ -444,6 +445,8 @@ export default function CreateAgentModal({
   }, [selectedClassId]);
 
   useEffect(() => {
+    setSelectedOriginPairIdx(null);
+    setSelectedOriginRestrictedSkill(null);
     setChoiceGroupSelections({});
     setFreeSkillSelections([]);
   }, [selectedOriginId]);
@@ -575,10 +578,10 @@ export default function CreateAgentModal({
     }
   };
 
-  // Cálculos de Status Vitais Iniciais (5% NEX ou 0% Sobrevivente)
+  // Cálculos de Status Vitais Iniciais (5% NEX ou 0% Sobrevivente, incluindo poderes iniciais selecionados)
   const stats = useMemo(() => {
     const nexVal = isSobrevivente ? 0 : 5;
-    const calc = calculateMaxStats(
+    const baseCalc = calculateMaxStats(
       selectedClass?.name || 'Especialista',
       nexVal,
       attrs,
@@ -589,17 +592,54 @@ export default function CreateAgentModal({
       }
     );
 
+    if (selectedPowerIds.length === 0) {
+      return {
+        pv: baseCalc.pvMax,
+        pe: baseCalc.peMax,
+        san: baseCalc.sanMax,
+        pd: baseCalc.pdMax,
+        peRound: baseCalc.peRound,
+        dtRitual: baseCalc.dtRituals,
+        defense: baseCalc.defense,
+        skillBonuses: baseCalc.skillBonuses,
+      };
+    }
+
+    const withPowers = calculateCharacterVitals(
+      {
+        ...draftCharacterForPrereqs,
+        originId: selectedOrigin?.id || selectedOrigin?.name || '',
+        classId: selectedClass?.id || selectedClass?.name || 'Especialista',
+        nex: nexVal,
+        survivorStage: isSobrevivente ? 1 : undefined,
+        useDeterminationPoints,
+        attributes: attrs,
+        entityIds: [...selectedPowerIds, ...selectedRitualIds],
+      },
+      getEntityById
+    );
+
     return {
-      pv: calc.pvMax,
-      pe: calc.peMax,
-      san: calc.sanMax,
-      pd: calc.pdMax,
-      peRound: calc.peRound,
-      dtRitual: calc.dtRituals,
-      defense: calc.defense,
-      skillBonuses: calc.skillBonuses,
+      pv: withPowers.pvMax,
+      pe: withPowers.peMax,
+      san: withPowers.sanMax,
+      pd: withPowers.pdMax,
+      peRound: withPowers.peRound,
+      dtRitual: withPowers.dtRituals,
+      defense: withPowers.defense,
+      skillBonuses: withPowers.skillBonuses,
     };
-  }, [selectedClass, isSobrevivente, attrs, selectedOrigin, useDeterminationPoints]);
+  }, [
+    selectedClass,
+    isSobrevivente,
+    attrs,
+    selectedOrigin,
+    useDeterminationPoints,
+    selectedPowerIds,
+    selectedRitualIds,
+    draftCharacterForPrereqs,
+    getEntityById,
+  ]);
 
   // Atualizar atributo
   const handleAttrChange = (key: keyof CharacterAttributes, delta: number) => {
@@ -1527,129 +1567,6 @@ export default function CreateAgentModal({
                   );
                 })}
               </View>
-
-              {/* SELETOR ESTRUTURAL DE ORIGEM: OPERÁRIO */}
-              {isOperarioOrigin && (
-                <View style={[styles.quotaBox, { marginTop: 14 }]} testID="origin-selector-operario">
-                  <Text style={styles.quotaBoxText}>
-                    Ferramenta de Trabalho — Escolha a Arma
-                  </Text>
-                  <Text style={styles.quotaSubText}>
-                    Você recebe +1 em testes de ataque, rolagens de dano e margem de ameaça com esta arma.
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                    {['Marreta', 'Acha', 'Picareta', 'Machado', 'Gadanho', 'Motosserra', 'Faca', 'Bastão'].map(
-                      (weaponOpt) => {
-                        const isSel = operarioWeaponName.toLowerCase() === weaponOpt.toLowerCase();
-                        return (
-                          <TouchableOpacity
-                            key={weaponOpt}
-                            style={[styles.elementFilterPill, isSel && styles.elementFilterPillActive]}
-                            onPress={() => setOperarioWeaponName(weaponOpt)}
-                            testID={`operario-weapon-${weaponOpt}`}
-                          >
-                            <Text
-                              style={[
-                                styles.elementFilterPillText,
-                                isSel && styles.elementFilterPillTextActive,
-                              ]}
-                            >
-                              {weaponOpt}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      }
-                    )}
-                  </View>
-                  <TextInput
-                    style={[styles.searchInput, { marginTop: 8, marginBottom: 0 }]}
-                    value={operarioWeaponName}
-                    onChangeText={setOperarioWeaponName}
-                    placeholder="Ou digite o nome exato da arma..."
-                    placeholderTextColor={colors.textMuted}
-                    testID="operario-weapon-input"
-                  />
-                </View>
-              )}
-
-              {/* SELETOR ESTRUTURAL DE ORIGEM: EXPERIMENTO */}
-              {isExperimentoOrigin && (
-                <View style={[styles.quotaBox, { marginTop: 14 }]} testID="origin-selector-experimento">
-                  <Text style={styles.quotaBoxText}>
-                    Mutação — Escolha 1 perícia física (+2)
-                  </Text>
-                  <Text style={styles.quotaSubText}>
-                    Concede RD 2 geral, +2 na perícia física escolhida (FOR/AGI/VIG) e −1d20 em Diplomacia.
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                    {[
-                      'Acrobacia',
-                      'Atletismo',
-                      'Crime',
-                      'Fortitude',
-                      'Furtividade',
-                      'Iniciativa',
-                      'Luta',
-                      'Pilotagem',
-                      'Pontaria',
-                      'Reflexos',
-                    ].map((physSk) => {
-                      const isSel = experimentoSkill === physSk;
-                      return (
-                        <TouchableOpacity
-                          key={physSk}
-                          style={[styles.elementFilterPill, isSel && styles.elementFilterPillActive]}
-                          onPress={() => setExperimentoSkill(physSk)}
-                          testID={`experimento-skill-${physSk}`}
-                        >
-                          <Text
-                            style={[
-                              styles.elementFilterPillText,
-                              isSel && styles.elementFilterPillTextActive,
-                            ]}
-                          >
-                            {physSk}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-              )}
-
-              {/* SELETOR ESTRUTURAL DE ORIGEM: EXORCIZADO */}
-              {isExorcizadoOrigin && (
-                <View style={[styles.quotaBox, { marginTop: 14 }]} testID="origin-selector-exorcizado">
-                  <Text style={styles.quotaBoxText}>
-                    O Que Restou (RD 5) — Elemento
-                  </Text>
-                  <Text style={styles.quotaSubText}>
-                    Escolha o elemento paranormal do qual você recebe RD 5 (perde 2 SAN na primeira vez que o presenciar em cena).
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                    {(['Sangue', 'Morte', 'Conhecimento', 'Energia'] as const).map((elOpt) => {
-                      const isSel = exorcizadoElement === elOpt;
-                      return (
-                        <TouchableOpacity
-                          key={elOpt}
-                          style={[styles.elementFilterPill, isSel && styles.elementFilterPillActive]}
-                          onPress={() => setExorcizadoElement(elOpt)}
-                          testID={`exorcizado-element-${elOpt}`}
-                        >
-                          <Text
-                            style={[
-                              styles.elementFilterPillText,
-                              isSel && styles.elementFilterPillTextActive,
-                            ]}
-                          >
-                            {elOpt}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-              )}
             </View>
           )}
 
@@ -2232,129 +2149,6 @@ export default function CreateAgentModal({
                   );
                 })}
               </View>
-
-              {/* SELETOR ESTRUTURAL DE ORIGEM: OPERÁRIO */}
-              {isOperarioOrigin && (
-                <View style={[styles.quotaBox, { marginTop: 14 }]} testID="origin-selector-operario">
-                  <Text style={styles.quotaBoxText}>
-                    Ferramenta de Trabalho — Escolha a Arma
-                  </Text>
-                  <Text style={styles.quotaSubText}>
-                    Você recebe +1 em testes de ataque, rolagens de dano e margem de ameaça com esta arma.
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                    {['Marreta', 'Acha', 'Picareta', 'Machado', 'Gadanho', 'Motosserra', 'Faca', 'Bastão'].map(
-                      (weaponOpt) => {
-                        const isSel = operarioWeaponName.toLowerCase() === weaponOpt.toLowerCase();
-                        return (
-                          <TouchableOpacity
-                            key={weaponOpt}
-                            style={[styles.elementFilterPill, isSel && styles.elementFilterPillActive]}
-                            onPress={() => setOperarioWeaponName(weaponOpt)}
-                            testID={`operario-weapon-${weaponOpt}`}
-                          >
-                            <Text
-                              style={[
-                                styles.elementFilterPillText,
-                                isSel && styles.elementFilterPillTextActive,
-                              ]}
-                            >
-                              {weaponOpt}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      }
-                    )}
-                  </View>
-                  <TextInput
-                    style={[styles.searchInput, { marginTop: 8, marginBottom: 0 }]}
-                    value={operarioWeaponName}
-                    onChangeText={setOperarioWeaponName}
-                    placeholder="Ou digite o nome exato da arma..."
-                    placeholderTextColor={colors.textMuted}
-                    testID="operario-weapon-input"
-                  />
-                </View>
-              )}
-
-              {/* SELETOR ESTRUTURAL DE ORIGEM: EXPERIMENTO */}
-              {isExperimentoOrigin && (
-                <View style={[styles.quotaBox, { marginTop: 14 }]} testID="origin-selector-experimento">
-                  <Text style={styles.quotaBoxText}>
-                    Mutação — Escolha 1 perícia física (+2)
-                  </Text>
-                  <Text style={styles.quotaSubText}>
-                    Concede RD 2 geral, +2 na perícia física escolhida (FOR/AGI/VIG) e −1d20 em Diplomacia.
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                    {[
-                      'Acrobacia',
-                      'Atletismo',
-                      'Crime',
-                      'Fortitude',
-                      'Furtividade',
-                      'Iniciativa',
-                      'Luta',
-                      'Pilotagem',
-                      'Pontaria',
-                      'Reflexos',
-                    ].map((physSk) => {
-                      const isSel = experimentoSkill === physSk;
-                      return (
-                        <TouchableOpacity
-                          key={physSk}
-                          style={[styles.elementFilterPill, isSel && styles.elementFilterPillActive]}
-                          onPress={() => setExperimentoSkill(physSk)}
-                          testID={`experimento-skill-${physSk}`}
-                        >
-                          <Text
-                            style={[
-                              styles.elementFilterPillText,
-                              isSel && styles.elementFilterPillTextActive,
-                            ]}
-                          >
-                            {physSk}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-              )}
-
-              {/* SELETOR ESTRUTURAL DE ORIGEM: EXORCIZADO */}
-              {isExorcizadoOrigin && (
-                <View style={[styles.quotaBox, { marginTop: 14 }]} testID="origin-selector-exorcizado">
-                  <Text style={styles.quotaBoxText}>
-                    O Que Restou (RD 5) — Elemento
-                  </Text>
-                  <Text style={styles.quotaSubText}>
-                    Escolha o elemento paranormal do qual você recebe RD 5 (perde 2 SAN na primeira vez que o presenciar em cena).
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                    {(['Sangue', 'Morte', 'Conhecimento', 'Energia'] as const).map((elOpt) => {
-                      const isSel = exorcizadoElement === elOpt;
-                      return (
-                        <TouchableOpacity
-                          key={elOpt}
-                          style={[styles.elementFilterPill, isSel && styles.elementFilterPillActive]}
-                          onPress={() => setExorcizadoElement(elOpt)}
-                          testID={`exorcizado-element-${elOpt}`}
-                        >
-                          <Text
-                            style={[
-                              styles.elementFilterPillText,
-                              isSel && styles.elementFilterPillTextActive,
-                            ]}
-                          >
-                            {elOpt}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-              )}
             </View>
           )}
 

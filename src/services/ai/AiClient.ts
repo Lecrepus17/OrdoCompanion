@@ -654,6 +654,54 @@ export async function sendAiChatMessage({
   }
 }
 
+const DEFAULT_AI_TIMEOUT_MS = 12_000;
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = DEFAULT_AI_TIMEOUT_MS,
+  externalSignal?: AbortSignal
+): Promise<Response> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    try {
+      controller.abort();
+    } catch {}
+  }, timeoutMs);
+
+  const onExternalAbort = () => {
+    try {
+      controller.abort();
+    } catch {}
+  };
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      clearTimeout(timeoutId);
+      throw new Error('Geração cancelada pelo usuário.');
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err: any) {
+    if (timedOut) {
+      throw new Error(`Tempo limite esgotado (${Math.round(timeoutMs / 1000)}s) ao conectar ao provedor de IA.`);
+    }
+    if (externalSignal?.aborted || err?.name === 'AbortError') {
+      throw new Error('Geração cancelada pelo usuário.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+}
+
 /**
  * Chamada à API Google Gemini (Free Tier / AI Studio).
  */
@@ -668,9 +716,9 @@ async function callGeminiApi(
     modelName = 'gemini-flash-lite-latest';
   }
 
-  // Prepara o histórico recente garantindo alternância estrita de papéis (user -> model -> user)
+  // Prepara o histórico recente garantindo alternância estrita de papéis (user -> model -> user) e excluindo erros
   const recentHistory = chatHistory
-    .filter((m) => m.role === 'user' || m.role === 'assistant')
+    .filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.isError)
     .slice(-6);
 
   const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
@@ -718,10 +766,9 @@ async function callGeminiApi(
   // Modelos alternativos caso o selecionado esteja sobrecarregado (503) ou descontinuado (404)
   const modelsToTry = Array.from(
     new Set([
-      modelName,
+      modelName === 'gemini-3.8-flash' ? 'gemini-flash-lite-latest' : modelName,
       'gemini-flash-lite-latest',
       'gemini-flash-latest',
-      'gemini-3.8-flash',
     ])
   );
 
@@ -730,11 +777,12 @@ async function callGeminiApi(
   for (const currentModel of modelsToTry) {
     try {
       const cleanKey = sanitizeApiKey(config.apiKey);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${cleanKey}`;
-      const response = await fetch(url, {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent`;
+      const response = await fetchWithTimeout(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-goog-api-key': cleanKey,
         },
         body: JSON.stringify(payload),
       });
@@ -762,11 +810,25 @@ async function callGeminiApi(
       }
 
       const data = await response.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Nenhuma resposta gerada.';
+      const candidate = data?.candidates?.[0];
+      const blockReason = data?.promptFeedback?.blockReason;
+      const finishReason = candidate?.finishReason;
+      const parts: Array<{ text?: string; thought?: boolean }> = Array.isArray(candidate?.content?.parts)
+        ? candidate.content.parts
+        : [];
+      const rawText = parts
+        .filter((p) => !p?.thought && typeof p?.text === 'string')
+        .map((p) => p.text)
+        .join('')
+        .trim();
+      if (!rawText && (blockReason || finishReason === 'SAFETY' || finishReason === 'RECITATION')) {
+        throw new Error(`Resposta bloqueada pelo filtro de segurança do provedor (${blockReason || finishReason}).`);
+      }
+      const finalRawText = rawText || 'Nenhuma resposta gerada.';
       const retrievedCitations = knowledge.roleplayModeActive ? [] : knowledge.citations;
-      const { citations, actions } = parseCitationsAndActions(rawText, retrievedCitations);
+      const { citations, actions } = parseCitationsAndActions(finalRawText, retrievedCitations);
       const dialogueTurns = parseDualPersonaDialogue(
-        rawText,
+        finalRawText,
         knowledge.resolvedPersona,
         knowledge.resolvedSecondaryPersona
       );
@@ -774,7 +836,7 @@ async function callGeminiApi(
       return {
         id: `msg_gemini_${Date.now()}`,
         role: 'assistant',
-        content: rawText,
+        content: finalRawText,
         timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
         citations,
         suggestedActions: actions,
@@ -784,6 +846,15 @@ async function callGeminiApi(
       };
     } catch (err: any) {
       lastError = err;
+      const msg = String(err?.message || '');
+      if (
+        msg.includes('Chave de API do Gemini inválida') ||
+        msg.includes('Acesso não autorizado') ||
+        msg.includes('cancelada pelo usuário') ||
+        msg.includes('filtro de segurança')
+      ) {
+        break;
+      }
     }
   }
 
@@ -812,7 +883,7 @@ async function callGroqApi(
   );
 
   const recentHistory = chatHistory
-    .filter((m) => m.role === 'user' || m.role === 'assistant')
+    .filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.isError)
     .slice(-6);
 
   const messages: Array<{ role: string; content: string }> = [
@@ -835,7 +906,7 @@ async function callGroqApi(
 
   for (const currentModel of modelsToTry) {
     try {
-      const response = await fetch(url, {
+      const response = await fetchWithTimeout(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -933,15 +1004,19 @@ async function callOpenAiCompatibleApi(
 
   const messages = [
     { role: 'system', content: knowledge.systemPrompt },
-    ...chatHistory.slice(-6).map((m) => ({ role: m.role, content: m.content })),
+    ...chatHistory
+      .filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.isError)
+      .slice(-6)
+      .map((m) => ({ role: m.role, content: m.content })),
     { role: 'user', content: query },
   ];
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  if (config.apiKey && config.apiKey.trim()) {
-    headers['Authorization'] = `Bearer ${config.apiKey.trim()}`;
+  const cleanKey = sanitizeApiKey(config.apiKey);
+  if (cleanKey) {
+    headers['Authorization'] = `Bearer ${cleanKey}`;
   }
 
   const effectiveTemperature = knowledge.roleplayModeActive
@@ -964,7 +1039,7 @@ async function callOpenAiCompatibleApi(
     payload.max_tokens = maxTokens;
   }
 
-  const response = await fetch(url, {
+  const response = await fetchWithTimeout(url, {
     method: 'POST',
     headers,
     body: JSON.stringify(payload),
@@ -974,7 +1049,13 @@ async function callOpenAiCompatibleApi(
     let errorDetail = `Erro na API (${response.status})`;
     try {
       const errJson = await response.json();
-      errorDetail = errJson.error?.message || errJson.error || errorDetail;
+      const rawErr = errJson.error?.message || errJson.error;
+      errorDetail =
+        typeof rawErr === 'string'
+          ? rawErr
+          : rawErr
+          ? JSON.stringify(rawErr)
+          : errorDetail;
     } catch {}
     throw new Error(errorDetail);
   }
@@ -1043,10 +1124,13 @@ export async function testAiConnection(
 
       let lastMsg = 'Erro ao conectar';
       for (const curModel of modelsToTry) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${curModel}:generateContent?key=${cleanApiKey}`;
-        const res = await fetch(url, {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${curModel}:generateContent`;
+        const res = await fetchWithTimeout(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': cleanApiKey,
+          },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: 'Diga apenas: OK' }] }],
             generationConfig: { maxOutputTokens: 10 },
@@ -1083,7 +1167,7 @@ export async function testAiConnection(
       let lastMsg = 'Erro ao conectar à Groq';
       for (const curModel of modelsToTry) {
         try {
-          const res = await fetch(url, {
+          const res = await fetchWithTimeout(url, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -1134,7 +1218,7 @@ export async function testAiConnection(
       const testModel = config.model || 'llama3.3';
 
       try {
-        const tagsRes = await fetch(`${baseOrigin}/api/tags`, {
+        const tagsRes = await fetchWithTimeout(`${baseOrigin}/api/tags`, {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
         });
@@ -1157,7 +1241,7 @@ export async function testAiConnection(
         // Tenta completions se /api/tags falhar
       }
 
-      const compRes = await fetch(resolvedUrl, {
+      const compRes = await fetchWithTimeout(resolvedUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1178,6 +1262,35 @@ export async function testAiConnection(
       return {
         success: true,
         message: `Conexão com Ollama (${resolvedUrl}) validada com sucesso!`,
+      };
+    } else if (config.provider === 'openrouter') {
+      const cleanKey = sanitizeApiKey(effectiveApiKey);
+      const endpoint = (config.endpoint || '').trim() || 'https://openrouter.ai/api/v1/chat/completions';
+      const testModel = config.model || 'meta-llama/llama-3.3-70b-instruct:free';
+      const orRes = await fetchWithTimeout(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cleanKey}`,
+        },
+        body: JSON.stringify({
+          model: testModel,
+          messages: [{ role: 'user', content: 'OK' }],
+          max_tokens: 5,
+        }),
+      });
+      if (!orRes.ok) {
+        let detail = `HTTP ${orRes.status}`;
+        try {
+          const errJson = await orRes.json();
+          const rawErr = errJson.error?.message || errJson.error;
+          detail = typeof rawErr === 'string' ? rawErr : rawErr ? JSON.stringify(rawErr) : detail;
+        } catch {}
+        return { success: false, message: `OpenRouter falhou: ${detail}` };
+      }
+      return {
+        success: true,
+        message: `Conexão com OpenRouter (${testModel}) validada com sucesso!`,
       };
     }
 

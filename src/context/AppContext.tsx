@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookInfo,
   CatalogBookInfo,
@@ -90,6 +90,7 @@ import {
   verifyAdminUnlockCode,
   verifyMasterUnlockPassword,
 } from '../services/pdf/PdfAccessService';
+import { pageAnnotationsService } from '../services/annotations/pageAnnotationsService';
 import { clearPdfJsCache } from '../services/pdf/pdfJsCache';
 import { removePdfFilesFromCacheAndStorage } from '../services/pdf/PdfCacheService';
 
@@ -400,6 +401,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [customWeapons, setCustomWeapons] = useState<CustomWeapon[]>([]);
   const [customItems, setCustomItems] = useState<CustomCatalogItem[]>([]);
   const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
+  const charactersRef = useRef<CharacterSheet[]>([]);
+  const userProfileRef = useRef<UserProfile>(DEFAULT_USER_PROFILE);
+  useEffect(() => {
+    charactersRef.current = characters;
+  }, [characters]);
+  useEffect(() => {
+    userProfileRef.current = userProfile;
+  }, [userProfile]);
   const [listingColumns, setListingColumnsState] = useState<1 | 2>(1);
   const [rollHistory, setRollHistory] = useState<DiceRollResult[]>([]);
   const [latestRoll, setLatestRoll] = useState<DiceRollResult | null>(null);
@@ -469,6 +478,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     let unsubscribeStatus: (() => void) | undefined;
     let unsubscribeDataReload: (() => void) | undefined;
+    let unsubTableRoom: (() => void) | undefined;
+    let unsubTableStatus: (() => void) | undefined;
+    let unsubTableRolls: (() => void) | undefined;
+    let isCancelled = false;
 
     (async () => {
       await defaultRepository.initialize();
@@ -534,7 +547,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Inicializa escutas da Mesa Virtual
       virtualTableManager.loadSavedConfig().then(setTableConfig);
 
-      const unsubTableRoom = virtualTableManager.subscribeToRoomState((state) => {
+      unsubTableRoom = virtualTableManager.subscribeToRoomState((state) => {
         setVirtualTable(state);
         setTableConnectionMode(virtualTableManager.getConnectionMode());
         setTableFallbackNotice(virtualTableManager.getFallbackNotice());
@@ -545,23 +558,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setTableRecentRolls([]);
         }
       });
-      const unsubTableStatus = virtualTableManager.subscribeToStatus((status, err) => {
+      unsubTableStatus = virtualTableManager.subscribeToStatus((status, err) => {
         setTableStatus(status);
         setTableConnectionMode(virtualTableManager.getConnectionMode());
         setTableFallbackNotice(virtualTableManager.getFallbackNotice());
         setTableStatusError(err);
         setTableParticipant(virtualTableManager.getCurrentParticipant());
       });
-      const unsubTableRolls = virtualTableManager.subscribeToRolls((roll) => {
+      unsubTableRolls = virtualTableManager.subscribeToRolls((roll) => {
         setTableRecentRolls((prev) => [roll, ...prev.slice(0, 49)]);
       });
 
-      setReady(true);
+      if (!isCancelled) {
+        setReady(true);
+      }
     })();
 
     return () => {
+      isCancelled = true;
       if (unsubscribeStatus) unsubscribeStatus();
       if (unsubscribeDataReload) unsubscribeDataReload();
+      if (unsubTableRoom) unsubTableRoom();
+      if (unsubTableStatus) unsubTableStatus();
+      if (unsubTableRolls) unsubTableRolls();
     };
   }, []);
 
@@ -605,7 +624,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customWeapons,
       customItems
     );
-    const agentClassName = entities.find((e) => e.id === agent.classId)?.name || agent.classId;
+    const agentClassName = defaultRepository.getEntityById(agent.classId)?.name || agent.classId;
     return {
       agentEntityIds,
       agentSheet: agent,
@@ -1109,28 +1128,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       attackId: string,
       options?: { alsoDeleteFromArmory?: boolean }
     ) => {
-      let weaponIdToDelete: string | undefined;
       const now = new Date().toISOString();
+      const prevChars = charactersRef.current;
+      const targetChar = prevChars.find((c) => c.id === charId);
+      const targetAtk = targetChar
+        ? (targetChar.attacks || []).find((a) => a.id === attackId)
+        : undefined;
+      const weaponIdToDelete = targetAtk?.customWeaponId;
 
-      setCharacters((prevChars) => {
+      if (targetChar && targetAtk) {
         const nextChars = prevChars.map((c) => {
           if (c.id !== charId) return c;
-          const targetAtk = (c.attacks || []).find((a) => a.id === attackId);
-          if (!targetAtk) return c;
-          weaponIdToDelete = targetAtk.customWeaponId;
           const remainingAttacks = (c.attacks || []).filter((a) => a.id !== attackId);
           const stillHasSameWeapon =
-            Boolean(targetAtk.customWeaponId) &&
-            remainingAttacks.some((a) => a.customWeaponId === targetAtk.customWeaponId);
+            Boolean(weaponIdToDelete) &&
+            remainingAttacks.some((a) => a.customWeaponId === weaponIdToDelete);
 
           const remainingInventory = (c.inventory || []).filter((it) => {
             if (it.linkedAttackId === attackId) return false;
             if (
               !it.linkedAttackId &&
               !stillHasSameWeapon &&
-              targetAtk.customWeaponId &&
-              (it.customWeaponId === targetAtk.customWeaponId ||
-                it.isAmmoForWeaponId === targetAtk.customWeaponId)
+              weaponIdToDelete &&
+              (it.customWeaponId === weaponIdToDelete ||
+                it.isAmmoForWeaponId === weaponIdToDelete)
             ) {
               return false;
             }
@@ -1144,9 +1165,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             updatedAt: now,
           };
         });
-        defaultRepository.saveCharacters(nextChars);
-        return nextChars;
-      });
+        charactersRef.current = nextChars;
+        setCharacters(nextChars);
+        await defaultRepository.saveCharacters(nextChars);
+      }
 
       if (options?.alsoDeleteFromArmory && weaponIdToDelete) {
         await deleteCustomWeapon(weaponIdToDelete);
@@ -1555,22 +1577,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const updateUserProfile = useCallback(async (patch: Partial<UserProfile>): Promise<UserProfile> => {
-    let updated: UserProfile = DEFAULT_USER_PROFILE;
-    setUserProfile((prev) => {
-      const next: UserProfile = {
-        ...prev,
-        ...patch,
-        updatedAt: new Date().toISOString(),
-      };
-      updated = next;
-      defaultRepository.saveUserProfile(next);
-      return next;
-    });
+    const next: UserProfile = {
+      ...userProfileRef.current,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    userProfileRef.current = next;
+    setUserProfile(next);
+    await defaultRepository.saveUserProfile(next);
     if (patch.listingColumns === 1 || patch.listingColumns === 2) {
       setListingColumnsState(patch.listingColumns);
     }
     cloudSyncManager.scheduleAutoSync();
-    return updated;
+    return next;
   }, []);
 
   const setListingColumns = useCallback(async (cols: 1 | 2) => {
@@ -1848,6 +1867,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 input.fileSize || sig.fileSize,
                 effectiveSha256
               );
+            } else if (input.blob) {
+              await localPdfStorage.savePdfBlobOffline(
+                sig.id,
+                sig.fileName,
+                input.blob,
+                effectiveSha256
+              );
             } else if (input.bytes) {
               await localPdfStorage.savePdfOffline(
                 sig.id,
@@ -1984,31 +2010,84 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
         }
 
-        if (input.bytes) {
-          const extracted = await processUnregisteredPdfWithPythonPipeline({
-            fileName: input.fileName,
-            bytes: input.bytes,
-          });
-          if (extracted.ok && extracted.book) {
-            await localPdfStorage.savePdfOffline(
-              extracted.book.id,
-              extracted.book.fileName,
-              input.bytes,
-              check.sha256
-            );
-            await defaultRepository.registerDynamicPdfBook(
-              extracted.book,
-              extracted.entities,
-              extracted.book.fileName,
-              check.sha256
-            );
-            setVersionTick((v) => v + 1);
-            cloudSyncManager.scheduleAutoSync();
-            return {
-              ok: true,
-              message: `Suplemento "${extracted.book.title}" extraído e integrado com sucesso!`,
-              bookId: extracted.book.id,
-            };
+        if (input.bytes || input.fileUri) {
+          if (input.bytes) {
+            const extracted = await processUnregisteredPdfWithPythonPipeline({
+              fileName: input.fileName,
+              bytes: input.bytes,
+            });
+            if (extracted.ok && extracted.book) {
+              await localPdfStorage.savePdfOffline(
+                extracted.book.id,
+                extracted.book.fileName,
+                input.bytes,
+                check.sha256
+              );
+              await defaultRepository.registerDynamicPdfBook(
+                extracted.book,
+                extracted.entities,
+                extracted.book.fileName,
+                check.sha256
+              );
+              setVersionTick((v) => v + 1);
+              cloudSyncManager.scheduleAutoSync();
+              return {
+                ok: true,
+                message: `Suplemento "${extracted.book.title}" extraído e integrado com sucesso!`,
+                bookId: extracted.book.id,
+              };
+            }
+          } else if (input.fileUri) {
+            const { buildPdfPossessionProof } = await import('../services/pdf/CuratedBookPackService');
+            const proofCheck = await buildPdfPossessionProof({
+              bookId: 'custom_probe',
+              fileName: input.fileName,
+              fileUri: input.fileUri,
+              fileSize: input.fileSize,
+              pageCount: check.detectedPageCount || 1,
+            });
+            const isPdf = proofCheck.ok;
+            if (isPdf) {
+              const slug = input.fileName
+                .replace(/\.pdf$/i, '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '_')
+                .replace(/^_+|_+$/g, '') || `custom_${Date.now()}`;
+              const bookId = `custom_${slug}`;
+              const title = input.fileName.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+              await localPdfStorage.savePdfOfflineFromUri(
+                bookId,
+                input.fileName,
+                input.fileUri,
+                input.fileSize || 1,
+                check.sha256
+              );
+              await defaultRepository.registerDynamicPdfBook(
+                {
+                  id: bookId,
+                  title,
+                  fileName: input.fileName,
+                  pageCount: check.detectedPageCount || 1,
+                  toc: [],
+                  pages: [{ pageNumber: 1, section: title, text: title }],
+                  isUnlocked: true,
+                  isCustomBook: true,
+                  unlockMethod: 'custom_py',
+                },
+                [],
+                input.fileName,
+                check.sha256
+              );
+              setVersionTick((v) => v + 1);
+              cloudSyncManager.scheduleAutoSync();
+              return {
+                ok: true,
+                message: `PDF personalizado "${title}" importado com sucesso!`,
+                bookId,
+              };
+            }
           }
         }
 
@@ -2304,6 +2383,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await removePdfFilesFromCacheAndStorage(bookId, fileName);
 
         if (isDynamic) {
+          await pageAnnotationsService.clearAllBookAnnotations(bookId);
           await defaultRepository.deleteDynamicPdfBook(bookId);
           await defaultRepository.markDynamicBookDeleted(bookId);
           setVersionTick((v) => v + 1);

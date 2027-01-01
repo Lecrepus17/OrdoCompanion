@@ -349,8 +349,8 @@ describe('Impressão e Renderização de Ficha (sheetPrinter.ts)', () => {
       const resolved = resolveSheetPrintSkillsAndStats(charFullBonuses);
       // Defesa Outros: Policial (+2) + Reflexos Defensivos (+2) + Esp. Prot. Leve (+2) + Maldição Defesa (+5) = 11
       assert.strictEqual(resolved.effectiveDefenseOther, 11);
-      // Defesa Total: 10 + AGI (3) + Equip (2) + Outros (11) = 26
-      assert.strictEqual(resolved.totalDef, 26);
+      // Defesa Total: 10 + AGI (3) + Equip (5 de Proteção Leve equipada) + Outros (11) = 29
+      assert.strictEqual(resolved.totalDef, 29);
 
       // Vitais: PV 30 + Vitalidade 15 = 45; PE 12 (base) + Vontade Inabalável 2 + Esforço Adicional 5 = 19; SAN 16 + custom SAN 5 = 21
       assert.strictEqual(resolved.effectivePvMax, 45);

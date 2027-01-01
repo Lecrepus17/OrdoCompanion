@@ -330,10 +330,10 @@ test('Sistema de Geração de Imagem Estilizada do Compêndio', async (t) => {
       const theme = resolveRecordTheme(ritual as CompendiumEntity);
       const rawSvg = generateCardSvg(data, theme, { width: 1080, height: 1350 });
 
-      // Sem Buffer no ambiente Web/JS puro
+      // Sem Buffer/rasterização PNG no ambiente JS puro: entrega SVG legítimo (nunca XML corrompido em .png)
       const webFile = await generateLocalCardFile(data, theme, rawSvg, 'png', 1080, 1350);
-      assert.equal(webFile.mimeType, 'image/png');
-      assert.ok(webFile.fileName.endsWith('.png'));
+      assert.equal(webFile.mimeType, 'image/svg+xml');
+      assert.ok(webFile.fileName.endsWith('.svg'));
 
       // No Android com PNG capturado via react-native-view-shot
       setMobilePlatform('android');

@@ -405,14 +405,15 @@ async function discordApiRequest(endpoint, token, options = {}) {
   return res.json();
 }
 
-async function fetchMessagesFromChannel(channelId, token, limit = 50) {
+async function fetchMessagesFromChannel(channelId, token, limit = 50, afterMessageId = null) {
   const channel = await discordApiRequest(`/channels/${channelId}`, token);
   const channelLabel = channel?.name ? `#${channel.name}` : `#${channelId}`;
   const isForumChannel = channel?.type === 15 || channel?.type === 16;
 
   if (!isForumChannel) {
+    const afterQuery = afterMessageId ? `&after=${encodeURIComponent(String(afterMessageId))}` : '';
     const messages = await discordApiRequest(
-      `/channels/${channelId}/messages?limit=${Math.min(Math.max(limit, 1), 100)}`,
+      `/channels/${channelId}/messages?limit=${Math.min(Math.max(limit, 1), 100)}${afterQuery}`,
       token
     );
     return {
@@ -454,17 +455,22 @@ async function fetchMessagesFromChannel(channelId, token, limit = 50) {
   const messages = [];
   for (const thread of uniqueThreads.slice(0, limit)) {
     try {
-      const threadMsgs = await discordApiRequest(`/channels/${thread.id}/messages?limit=10`, token);
-      if (Array.isArray(threadMsgs) && threadMsgs.length > 0) {
-        // Pega a mensagem inicial do tópico (a mais antiga entre as retornadas ou pelo id igual ao do thread)
-        const starter =
-          threadMsgs.find((m) => String(m.id) === String(thread.id)) ||
-          threadMsgs[threadMsgs.length - 1];
-        if (starter) {
-          starter._threadTitle = thread.name;
-          starter.channel_id = thread.id;
-          messages.push(starter);
+      // Busca diretamente o post inicial do tópico (ID === thread.id) para não perder em threads com >10 respostas
+      let starter = null;
+      try {
+        starter = await discordApiRequest(`/channels/${thread.id}/messages/${thread.id}`, token);
+      } catch {
+        const threadMsgs = await discordApiRequest(`/channels/${thread.id}/messages?limit=10`, token);
+        if (Array.isArray(threadMsgs) && threadMsgs.length > 0) {
+          starter =
+            threadMsgs.find((m) => String(m.id) === String(thread.id)) ||
+            threadMsgs[threadMsgs.length - 1];
         }
+      }
+      if (starter) {
+        starter._threadTitle = thread.name;
+        starter.channel_id = thread.id;
+        messages.push(starter);
       }
     } catch {}
   }

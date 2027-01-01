@@ -258,6 +258,12 @@ export class TensionSoundEngine {
         gain.gain.setValueAtTime(Math.max(0.001, this.volume * 0.45), now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
         osc.connect(gain);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            gain.disconnect();
+          } catch {}
+        };
         osc.start(now);
         osc.stop(now + 1.45);
       } else {
@@ -269,6 +275,12 @@ export class TensionSoundEngine {
         gain.gain.setValueAtTime(Math.max(0.001, this.volume * 0.28), now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
         osc.connect(gain);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            gain.disconnect();
+          } catch {}
+        };
         osc.start(now);
         osc.stop(now + 0.58);
       }
@@ -306,6 +318,7 @@ export class TensionSoundEngine {
             try {
               source.stop();
               source.disconnect();
+              filter.disconnect();
               masterGain.disconnect();
             } catch {}
           },
@@ -327,7 +340,13 @@ export class TensionSoundEngine {
             g.gain.setValueAtTime(Math.max(0.001, this.volume * 0.55), now);
             g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
             osc.connect(g);
-            g.connect(ctx.destination);
+            g.connect(masterGain);
+            osc.onended = () => {
+              try {
+                osc.disconnect();
+                g.disconnect();
+              } catch {}
+            };
             osc.start(now);
             osc.stop(now + 0.24);
           } catch {}
@@ -392,11 +411,28 @@ export class TensionSoundEngine {
         input.style.display = 'none';
 
         let settled = false;
+        let focusCleanupTimer: any = null;
+        const onWindowFocus = () => {
+          focusCleanupTimer = setTimeout(() => {
+            if (!settled && (!input.files || input.files.length === 0)) {
+              finish({ ok: false });
+            }
+          }, 400);
+        };
         const cleanup = () => {
+          if (focusCleanupTimer) clearTimeout(focusCleanupTimer);
+          if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            try {
+              window.removeEventListener('focus', onWindowFocus);
+            } catch {}
+          }
           try {
             if (input.parentNode) input.parentNode.removeChild(input);
           } catch {}
         };
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('focus', onWindowFocus, { once: true });
+        }
         const finish = (res: { ok: boolean; track?: LocalAudioTrack; reason?: string }) => {
           if (settled) return;
           settled = true;

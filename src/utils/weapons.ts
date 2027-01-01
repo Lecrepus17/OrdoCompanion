@@ -861,6 +861,16 @@ export function formatCritical(threat: number, mult: number): string {
   return `${threat}/x${mult}`;
 }
 
+export function addExtraDamageDice(damageStr: string, extraDice: number): string {
+  if (!damageStr || extraDice <= 0) return damageStr;
+  const match = damageStr.trim().match(/^(\d*)d(\d+)(.*)$/i);
+  if (!match) return damageStr;
+  const count = match[1] ? parseInt(match[1], 10) : 1;
+  const faces = match[2];
+  const rest = match[3] || '';
+  return `${Math.max(1, count) + extraDice}d${faces}${rest}`;
+}
+
 export function stepUpDamage(damageStr: string, steps: number): string {
   if (!damageStr || steps <= 0) return damageStr;
 
@@ -1068,15 +1078,26 @@ export function calculateWeaponStats(
   const finalCritical = formatCritical(finalThreat, finalMult);
 
   // --- DANO ---
-  // Afetado por mods de arma (Calibre Grosso, Cruel) e balas (Explosiva: +2d6)
+  // Afetado por mods de arma (Calibre Grosso: +1 dado do mesmo tipo, Cruel: +2 dano) e balas (Explosiva: +2d6)
+  let calibreGrossoDiceTotal = 0;
   let damageStepTotal = 0;
   let damageBonusTotal = 0;
   let extraDamageDiceText = '';
 
   for (const m of chosenDefs) {
-    if (m.damageStepIncrease) damageStepTotal += m.damageStepIncrease;
-    if (m.damageBonus) damageBonusTotal += m.damageBonus;
     const key = m.shortId || m.id;
+    const isCalibreGrosso =
+      key === 'calibre_grosso' ||
+      m.id === 'item__livro_base__calibre_grosso' ||
+      (m.name || '').toLowerCase().includes('calibre grosso');
+    if (m.damageStepIncrease) {
+      if (isCalibreGrosso) {
+        calibreGrossoDiceTotal += m.damageStepIncrease;
+      } else {
+        damageStepTotal += m.damageStepIncrease;
+      }
+    }
+    if (m.damageBonus) damageBonusTotal += m.damageBonus;
     if (key === 'maldicao_hemofagica') extraDamageDiceText += ' + 1d6 Sangue';
     if (key === 'maldicao_lancinante' || m.id === 'item__livro_base__lancinante') extraDamageDiceText += ' + 1d8 Sangue';
     if (key === 'maldicao_erosiva' || m.id === 'item__livro_base__erosiva') extraDamageDiceText += ' + 1d8 Morte';
@@ -1084,7 +1105,13 @@ export function calculateWeaponStats(
     if (key === 'municao_explosiva' || m.id === 'item__livro_base__explosiva') extraDamageDiceText += ' + 2d6';
   }
 
-  let finalDamage = stepUpDamage(base.damage, damageStepTotal);
+  let finalDamage = base.damage;
+  if (calibreGrossoDiceTotal > 0) {
+    finalDamage = addExtraDamageDice(finalDamage, calibreGrossoDiceTotal);
+  }
+  if (damageStepTotal > 0) {
+    finalDamage = stepUpDamage(finalDamage, damageStepTotal);
+  }
   if (damageBonusTotal > 0) {
     const flatMatch = finalDamage.trim().match(/^(\d+d\d+)\s*([+-]\s*\d+)$/i);
     const compoundMatch = !flatMatch ? finalDamage.trim().match(/^(\d+d\d+)(\s*\+\s*.+)$/i) : null;

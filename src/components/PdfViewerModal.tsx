@@ -172,7 +172,21 @@ function ensurePdfJsLoaded(): Promise<any> {
         return win.pdfjsLib;
       }
     } catch {
-      // Fallback automático para CDN oficial caso o middleware local não esteja servindo /pdfjs/
+      // Tenta bundle ESM local (.mjs) gerado de pdfjs-dist v6+
+    }
+
+    try {
+      const mjsUrl = '/pdfjs/pdf.min.mjs';
+      const mod: any = await Function('u', 'return import(u)')(mjsUrl);
+      if (mod && typeof mod.getDocument === 'function') {
+        if (mod.GlobalWorkerOptions) {
+          mod.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
+        }
+        win.pdfjsLib = mod;
+        return mod;
+      }
+    } catch {
+      // Fallback automático para CDN oficial caso não haja artefato local
     }
 
     try {
@@ -937,24 +951,10 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
 
     if (fileUri && Platform.OS !== 'web') {
       try {
-        let shareUri = fileUri;
-        // No Android, converte file:// para content:// via FileSystem para evitar FileUriExposedException
-        if (
-          Platform.OS === 'android' &&
-          shareUri.startsWith('file://') &&
-          typeof (FileSystem as any)?.getContentUriAsync === 'function'
-        ) {
-          try {
-            shareUri = await (FileSystem as any).getContentUriAsync(shareUri);
-          } catch (contentUriError) {
-            console.warn('[PdfViewerModal] getContentUriAsync falhou, usando fileUri:', contentUriError);
-            shareUri = fileUri;
-          }
-        }
-
+        // expo-sharing no Android exige URI file:// (ele converte internamente via FileProvider)
         const canShare = await Sharing.isAvailableAsync().catch(() => false);
         if (canShare) {
-          await Sharing.shareAsync(shareUri, {
+          await Sharing.shareAsync(fileUri, {
             mimeType: 'application/pdf',
             dialogTitle: `Abrir ${book.title}`,
             UTI: 'com.adobe.pdf',
@@ -962,9 +962,24 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
           return;
         }
 
-        const canOpen = await Linking.canOpenURL(shareUri).catch(() => false);
+        // Apenas para Linking.openURL no Android convertemos para content://
+        let openUri = fileUri;
+        if (
+          Platform.OS === 'android' &&
+          openUri.startsWith('file://') &&
+          typeof (FileSystem as any)?.getContentUriAsync === 'function'
+        ) {
+          try {
+            openUri = await (FileSystem as any).getContentUriAsync(openUri);
+          } catch (contentUriError) {
+            console.warn('[PdfViewerModal] getContentUriAsync falhou, usando fileUri:', contentUriError);
+            openUri = fileUri;
+          }
+        }
+
+        const canOpen = await Linking.canOpenURL(openUri).catch(() => false);
         if (canOpen) {
-          await Linking.openURL(shareUri);
+          await Linking.openURL(openUri);
           return;
         }
       } catch (shareErr) {
@@ -1581,8 +1596,8 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
           } catch {}
         }
 
-        const targetW = Math.min(screenWidth - 28, 920);
-        const baseScale = (targetW / (baseViewport.width || targetW)) * zoom;
+        // Usa exatamente basePageWidth para alinhar 1:1 com PageAnnotationOverlay em qualquer resolução/zoom
+        const baseScale = basePageWidth / (baseViewport.width || basePageWidth);
         const dpr = Math.min((typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1, 2);
         const viewport = page.getViewport({ scale: baseScale * dpr });
         const pixelW = Math.max(1, Math.floor(viewport.width));
@@ -2408,6 +2423,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
               contentContainerStyle={styles.pageScrollContent}
               maximumZoomScale={3.0}
               minimumZoomScale={0.5}
+              scrollEnabled={!isAnnotationModeActive}
               showsVerticalScrollIndicator
               showsHorizontalScrollIndicator
             >
@@ -2462,6 +2478,8 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                     ref: canvasRef,
                     style: {
                       display: canvasReady ? 'block' : 'none',
+                      width: basePageWidth,
+                      height: 'auto',
                       maxWidth: '100%',
                       borderRadius: 6,
                     },

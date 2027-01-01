@@ -102,21 +102,34 @@ export function searchGlobalQuickItems(params: {
     }));
   results.push(...camps);
 
-  // 4. Compêndio (somente quando há busca digitada para evitar lista gigante)
+  // 4. Compêndio (multi-token com ranking por relevância: exato > prefixo > título > resumo)
   if (q.length >= 1) {
-    const ents = (params.entities || [])
-      .filter((e) =>
-        normalizeSearchText(`${e.name} ${e.subCategory} ${e.element} ${e.summary}`).includes(q)
-      )
-      .slice(0, 8)
-      .map<QuickSearchResultItem>((e) => ({
-        id: `ent_${e.id}`,
-        kind: 'entity',
-        title: e.name,
-        subtitle: `${e.subCategory || e.category} • ${e.bookTitle}${e.pageNumber ? ` p. ${e.pageNumber}` : ''}`,
-        icon: 'book-outline',
-        entityId: e.id,
-      }));
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const scoredEnts: Array<{ ent: CompendiumEntity; score: number }> = [];
+    for (const e of params.entities || []) {
+      const nameNorm = normalizeSearchText(e.name);
+      const fullNorm = normalizeSearchText(
+        `${e.name} ${e.subCategory} ${e.element} ${e.summary}`
+      );
+      if (!tokens.every((t) => fullNorm.includes(t))) continue;
+      let score = 0;
+      if (nameNorm === q) score += 100;
+      else if (nameNorm.startsWith(q)) score += 60;
+      else if (nameNorm.includes(q)) score += 35;
+      for (const t of tokens) {
+        if (nameNorm.includes(t)) score += 15;
+      }
+      scoredEnts.push({ ent: e, score });
+    }
+    scoredEnts.sort((a, b) => b.score - a.score || a.ent.name.localeCompare(b.ent.name, 'pt-BR'));
+    const ents = scoredEnts.slice(0, 8).map<QuickSearchResultItem>(({ ent: e }) => ({
+      id: `ent_${e.id}`,
+      kind: 'entity',
+      title: e.name,
+      subtitle: `${e.subCategory || e.category} • ${e.bookTitle}${e.pageNumber ? ` p. ${e.pageNumber}` : ''}`,
+      icon: 'book-outline',
+      entityId: e.id,
+    }));
     results.push(...ents);
   }
 

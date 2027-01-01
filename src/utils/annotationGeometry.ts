@@ -89,23 +89,26 @@ export function generateSvgPath(
 export function isPointNearStroke(
   touchPoint: AnnotationPoint,
   stroke: AnnotationStroke,
-  toleranceNormalized = 0.02
+  toleranceNormalized = 0.02,
+  aspectRatio = 1
 ): boolean {
   if (!stroke.points || stroke.points.length === 0) return false;
 
+  const scaleX = aspectRatio > 0 && Number.isFinite(aspectRatio) ? aspectRatio : 1;
+  const scaledTouch = { x: touchPoint.x * scaleX, y: touchPoint.y };
   const tolSq = toleranceNormalized * toleranceNormalized;
 
   for (let i = 0; i < stroke.points.length; i++) {
-    const pt = stroke.points[i];
-    const dx = pt.x - touchPoint.x;
-    const dy = pt.y - touchPoint.y;
+    const pt = { x: stroke.points[i].x * scaleX, y: stroke.points[i].y };
+    const dx = pt.x - scaledTouch.x;
+    const dy = pt.y - scaledTouch.y;
     if (dx * dx + dy * dy <= tolSq) {
       return true;
     }
 
     if (i < stroke.points.length - 1) {
-      const nextPt = stroke.points[i + 1];
-      const distSq = distToSegmentSquared(touchPoint, pt, nextPt);
+      const nextPt = { x: stroke.points[i + 1].x * scaleX, y: stroke.points[i + 1].y };
+      const distSq = distToSegmentSquared(scaledTouch, pt, nextPt);
       if (distSq <= tolSq) {
         return true;
       }

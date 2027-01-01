@@ -565,12 +565,19 @@ function publishGitHubReleaseApi(version, releaseBody) {
 
     if (!flags.has('--no-push')) {
       console.log(`⏳ [Git] Enviando branch main e tag v${cleanVersion} para o GitHub...`);
-      const pushRes = spawnSync(
-        'git',
-        ['push', 'origin', 'main', `refs/tags/v${cleanVersion}`, '--force'],
-        { cwd: rootDir, stdio: 'inherit' }
-      );
-      if (pushRes.status === 0) {
+      // Nunca usa --force na branch main; apenas a tag pode ser atualizada com +ref
+      const pushBranchRes = spawnSync('git', ['push', 'origin', 'main'], {
+        cwd: rootDir,
+        stdio: 'inherit',
+      });
+      const pushTagRes =
+        pushBranchRes.status === 0
+          ? spawnSync('git', ['push', 'origin', `+refs/tags/v${cleanVersion}`], {
+              cwd: rootDir,
+              stdio: 'inherit',
+            })
+          : pushBranchRes;
+      if (pushBranchRes.status === 0 && pushTagRes.status === 0) {
         pushSucceeded = true;
         console.log(`✔ [Git] Push de main e tag v${cleanVersion} concluído com sucesso!`);
       } else {
@@ -605,7 +612,12 @@ function publishGitHubReleaseApi(version, releaseBody) {
   }
 
   if (flags.has('--open') && process.platform === 'win32') {
-    spawnSync('cmd', ['/c', 'start', '', githubNewReleaseUrl], { stdio: 'ignore' });
+    const escapedUrl = githubNewReleaseUrl.replace(/'/g, "''");
+    spawnSync(
+      'powershell',
+      ['-NoProfile', '-Command', `Start-Process '${escapedUrl}'`],
+      { stdio: 'ignore' }
+    );
     console.log(`✔ [Browser] Página de criação de Release aberta no navegador com título, tag e notas já preenchidos!`);
   }
 

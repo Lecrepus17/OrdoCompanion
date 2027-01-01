@@ -441,6 +441,58 @@ describe('Motor de Modificadores Dinâmicos de Dano e Crítico (Regras Canônica
     assert.equal(res.formattedCritical, '17/x4'); // 19/x3 -> +2 margem de ameaça (Máquina de Matar) +1x mult (Destruidor)
     assert.equal(res.normalFormula, '3d10'); // 2d10 + 1d10 Máquina de Matar
     assert.equal(res.criticalFormula, '12d10'); // 3d10 * 4
+
+    // Ataque desarmado nunca recebe Máquina de Matar
+    const desarmado = makeAttack({
+      name: 'Soco',
+      damage: '1d3',
+      critical: '20/x2',
+      range: 'Corpo a corpo',
+      skillName: 'Luta',
+      special: 'Desarmado',
+    });
+    const resUnarmed = resolveAgentAttackDamage({
+      attack: desarmado,
+      character: aniquilador99,
+    });
+    assert.equal(resUnarmed.normalFormula, '1d3+2');
+    assert.equal(resUnarmed.formattedCritical, '20/x2');
+
+    // Quando há arma marcada como A Favorita, somente ela recebe Máquina de Matar
+    const aniquiladorComFav = makeCharacter({
+      ...aniquilador99,
+      inventory: [
+        {
+          id: 'inv_fav',
+          name: 'Fuzil de Precisão',
+          category: 'I',
+          spaces: 2,
+          equipped: true,
+          customWeaponId: 'wpn_fav',
+          categoryReductionTag: 'aniquilador_favorita',
+        },
+      ],
+    });
+    const resFav = resolveAgentAttackDamage({
+      attack: { ...fuzil, customWeaponId: 'wpn_fav' },
+      character: aniquiladorComFav,
+    });
+    assert.equal(resFav.normalFormula, '3d10');
+    assert.equal(resFav.formattedCritical, '17/x3');
+
+    const secundaria = makeAttack({
+      name: 'Pistola Secundária',
+      damage: '1d12',
+      critical: '18/x2',
+      range: 'Curto',
+      skillName: 'Pontaria',
+    });
+    const resSec = resolveAgentAttackDamage({
+      attack: secundaria,
+      character: aniquiladorComFav,
+    });
+    assert.equal(resSec.normalFormula, '1d12');
+    assert.equal(resSec.formattedCritical, '18/x2');
   });
 
   it('13. Buffs externos em combate: Ódio Incontrolável, Chamas do Caos, Amaldiçoar Arma e Rajada', () => {

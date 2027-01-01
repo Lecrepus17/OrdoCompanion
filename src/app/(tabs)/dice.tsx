@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
+  BackHandler,
   Modal,
   Platform,
   ScrollView,
@@ -16,7 +16,8 @@ import { useApp } from '../../context/AppContext';
 import { ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
 import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import { TrainingDegree } from '../../types/compendium';
-import { confirmAction } from '../../utils/alert';
+import { confirmAction, showAlert } from '../../utils/alert';
+import { useWebEscapeClose } from '../../utils/webKeyboardShortcuts';
 import {
   DEFAULT_QUICK_FORMULAS,
   loadQuickFormulas,
@@ -53,12 +54,23 @@ export default function DiceScreen() {
     loadQuickFormulas().then(setQuickFormulas);
   }, []);
 
+  useWebEscapeClose(showAddFormulaModal, () => setShowAddFormulaModal(false));
+
+  useEffect(() => {
+    if (!showAddFormulaModal || Platform.OS === 'web') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setShowAddFormulaModal(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [showAddFormulaModal]);
+
   const handleAddFormula = async () => {
     const trimmed = newFormulaInput.trim();
     if (!trimmed) return;
     const res = await addCustomFormula(trimmed);
     if (!res.success) {
-      Alert.alert('Fórmula Inválida', res.error || 'Verifique o formato da fórmula.');
+      showAlert('Fórmula Inválida', res.error || 'Verifique o formato da fórmula.');
       return;
     }
     setQuickFormulas(res.formulas);
@@ -68,7 +80,7 @@ export default function DiceScreen() {
 
   const handleRemoveFormula = (formula: string) => {
     if (DEFAULT_QUICK_FORMULAS.includes(formula)) {
-      Alert.alert('Fórmula Padrão', 'Fórmulas padrão do sistema não podem ser removidas.');
+      showAlert('Fórmula Padrão', 'Fórmulas padrão do sistema não podem ser removidas.');
       return;
     }
     confirmAction({

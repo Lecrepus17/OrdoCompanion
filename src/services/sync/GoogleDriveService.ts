@@ -140,6 +140,21 @@ export class GoogleDriveService {
     return DEFAULT_OAUTH_BROKER_URL;
   }
 
+  private async ensureBrokerAvailability(): Promise<boolean> {
+    if (Platform.OS !== 'web' || this.hasCustomClientId()) return false;
+    if (this.brokerAvailableCache !== null) return this.brokerAvailableCache;
+    try {
+      const res = await fetch(this.getBrokerUrl(), { method: 'GET' });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (data && typeof data.configured === 'boolean') {
+        this.brokerAvailableCache = data.configured;
+        return data.configured;
+      }
+    } catch {}
+    return false;
+  }
+
   private probeBrokerAvailability(): void {
     if (Platform.OS !== 'web' || this.hasCustomClientId()) return;
     if (this.brokerAvailableCache !== null) return;
@@ -149,15 +164,7 @@ export class GoogleDriveService {
       }
     )?.google?.accounts?.oauth2?.initCodeClient;
     if (typeof initCodeClient !== 'function') return;
-
-    fetch(this.getBrokerUrl(), { method: 'GET' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && typeof data.configured === 'boolean') {
-          this.brokerAvailableCache = data.configured;
-        }
-      })
-      .catch(() => {});
+    void this.ensureBrokerAvailability();
   }
 
   /**
@@ -455,6 +462,20 @@ export class GoogleDriveService {
       const clientSecret = this.getClientSecret();
 
       // No Web com broker server-side ativo, prefere Authorization Code flow para obter refresh_token duradouro
+      if (isWeb && !clientSecret && !this.hasCustomClientId()) {
+        if (this.brokerAvailableCache === null) {
+          const hasGisCode = Boolean(
+            (
+              globalThis as unknown as {
+                google?: { accounts?: { oauth2?: { initCodeClient?: unknown } } };
+              }
+            )?.google?.accounts?.oauth2?.initCodeClient
+          );
+          if (hasGisCode) {
+            await this.ensureBrokerAvailability();
+          }
+        }
+      }
       if (isWeb && !clientSecret && !this.hasCustomClientId() && this.brokerAvailableCache === true) {
         const brokerResult = await this.tryWebBrokerCodeSignIn(clientId, prevEmail);
         if (brokerResult !== null) {
@@ -849,18 +870,20 @@ export class GoogleDriveService {
     try {
       if (currentAccessToken) {
         try {
-          await fetch(
-            `${GOOGLE_DISCOVERY.revocationEndpoint}?token=${currentAccessToken}`,
-            { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
-          );
+          await fetch(GOOGLE_DISCOVERY.revocationEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `token=${encodeURIComponent(currentAccessToken)}`,
+          });
         } catch {}
       }
       if (currentRefreshToken) {
         try {
-          await fetch(
-            `${GOOGLE_DISCOVERY.revocationEndpoint}?token=${currentRefreshToken}`,
-            { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
-          );
+          await fetch(GOOGLE_DISCOVERY.revocationEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `token=${encodeURIComponent(currentRefreshToken)}`,
+          });
         } catch {}
       }
       if (currentSessionHandle) {
@@ -911,13 +934,21 @@ export class GoogleDriveService {
     }
 
     if (res.status === 401) {
+      this.sessionHandle = undefined;
       this.authState = {
         ...this.authState,
         isAuthenticated: false,
         accessToken: undefined,
+        refreshToken: undefined,
+        expiresAt: undefined,
         error: 'Sessão expirada. Por favor, conecte o Google Drive novamente.',
       };
-      await this.persistAuthState();
+      await Promise.all([
+        this.persistAuthState(),
+        deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_ACCESS_TOKEN),
+        deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_REFRESH_TOKEN),
+        deleteSecureItem(SECURE_STORAGE_KEYS.GOOGLE_SESSION_HANDLE),
+      ]);
       this.notifyAuthStateListeners();
     }
 
@@ -1315,7 +1346,7 @@ export class GoogleDriveService {
       return null;
     }
 
-    const effectivePrompt = prevEmail ? '' : 'consent';
+    const effectivePrompt = prevEmail && this.sessionHandle ? '' : 'consent';
     const codeResp = await new Promise<{
       status: 'success' | 'cancel' | 'error';
       code?: string;

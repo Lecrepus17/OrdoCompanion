@@ -28,8 +28,8 @@ export const GITHUB_RELEASES_LATEST_URL =
  *  - 0 se v1 == v2
  */
 export function compareSemVer(v1: string, v2: string): number {
-  const clean1 = (v1 || '').trim().replace(/^v/i, '');
-  const clean2 = (v2 || '').trim().replace(/^v/i, '');
+  const clean1 = (v1 || '').trim().replace(/^v/i, '').split('+')[0];
+  const clean2 = (v2 || '').trim().replace(/^v/i, '').split('+')[0];
 
   const dashIdx1 = clean1.indexOf('-');
   const dashIdx2 = clean2.indexOf('-');
@@ -50,8 +50,11 @@ export function compareSemVer(v1: string, v2: string): number {
     if (num1 < num2) return -1;
   }
 
+  // SemVer 2.0.0 §11.3: versão estável tem precedência sobre pré-release (ex.: 1.9.0 > 1.9.0-beta.3)
+  if (!pre1 && pre2) return 1;
+  if (pre1 && !pre2) return -1;
+
   // Compara sufixos de pré-lançamento quando ambos existem (ex: beta.2 > beta.1, rc.1 > beta.9)
-  // Mantém 0 quando apenas um lado tem sufixo para preservar compatibilidade com releases legadas
   if (pre1 && pre2) {
     const preParts1 = pre1.split('.');
     const preParts2 = pre2.split('.');

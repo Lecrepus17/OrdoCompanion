@@ -153,10 +153,10 @@ describe('Sistema de Armas e Modificações (weapons.ts)', () => {
       assert.strictEqual(stats.finalCategory, 'III');
     });
 
-    it('deve aplicar calibre grosso e cruel: sobe passo de dano e adiciona dano flat', () => {
+    it('deve aplicar calibre grosso e cruel: soma +1 dado do mesmo tipo e adiciona dano flat', () => {
       const stats = calculateWeaponStats(baseRifle, ['calibre_grosso', 'cruel']);
-      // 2d10 sobe 1 passo -> 2d12, mais cruel (+2)
-      assert.strictEqual(stats.finalDamage, '2d12+2');
+      // Regra canônica LB p. 58: 2d10 + 1 dado do mesmo tipo -> 3d10, mais cruel (+2)
+      assert.strictEqual(stats.finalDamage, '3d10+2');
       assert.strictEqual(stats.finalCategory, 'IV');
     });
 

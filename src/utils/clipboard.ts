@@ -14,12 +14,47 @@ export async function copyToClipboard(text: string, title?: string): Promise<boo
   try {
     if (Platform.OS === 'web') {
       if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(text);
-        return true;
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          // Segue para fallback execCommand em contextos HTTP LAN ou sem permissão
+        }
+      }
+      if (typeof document !== 'undefined' && document.body && typeof document.createElement === 'function') {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.select();
+        let copied = false;
+        try {
+          copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+        } catch {
+          copied = false;
+        } finally {
+          document.body.removeChild(textarea);
+        }
+        if (copied) return true;
+      }
+    } else {
+      // Tenta expo-clipboard dinamicamente caso esteja instalado no build nativo
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const expoClipboard = require('expo-clipboard');
+        if (expoClipboard && typeof expoClipboard.setStringAsync === 'function') {
+          await expoClipboard.setStringAsync(text);
+          return true;
+        }
+      } catch {
+        // Módulo opcional ausente no runtime; utiliza Share.share nativo abaixo
       }
     }
 
-    // Ambiente móvel nativo (Android APK / iOS) ou fallback quando navigator.clipboard não está disponível
+    // Ambiente móvel nativo (Android APK / iOS) ou fallback quando clipboard não está disponível
     await Share.share({
       message: text,
       title: title || 'Ordo Companion',

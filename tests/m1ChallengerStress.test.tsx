@@ -229,9 +229,9 @@ describe('CHALLENGER M1: Empirical Stress Tests & Robustness Matrix (m1Challenge
       assert.equal(compareSemVer('1.2.3', 'v1.2.3'), 0);
       assert.equal(compareSemVer('V2.0.0', 'v1.9.9'), 1);
 
-      // Espaços e tags com traço
+      // Espaços e tags com traço (SemVer 2.0.0: estável > pré-release)
       assert.equal(compareSemVer('  1.3.0  ', '1.3.0'), 0);
-      assert.equal(compareSemVer('1.3.0-beta.1', '1.3.0'), 0);
+      assert.equal(compareSemVer('1.3.0-beta.1', '1.3.0'), -1);
       assert.equal(compareSemVer('1.3.1-rc.2', '1.3.0'), 1);
 
       // Entradas vazias ou degeneradas (não quebram)

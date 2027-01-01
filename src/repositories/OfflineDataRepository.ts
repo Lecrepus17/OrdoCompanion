@@ -58,6 +58,11 @@ const STORAGE_KEYS = {
   DELETED_CUSTOM_WEAPON_IDS: '@ordem_paranormal:deleted_custom_weapon_ids_v1',
   DELETED_CUSTOM_ITEM_IDS: '@ordem_paranormal:deleted_custom_item_ids_v1',
   DELETED_DYNAMIC_BOOK_IDS: '@ordem_paranormal:deleted_dynamic_book_ids_v1',
+  DELETED_CUSTOM_ENTITY_IDS: '@ordem_paranormal:deleted_custom_entity_ids_v1',
+  REVERTED_EDITED_ENTITY_IDS: '@ordem_paranormal:reverted_edited_entity_ids_v1',
+  DELETED_SAVED_LIST_IDS: '@ordem_paranormal:deleted_saved_list_ids_v1',
+  REMOVED_FAVORITE_IDS: '@ordem_paranormal:removed_favorite_ids_v1',
+  LOCKED_BOOK_IDS: '@ordem_paranormal:locked_book_ids_v1',
 };
 
 export function normalizeText(str: string): string {
@@ -638,6 +643,7 @@ export class OfflineDataRepository implements IDataRepository {
     this.unlockedBooksMap.set(bookId, fullRecord);
     this.invalidateEntityCache();
     await this.persistUnlockedBooks();
+    await this.removeTombstoneIds(STORAGE_KEYS.LOCKED_BOOK_IDS, [bookId]);
     return fullRecord;
   }
 
@@ -658,7 +664,7 @@ export class OfflineDataRepository implements IDataRepository {
         method: existing?.method || method,
         fileName,
         sha256: existing?.sha256,
-        localPdfStored: true,
+        localPdfStored: Boolean(existing?.localPdfStored),
         driveFileId: existing?.driveFileId,
         packVersion: existing?.packVersion || this.getInstalledPackVersion(bid),
         packSource: existing?.packSource,
@@ -678,6 +684,7 @@ export class OfflineDataRepository implements IDataRepository {
   async lockBook(bookId: string): Promise<void> {
     const hadUnlocked = this.unlockedBooksMap.delete(bookId);
     await this.removeCuratedBookPack(bookId);
+    await this.addTombstoneId(STORAGE_KEYS.LOCKED_BOOK_IDS, bookId);
     if (hadUnlocked) {
       this.invalidateEntityCache();
       await this.persistUnlockedBooks();
@@ -913,7 +920,11 @@ export class OfflineDataRepository implements IDataRepository {
     if (core && edited) {
       return { ...core, ...edited, isEdited: true };
     }
-    return core || edited;
+    if (core) return core;
+    if (edited && this.isEntityUnlocked(edited)) {
+      return edited;
+    }
+    return undefined;
   }
 
   hasOriginalSeedVersion(id: string): boolean {
@@ -992,8 +1003,8 @@ export class OfflineDataRepository implements IDataRepository {
         }
       }
 
-      if (hasCircle && ent.category === 'ritual') {
-        if (ent.circle !== filters.circle) return false;
+      if (hasCircle) {
+        if (ent.category !== 'ritual' || ent.circle !== filters.circle) return false;
       }
 
       if (hasExecution) {
@@ -1002,7 +1013,8 @@ export class OfflineDataRepository implements IDataRepository {
         }
       }
 
-      if (hasItemCategory && (ent.category === 'weapon' || ent.category === 'item')) {
+      if (hasItemCategory) {
+        if (ent.category !== 'weapon' && ent.category !== 'item') return false;
         if (ent.itemCategory !== filters.itemCategory) return false;
       }
 
@@ -1028,12 +1040,12 @@ export class OfflineDataRepository implements IDataRepository {
         }
       }
 
-      if (hasMinVd && ent.category === 'creature') {
-        if ((ent.vd ?? 0) < filters.minVd!) return false;
+      if (hasMinVd) {
+        if (ent.category !== 'creature' || (ent.vd ?? 0) < filters.minVd!) return false;
       }
 
-      if (hasMaxVd && ent.category === 'creature') {
-        if ((ent.vd ?? 0) > filters.maxVd!) return false;
+      if (hasMaxVd) {
+        if (ent.category !== 'creature' || (ent.vd ?? 0) > filters.maxVd!) return false;
       }
 
       if (onlyFavorites) {
@@ -1217,6 +1229,7 @@ export class OfflineDataRepository implements IDataRepository {
       this.customEntitiesMap.set(id, updated);
       this.invalidateEntityCache(id);
       await this.persistCustomEntities();
+      await this.removeTombstoneIds(STORAGE_KEYS.DELETED_CUSTOM_ENTITY_IDS, [id]);
       return updated;
     }
 
@@ -1239,7 +1252,37 @@ export class OfflineDataRepository implements IDataRepository {
     this.editedEntitiesMap.set(id, updatedOfficial);
     this.invalidateEntityCache(id);
     await this.persistEditedEntities();
+    await this.removeTombstoneIds(STORAGE_KEYS.REVERTED_EDITED_ENTITY_IDS, [id]);
     return updatedOfficial;
+  }
+
+  private async getTombstoneIds(storageKey: string): Promise<string[]> {
+    try {
+      const raw = await AsyncStorage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private async addTombstoneId(storageKey: string, id: string): Promise<void> {
+    if (!id) return;
+    const existing = await this.getTombstoneIds(storageKey);
+    if (!existing.includes(id)) {
+      existing.push(id);
+      await AsyncStorage.setItem(storageKey, JSON.stringify(existing));
+    }
+  }
+
+  private async removeTombstoneIds(storageKey: string, idsToRemove: string[]): Promise<void> {
+    if (!idsToRemove || idsToRemove.length === 0) return;
+    const removeSet = new Set(idsToRemove);
+    const existing = await this.getTombstoneIds(storageKey);
+    const filtered = existing.filter((id) => !removeSet.has(id));
+    if (filtered.length !== existing.length) {
+      await AsyncStorage.setItem(storageKey, JSON.stringify(filtered));
+    }
   }
 
   async deleteCustomEntity(id: string): Promise<void> {
@@ -1247,6 +1290,7 @@ export class OfflineDataRepository implements IDataRepository {
       this.customEntitiesMap.delete(id);
       this.invalidateEntityCache(id);
       await this.persistCustomEntities();
+      await this.addTombstoneId(STORAGE_KEYS.DELETED_CUSTOM_ENTITY_IDS, id);
     }
   }
 
@@ -1255,6 +1299,7 @@ export class OfflineDataRepository implements IDataRepository {
       this.editedEntitiesMap.delete(id);
       this.invalidateEntityCache(id);
       await this.persistEditedEntities();
+      await this.addTombstoneId(STORAGE_KEYS.REVERTED_EDITED_ENTITY_IDS, id);
     }
     return (
       this.packEntitiesMap.get(id) ||
@@ -1464,8 +1509,10 @@ export class OfflineDataRepository implements IDataRepository {
     const set = new Set(current);
     if (set.has(entityId)) {
       set.delete(entityId);
+      await this.addTombstoneId(STORAGE_KEYS.REMOVED_FAVORITE_IDS, entityId);
     } else {
       set.add(entityId);
+      await this.removeTombstoneIds(STORAGE_KEYS.REMOVED_FAVORITE_IDS, [entityId]);
     }
     const updated = Array.from(set);
     await AsyncStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(updated));
@@ -1482,6 +1529,17 @@ export class OfflineDataRepository implements IDataRepository {
   }
 
   async saveLists(lists: SavedList[]): Promise<void> {
+    const prev = await this.getSavedLists();
+    const nextIds = new Set(lists.map((l) => l.id));
+    for (const old of prev) {
+      if (old?.id && !nextIds.has(old.id)) {
+        await this.addTombstoneId(STORAGE_KEYS.DELETED_SAVED_LIST_IDS, old.id);
+      }
+    }
+    const recreatedIds = lists.map((l) => l.id).filter(Boolean);
+    if (recreatedIds.length > 0) {
+      await this.removeTombstoneIds(STORAGE_KEYS.DELETED_SAVED_LIST_IDS, recreatedIds);
+    }
     await AsyncStorage.setItem(STORAGE_KEYS.SAVED_LISTS, JSON.stringify(lists));
   }
 
@@ -1675,6 +1733,11 @@ export class OfflineDataRepository implements IDataRepository {
       deletedCustomWeaponIds,
       deletedCustomItemIds,
       deletedDynamicBookIds,
+      deletedCustomEntityIds: await this.getTombstoneIds(STORAGE_KEYS.DELETED_CUSTOM_ENTITY_IDS),
+      revertedEditedEntityIds: await this.getTombstoneIds(STORAGE_KEYS.REVERTED_EDITED_ENTITY_IDS),
+      deletedSavedListIds: await this.getTombstoneIds(STORAGE_KEYS.DELETED_SAVED_LIST_IDS),
+      removedFavoriteIds: await this.getTombstoneIds(STORAGE_KEYS.REMOVED_FAVORITE_IDS),
+      lockedBookIds: await this.getTombstoneIds(STORAGE_KEYS.LOCKED_BOOK_IDS),
     };
 
     return JSON.stringify(payload, null, 2);
@@ -1716,11 +1779,26 @@ export class OfflineDataRepository implements IDataRepository {
     }
 
     if (Array.isArray(parsed.dynamicEntities)) {
+      const groupedByBook = new Map<string, CompendiumEntity[]>();
       for (const de of parsed.dynamicEntities) {
         if (de && de.id && (!de.bookId || !deletedDynamicSet.has(de.bookId))) {
           this.dynamicEntitiesMap.set(de.id, de);
+          const bId = de.bookId || 'custom';
+          const list = groupedByBook.get(bId) || [];
+          list.push(de);
+          groupedByBook.set(bId, list);
         }
       }
+      for (const [bId, ents] of groupedByBook.entries()) {
+        registerRuntimePackEntities(bId, ents);
+        this.entityCountByBookMap.set(bId, ents.length);
+        const catCounts: Partial<Record<EntityCategory, number>> = {};
+        for (const e of ents) {
+          catCounts[e.category] = (catCounts[e.category] || 0) + 1;
+        }
+        this.entityCategoryCountsByBookMap.set(bId, catCounts);
+      }
+      this.invalidateEntityCache();
       await this.persistDynamicEntities();
     }
 
@@ -1752,42 +1830,93 @@ export class OfflineDataRepository implements IDataRepository {
 
     if (Array.isArray(parsed.characters)) {
       await this.saveCharacters(parsed.characters);
+      await this.removeTombstoneIds(
+        STORAGE_KEYS.DELETED_CHARACTER_IDS,
+        parsed.characters.map((c: any) => c?.id).filter(Boolean)
+      );
     }
 
     if (Array.isArray(parsed.campaigns)) {
       await this.saveCampaigns(parsed.campaigns);
+      await this.removeTombstoneIds(
+        STORAGE_KEYS.DELETED_CAMPAIGN_IDS,
+        parsed.campaigns.map((c: any) => c?.id).filter(Boolean)
+      );
     }
 
     if (Array.isArray(parsed.customWeapons)) {
       await this.saveCustomWeapons(parsed.customWeapons);
+      await this.removeTombstoneIds(
+        STORAGE_KEYS.DELETED_CUSTOM_WEAPON_IDS,
+        parsed.customWeapons.map((w: any) => w?.id).filter(Boolean)
+      );
     }
 
     if (Array.isArray(parsed.customItems)) {
       await this.saveCustomItems(parsed.customItems);
+      await this.removeTombstoneIds(
+        STORAGE_KEYS.DELETED_CUSTOM_ITEM_IDS,
+        parsed.customItems.map((it: any) => it?.id).filter(Boolean)
+      );
     }
 
     if (Array.isArray(parsed.deletedCharacterIds)) {
       const existing = await this.getDeletedCharacterIds();
-      const union = Array.from(new Set([...existing, ...parsed.deletedCharacterIds]));
+      const restoredIds = new Set(
+        Array.isArray(parsed.characters) ? parsed.characters.map((c: any) => c?.id) : []
+      );
+      const union = Array.from(new Set([...existing, ...parsed.deletedCharacterIds])).filter(
+        (id) => !restoredIds.has(id)
+      );
       await AsyncStorage.setItem(STORAGE_KEYS.DELETED_CHARACTER_IDS, JSON.stringify(union));
     }
 
     if (Array.isArray(parsed.deletedCampaignIds)) {
       const existing = await this.getDeletedCampaignIds();
-      const union = Array.from(new Set([...existing, ...parsed.deletedCampaignIds]));
+      const restoredIds = new Set(
+        Array.isArray(parsed.campaigns) ? parsed.campaigns.map((c: any) => c?.id) : []
+      );
+      const union = Array.from(new Set([...existing, ...parsed.deletedCampaignIds])).filter(
+        (id) => !restoredIds.has(id)
+      );
       await AsyncStorage.setItem(STORAGE_KEYS.DELETED_CAMPAIGN_IDS, JSON.stringify(union));
     }
 
     if (Array.isArray(parsed.deletedCustomWeaponIds)) {
       const existing = await this.getDeletedCustomWeaponIds();
-      const union = Array.from(new Set([...existing, ...parsed.deletedCustomWeaponIds]));
+      const restoredIds = new Set(
+        Array.isArray(parsed.customWeapons) ? parsed.customWeapons.map((w: any) => w?.id) : []
+      );
+      const union = Array.from(new Set([...existing, ...parsed.deletedCustomWeaponIds])).filter(
+        (id) => !restoredIds.has(id)
+      );
       await AsyncStorage.setItem(STORAGE_KEYS.DELETED_CUSTOM_WEAPON_IDS, JSON.stringify(union));
     }
 
     if (Array.isArray(parsed.deletedCustomItemIds)) {
       const existing = await this.getDeletedCustomItemIds();
-      const union = Array.from(new Set([...existing, ...parsed.deletedCustomItemIds]));
+      const restoredIds = new Set(
+        Array.isArray(parsed.customItems) ? parsed.customItems.map((it: any) => it?.id) : []
+      );
+      const union = Array.from(new Set([...existing, ...parsed.deletedCustomItemIds])).filter(
+        (id) => !restoredIds.has(id)
+      );
       await AsyncStorage.setItem(STORAGE_KEYS.DELETED_CUSTOM_ITEM_IDS, JSON.stringify(union));
+    }
+
+    const extraTombstonePairs: Array<[string, unknown]> = [
+      [STORAGE_KEYS.DELETED_CUSTOM_ENTITY_IDS, parsed.deletedCustomEntityIds],
+      [STORAGE_KEYS.REVERTED_EDITED_ENTITY_IDS, parsed.revertedEditedEntityIds],
+      [STORAGE_KEYS.DELETED_SAVED_LIST_IDS, parsed.deletedSavedListIds],
+      [STORAGE_KEYS.REMOVED_FAVORITE_IDS, parsed.removedFavoriteIds],
+      [STORAGE_KEYS.LOCKED_BOOK_IDS, parsed.lockedBookIds],
+    ];
+    for (const [key, list] of extraTombstonePairs) {
+      if (Array.isArray(list)) {
+        const existing = await this.getTombstoneIds(key);
+        const union = Array.from(new Set([...existing, ...list]));
+        await AsyncStorage.setItem(key, JSON.stringify(union));
+      }
     }
 
     if (Array.isArray(parsed.deletedDynamicBookIds) || localDeletedDynamic.length > 0) {

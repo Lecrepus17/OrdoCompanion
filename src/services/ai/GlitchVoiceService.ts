@@ -44,7 +44,9 @@ export function cleanTextForTts(
     const spokenName = meta?.name || String(rawSpeaker || '').replace(/_/g, ' ').trim();
     return spokenName ? `${spokenName}: ` : '';
   });
+  cleaned = cleaned.replace(/\[Entidade:\s*([^\]]+)\]/gi, '$1');
   cleaned = cleaned.replace(/\[(?:Livro|Aba|Regra|Ritual|VD|Origem|Poder|Monstro|Ação|Rolar)[^\]]*\]/gi, '');
+  cleaned = cleaned.replace(/\[[^\]\n]+,\s*P[áa]g\.?\s*\d+[^\]]*\]/gi, '');
   cleaned = cleaned.replace(/\[\/?(?:STATUS|ALERT|SYSTEM|CONTEXT|CODE|FORMULA)[^\]]*\]/gi, '');
 
   // 2. Remove blocos de código markdown (```...```) e código inline (`...`)
@@ -297,6 +299,8 @@ class GlitchVoiceServiceImpl {
     }
   }
 
+  private speakingSessionId = 0;
+
   /**
    * Lê o texto fornecido em voz alta utilizando SpeechSynthesis (TTS).
    */
@@ -306,8 +310,10 @@ class GlitchVoiceServiceImpl {
       return;
     }
 
-    // Cancela qualquer fala anterior
+    // Cancela qualquer fala anterior e invalida callbacks atrasados da sessão anterior
     this.stopSpeaking();
+    const mySessionId = ++this.speakingSessionId;
+    const isStale = () => this.speakingSessionId !== mySessionId;
 
     const preparedText = cleanTextForTts(text, {
       militaryTone: options?.militaryTone,
@@ -338,17 +344,21 @@ class GlitchVoiceServiceImpl {
           rate,
           volume: options?.volume ?? 1.0,
           onStart: () => {
+            if (isStale()) return;
             this.isSpeakingState = true;
           },
           onDone: () => {
+            if (isStale()) return;
             this.isSpeakingState = false;
             options?.onEnd?.();
           },
           onStopped: () => {
+            if (isStale()) return;
             this.isSpeakingState = false;
             options?.onEnd?.();
           },
           onError: (err: any) => {
+            if (isStale()) return;
             this.isSpeakingState = false;
             options?.onError?.(err);
           },
@@ -589,7 +599,8 @@ class GlitchVoiceServiceImpl {
         let finalTranscript = '';
         let interimTranscript = '';
 
-        for (let i = event.resultIndex; i < event.results.length; i++) {
+        // Itera desde 0 para preservar segmentos anteriores em frases longas
+        for (let i = 0; i < event.results.length; i++) {
           const result = event.results[i];
           const transcript = result[0]?.transcript || '';
           if (result.isFinal) {
@@ -599,16 +610,20 @@ class GlitchVoiceServiceImpl {
           }
         }
 
-        const currentText = finalTranscript || interimTranscript;
-        const isFinal = Boolean(finalTranscript);
+        const currentText = `${finalTranscript}${interimTranscript}`.trim();
+        const isFinal =
+          Boolean(finalTranscript) &&
+          event.results.length > 0 &&
+          Boolean(event.results[event.results.length - 1]?.isFinal);
         if (currentText) {
-          callbacks.onResult?.(currentText.trim(), isFinal);
+          callbacks.onResult?.(currentText, isFinal);
         }
       };
 
       recognition.onerror = (event: any) => {
         this.isListeningState = false;
         const errType = event?.error || 'falha desconhecida';
+        if (errType === 'aborted') return;
         callbacks.onError?.(mapSttErrorToPortuguese(errType));
       };
 

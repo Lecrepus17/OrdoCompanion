@@ -32,7 +32,7 @@ describe('Frontend - Tela de Armaria e Arsenal (weapons.tsx)', () => {
     baseAmmoCategory: 'I',
     modifications: ['mod_mira_laser', 'mod_calibre_grosso'],
     element: 'Morte',
-    finalDamage: '2d10',
+    finalDamage: '3d8',
     finalCritical: '17/x3',
     finalRange: 'Médio',
     finalSpaces: 2,
@@ -64,7 +64,7 @@ describe('Frontend - Tela de Armaria e Arsenal (weapons.tsx)', () => {
     // Elemento Morte
     assert.ok(getByText('Morte'));
     // Estatísticas calculadas
-    assert.ok(getByText('2d10')); // Dano aumentado pelo calibre grosso
+    assert.ok(getByText('3d8')); // Dano aumentado pelo calibre grosso (+1d8 canônico)
     assert.ok(getByText('17/x3')); // Crítico melhorado pela mira laser
     // Categoria final
     assert.ok(queryByText(/Cat III/i));

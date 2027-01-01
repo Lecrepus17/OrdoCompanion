@@ -391,32 +391,34 @@ class LocalPdfStorageManager {
         }
       }
 
-      // No navegador, pré-hidrata os objectUrls a partir do IndexedDB para acesso offline instantâneo
-      if (Platform.OS === 'web' && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+      // Boot lazy no navegador: carrega apenas chaves do IndexedDB (0 MB de PDF em RAM no idle)
+      if (Platform.OS === 'web') {
         const db = await this.openIndexedDb();
         if (db) {
           await new Promise<void>((resolve) => {
             try {
               const tx = db.transaction(IDB_STORE, 'readonly');
               const store = tx.objectStore(IDB_STORE);
-              const req = store.getAll();
+              const req =
+                typeof store.getAllKeys === 'function' ? store.getAllKeys() : store.getAll();
               req.onsuccess = () => {
-                const records = req.result;
-                if (Array.isArray(records)) {
-                  for (const rec of records) {
-                    if (rec && rec.bookId && rec.bytes) {
-                      try {
-                        const blob =
-                          rec.bytes instanceof Blob
-                            ? rec.bytes
-                            : new Blob([rec.bytes], { type: 'application/pdf' });
-                        const objectUrl = URL.createObjectURL(blob);
-                        this.memoryCache.set(rec.bookId, {
-                          fileName: rec.fileName || `${rec.bookId}.pdf`,
-                          objectUrl,
-                          storedAt: rec.storedAt || new Date().toISOString(),
-                        });
-                      } catch {}
+                const results = req.result;
+                if (Array.isArray(results)) {
+                  for (const item of results) {
+                    const bookId = typeof item === 'string' ? item : item?.bookId;
+                    if (bookId && !this.metaMap.has(bookId)) {
+                      const fileName =
+                        typeof item === 'object' && item?.fileName
+                          ? item.fileName
+                          : `${bookId}.pdf`;
+                      this.metaMap.set(bookId, {
+                        bookId,
+                        fileName,
+                        size: (typeof item === 'object' && item?.size) || 1,
+                        storedAt:
+                          (typeof item === 'object' && item?.storedAt) ||
+                          new Date().toISOString(),
+                      });
                     }
                   }
                 }
@@ -520,6 +522,75 @@ class LocalPdfStorageManager {
             bytes: blob || bytes,
             sha256,
             size: bytes.length,
+            storedAt,
+          });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    }
+  }
+
+  /**
+   * Salva um Blob/File PDF diretamente no IndexedDB na Web sem alocar arrayBuffer() na RAM.
+   */
+  public async savePdfBlobOffline(
+    bookId: string,
+    fileName: string,
+    blob: Blob,
+    sha256?: string
+  ): Promise<void> {
+    await this.initialize();
+    const storedAt = new Date().toISOString();
+
+    let objectUrl: string | undefined;
+    try {
+      if (
+        Platform.OS === 'web' &&
+        typeof URL !== 'undefined' &&
+        typeof URL.createObjectURL === 'function'
+      ) {
+        objectUrl = URL.createObjectURL(blob);
+      }
+    } catch {}
+
+    const prev = this.memoryCache.get(bookId);
+    if (prev?.objectUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      try {
+        URL.revokeObjectURL(prev.objectUrl);
+      } catch {}
+    }
+
+    this.memoryCache.set(bookId, {
+      fileName,
+      objectUrl,
+      storedAt,
+    });
+
+    this.metaMap.set(bookId, {
+      bookId,
+      fileName,
+      size: blob.size || 1,
+      sha256,
+      storedAt,
+    });
+
+    await this.persistMeta();
+
+    const db = await this.openIndexedDb();
+    if (db) {
+      await new Promise<void>((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          const store = tx.objectStore(IDB_STORE);
+          store.put({
+            bookId,
+            fileName,
+            bytes: blob,
+            sha256,
+            size: blob.size || 1,
             storedAt,
           });
           tx.oncomplete = () => resolve();

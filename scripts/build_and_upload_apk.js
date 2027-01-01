@@ -388,21 +388,34 @@ function httpsRequest(options, body) {
 function downloadFile(url, destPath) {
   return new Promise((resolve, reject) => {
     const file = fs.createWriteStream(destPath);
-    function get(u) {
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      file.close(() => fs.unlink(destPath, () => {}));
+      reject(err);
+    };
+    function get(u, redirectsLeft = 5) {
+      if (redirectsLeft < 0) {
+        return fail(new Error('Falha no download: limite de redirecionamentos excedido.'));
+      }
       const client = u.startsWith('https') ? https : http;
       client.get(u, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          return get(res.headers.location);
+          res.resume();
+          return get(res.headers.location, redirectsLeft - 1);
         }
         if (res.statusCode !== 200) {
-          return reject(new Error(`Falha no download: HTTP ${res.statusCode}`));
+          res.resume();
+          return fail(new Error(`Falha no download: HTTP ${res.statusCode}`));
         }
         res.pipe(file);
-        file.on('finish', () => file.close(resolve));
-      }).on('error', (err) => {
-        fs.unlink(destPath, () => {});
-        reject(err);
-      });
+        file.on('finish', () => {
+          if (settled) return;
+          settled = true;
+          file.close(resolve);
+        });
+      }).on('error', fail);
     }
     get(url);
   });
@@ -573,8 +586,9 @@ function verifyApkSignatureNotDebug(apkPath, javaHome) {
 
   const check = spawnSync(keytoolBin, ['-printcert', '-jarfile', apkPath], { encoding: 'utf8' });
   if (check.error && check.error.code === 'ENOENT') {
-    console.log('⚠️ [Assinatura] keytool não encontrado no PATH/JAVA_HOME; validação de certificado pulada.');
-    return;
+    throw new Error(
+      'ABORTADO (fail-closed): keytool não encontrado no PATH/JAVA_HOME para validar certificado de produção.'
+    );
   }
   const combined = `${check.stdout || ''}\n${check.stderr || ''}`;
   if (check.status !== 0) {
@@ -756,18 +770,30 @@ async function runCloudBuild(options, version, versionTag) {
   console.log(`   👉 Acompanhar no navegador: https://expo.dev/accounts/lecrepus17/projects/ordo-companion/builds/${buildId}`);
 
   console.log(`\n⏳ [EAS] Monitorando o progresso da build no Expo Cloud...`);
+  if (!/^[a-f0-9-]{8,64}$/i.test(String(buildId || ''))) {
+    console.error(`❌ [EAS] ID de build inválido: ${buildId}`);
+    process.exit(1);
+  }
   let finishedBuild = null;
+  let consecutiveFailures = 0;
+  const maxWaitMs = 45 * 60 * 1000;
   const startTime = Date.now();
 
   while (!finishedBuild) {
+    if (Date.now() - startTime > maxWaitMs) {
+      console.error('❌ [EAS] Tempo limite excedido (45 min) monitorando a build no Expo Cloud.');
+      process.exit(1);
+    }
     await sleep(25000);
-    const viewRes = spawnSync('npx', ['eas', 'build:view', buildId, '--json'], {
+    const npxBin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+    const viewRes = spawnSync(npxBin, ['eas', 'build:view', buildId, '--json'], {
       cwd: rootDir,
       encoding: 'utf8',
-      shell: true,
+      shell: false,
     });
 
     if (viewRes.status === 0 && viewRes.stdout) {
+      consecutiveFailures = 0;
       try {
         const rawView = viewRes.stdout.trim();
         const jsonStart = rawView.indexOf('{');
@@ -786,6 +812,12 @@ async function runCloudBuild(options, version, versionTag) {
         }
       } catch {
         // Ignora erros temporários de parse
+      }
+    } else {
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= 8) {
+        console.error('❌ [EAS] Muitas falhas consecutivas ao consultar o status da build.');
+        process.exit(1);
       }
     }
   }

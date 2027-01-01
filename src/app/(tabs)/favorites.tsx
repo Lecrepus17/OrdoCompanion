@@ -19,6 +19,7 @@ import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import { EntityCard } from '../../components/EntityCard';
 import { RitualCardsBatchPrintModal } from '../../components/RitualCardsBatchPrintModal';
 import { confirmAction } from '../../utils/alert';
+import { parseFallbackEntityRef } from '../../utils/pendingPackEntities';
 import { CompendiumEntity } from '../../types/compendium';
 import { DEFAULT_LONG_PRESS_DELAY } from '../../types/recordPreview';
 
@@ -30,6 +31,7 @@ export default function FavoritesAndListsScreen() {
   const bottomInset = Math.max(insets.bottom, 10);
   const {
     entities,
+    catalogBooks,
     favoriteIds,
     savedLists,
     createSavedList,
@@ -59,6 +61,14 @@ export default function FavoritesAndListsScreen() {
     router.push({ pathname: '/entity/[id]', params: { id } });
   }, [router]);
 
+  const entityByIdMap = useMemo(() => {
+    const map = new Map<string, CompendiumEntity>();
+    for (const ent of entities) {
+      map.set(ent.id, ent);
+    }
+    return map;
+  }, [entities]);
+
   const favoriteEntities = useMemo(
     () => entities.filter((e) => favoriteIds.has(e.id)),
     [entities, favoriteIds]
@@ -67,6 +77,11 @@ export default function FavoritesAndListsScreen() {
   const customOrEditedEntities = useMemo(
     () => entities.filter((e) => e.isCustom || e.isEdited),
     [entities]
+  );
+
+  const customOrEditedRitualIds = useMemo(
+    () => customOrEditedEntities.filter((e) => e.category === 'ritual').map((e) => e.id),
+    [customOrEditedEntities]
   );
 
   const renderFavoriteItem = useCallback(
@@ -249,7 +264,7 @@ export default function FavoritesAndListsScreen() {
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   {list.entityIds.some(
-                    (eid) => entities.find((e) => e.id === eid)?.category === 'ritual'
+                    (eid) => entityByIdMap.get(eid)?.category === 'ritual'
                   ) && (
                     <TouchableOpacity
                       style={[
@@ -258,7 +273,7 @@ export default function FavoritesAndListsScreen() {
                       ]}
                       onPress={() => {
                         const ritualIds = list.entityIds.filter(
-                          (eid) => entities.find((e) => e.id === eid)?.category === 'ritual'
+                          (eid) => entityByIdMap.get(eid)?.category === 'ritual'
                         );
                         setBatchPrintConfig({
                           visible: true,
@@ -295,8 +310,25 @@ export default function FavoritesAndListsScreen() {
                 </Text>
               ) : (
                 list.entityIds.map((id) => {
-                  const ent = entities.find((e) => e.id === id);
-                  if (!ent) return null;
+                  const ent = entityByIdMap.get(id);
+                  if (!ent) {
+                    const fallback = parseFallbackEntityRef(id, catalogBooks);
+                    return (
+                      <View
+                        key={id}
+                        style={[styles.listItemRow, { opacity: 0.72 }]}
+                        testID={`saved-list-pending-item-${id}`}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.listItemName}>{fallback.displayName}</Text>
+                          <Text style={styles.listItemMeta}>
+                            {fallback.category} • Pacote pendente ({fallback.bookTitle})
+                          </Text>
+                        </View>
+                        <Ionicons name="cloud-download-outline" size={16} color={colors.textMuted} />
+                      </View>
+                    );
+                  }
                   return (
                     <TouchableOpacity
                       key={id}
@@ -340,28 +372,27 @@ export default function FavoritesAndListsScreen() {
               {customOrEditedEntities.length} {customOrEditedEntities.length === 1 ? 'registro' : 'registros'}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <TouchableOpacity
-                style={[
-                  styles.columnsToggleBtn,
-                  { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-                ]}
-                onPress={() => {
-                  const customRitualIds = customOrEditedEntities
-                    .filter((e) => e.category === 'ritual')
-                    .map((e) => e.id);
-                  setBatchPrintConfig({
-                    visible: true,
-                    initialIds: customRitualIds,
-                    contextTitle: 'Meus Rituais (Homebrew / Editados)',
-                  });
-                }}
-                testID="btn-homebrew-print-ritual-cards"
-              >
-                <Ionicons name="print-outline" size={13} color={colors.primary} />
-                <Text style={[styles.columnsToggleBtnText, { color: colors.primary, fontWeight: '800' }]}>
-                  Cartas A4
-                </Text>
-              </TouchableOpacity>
+              {customOrEditedRitualIds.length > 0 && (
+                <TouchableOpacity
+                  style={[
+                    styles.columnsToggleBtn,
+                    { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+                  ]}
+                  onPress={() => {
+                    setBatchPrintConfig({
+                      visible: true,
+                      initialIds: customOrEditedRitualIds,
+                      contextTitle: 'Meus Rituais (Homebrew / Editados)',
+                    });
+                  }}
+                  testID="btn-homebrew-print-ritual-cards"
+                >
+                  <Ionicons name="print-outline" size={13} color={colors.primary} />
+                  <Text style={[styles.columnsToggleBtnText, { color: colors.primary, fontWeight: '800' }]}>
+                    Cartas A4
+                  </Text>
+                </TouchableOpacity>
+              )}
 
               <TouchableOpacity
                 style={[

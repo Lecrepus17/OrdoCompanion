@@ -16,6 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
+import { OFFICIAL_SKILLS_LIST } from '../../utils/progression';
 import { ThemeColors, useTheme, useThemedStyles, VisualStyleTokens } from '../../theme';
 import { AtmosphericBackground } from '../../components/AtmosphericBackground';
 import {
@@ -149,6 +150,47 @@ export default function MasterScreen() {
   const [masterScreenVisible, setMasterScreenVisible] = useState(false);
   const [onlyAliveInBalancer, setOnlyAliveInBalancer] = useState(true);
   const [balancerExpanded, setBalancerExpanded] = useState(false);
+
+  // Debounce das anotações secretas do mestre (evita escrita/sync a cada tecla)
+  const [draftMasterNotes, setDraftMasterNotes] = useState('');
+  const masterNotesTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingMasterNotesRef = useRef<{ campaignId: string; text: string } | null>(null);
+  const activeCampaignRef = useRef<Campaign | null>(null);
+  activeCampaignRef.current = activeCampaign;
+
+  useEffect(() => {
+    const campId = activeCampaign?.id || null;
+    if (
+      pendingMasterNotesRef.current &&
+      pendingMasterNotesRef.current.campaignId === campId
+    ) {
+      return;
+    }
+    setDraftMasterNotes(activeCampaign?.masterNotes || '');
+  }, [activeCampaign?.id, activeCampaign?.masterNotes]);
+
+  const flushMasterNotes = () => {
+    if (masterNotesTimerRef.current) {
+      clearTimeout(masterNotesTimerRef.current);
+      masterNotesTimerRef.current = null;
+    }
+    const pending = pendingMasterNotesRef.current;
+    pendingMasterNotesRef.current = null;
+    const targetCamp = activeCampaignRef.current;
+    if (!pending || !targetCamp || targetCamp.id !== pending.campaignId) return;
+    if ((targetCamp.masterNotes || '') === pending.text) return;
+    void upsertCampaign({
+      ...targetCamp,
+      masterNotes: pending.text,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      flushMasterNotes();
+    };
+  }, []);
 
   // Modais do Lote 7: Horror (SH), Mural de Investigação, Timer/Som e Diário da Campanha
   const [horrorModalVisible, setHorrorModalVisible] = useState(false);
@@ -690,10 +732,13 @@ export default function MasterScreen() {
 
     const list: CampaignInitiativeEntry[] = [];
 
-    // Adiciona agentes
+    // Adiciona agentes (respeita atributo 0 e bônus real de Iniciativa)
     for (const ag of activeCampaign.agents) {
-      const agi = ag.characterSheet.attributes.AGI || 1;
-      const roll = rollOrdemTest(agi, 0, `Iniciativa: ${ag.characterSheet.name}`);
+      const agiRaw = ag.characterSheet.attributes?.AGI;
+      const agi = typeof agiRaw === 'number' ? agiRaw : 1;
+      const initSk = ag.characterSheet.skills?.['Iniciativa'];
+      const initBonus = (initSk?.degree || 0) + (initSk?.bonus || 0);
+      const roll = rollOrdemTest(agi, initBonus, `Iniciativa: ${ag.characterSheet.name}`);
       list.push({
         id: `init_ag_${ag.id}`,
         name: ag.characterSheet.name,
@@ -703,9 +748,19 @@ export default function MasterScreen() {
       });
     }
 
-    // Adiciona monstros
+    // Adiciona monstros (usa senses.initiative ou AGI real em vez de 1d20+5 hardcoded)
     for (const mon of activeCampaign.monsters) {
-      const roll = rollFormula('1d20+5', `Iniciativa: ${mon.name}`);
+      const rawInit = String((mon as any).senses?.initiative || '').trim();
+      let monFormula = '';
+      if (/^\d*d\d+/i.test(rawInit)) {
+        monFormula = rawInit;
+      } else {
+        const modMatch = rawInit.match(/([+-]?\d+)/);
+        const monAgi = typeof mon.attributes?.AGI === 'number' ? mon.attributes.AGI : 1;
+        const monMod = modMatch ? parseInt(modMatch[1], 10) : 0;
+        monFormula = `${Math.max(0, monAgi)}d20${monMod >= 0 ? `+${monMod}` : monMod}`;
+      }
+      const roll = rollFormula(monFormula, `Iniciativa: ${mon.name}`);
       list.push({
         id: `init_mon_${mon.id}`,
         name: mon.name,
@@ -737,9 +792,17 @@ export default function MasterScreen() {
     await setInitiativesInCampaign(activeCampaign.id, activeCampaign.initiatives, nextIndex);
   };
 
-  const handleClearInitiative = async () => {
+  const handleClearInitiative = () => {
     if (!activeCampaign) return;
-    await setInitiativesInCampaign(activeCampaign.id, [], 0);
+    confirmAction({
+      title: 'Limpar Iniciativa',
+      message: 'Deseja remover todos os combatentes da ordem de iniciativa?',
+      confirmText: 'Limpar',
+      destructive: true,
+      onConfirm: async () => {
+        await setInitiativesInCampaign(activeCampaign.id, [], 0);
+      },
+    });
   };
 
   return (
@@ -963,14 +1026,18 @@ export default function MasterScreen() {
                   multiline
                   placeholder="Escreva aqui segredos da missão, revelações, enigmas e pistas que os jogadores ainda não descobriram..."
                   placeholderTextColor={colors.textMuted}
-                  value={activeCampaign.masterNotes || ''}
-                  onChangeText={async (txt) => {
-                    await upsertCampaign({
-                      ...activeCampaign,
-                      masterNotes: txt,
-                      updatedAt: new Date().toISOString(),
-                    });
+                  value={draftMasterNotes}
+                  onChangeText={(txt) => {
+                    setDraftMasterNotes(txt);
+                    pendingMasterNotesRef.current = { campaignId: activeCampaign.id, text: txt };
+                    if (masterNotesTimerRef.current) {
+                      clearTimeout(masterNotesTimerRef.current);
+                    }
+                    masterNotesTimerRef.current = setTimeout(() => {
+                      flushMasterNotes();
+                    }, 400);
                   }}
+                  onBlur={flushMasterNotes}
                 />
               </View>
 
@@ -1704,7 +1771,9 @@ export default function MasterScreen() {
                           <View key={attrKey} style={styles.attrPill}>
                             <Text style={styles.attrPillLabel}>{attrKey}</Text>
                             <Text style={styles.attrPillVal}>
-                              {(sheet.attributes as any)?.[attrKey] || 1}
+                              {typeof (sheet.attributes as any)?.[attrKey] === 'number'
+                                ? (sheet.attributes as any)[attrKey]
+                                : 1}
                             </Text>
                           </View>
                         ))}
@@ -1794,6 +1863,7 @@ export default function MasterScreen() {
                       <View style={styles.initInputWrap}>
                         <Text style={styles.initInputLabel}>Inic:</Text>
                         <TextInput
+                          key={`${entry.id}_${entry.initiative}`}
                           style={styles.initInputField}
                           keyboardType="numeric"
                           defaultValue={String(entry.initiative)}
@@ -2350,7 +2420,8 @@ export default function MasterScreen() {
               <Text style={styles.fieldLabel}>Rolar Teste de Atributo:</Text>
               <View style={styles.attrsRollGrid}>
                 {['AGI', 'FOR', 'INT', 'PRE', 'VIG'].map((attr) => {
-                  const val = (skillRollAgent?.characterSheet.attributes as any)?.[attr] || 1;
+                  const rawVal = (skillRollAgent?.characterSheet.attributes as any)?.[attr];
+                  const val = typeof rawVal === 'number' ? rawVal : 1;
                   return (
                     <TouchableOpacity
                       key={attr}
@@ -2361,7 +2432,9 @@ export default function MasterScreen() {
                       }}
                     >
                       <Text style={styles.attrRollBtnLabel}>{attr}</Text>
-                      <Text style={styles.attrRollBtnVal}>{val}d20</Text>
+                      <Text style={styles.attrRollBtnVal}>
+                        {val <= 0 ? `${2 + Math.abs(val)}d20↓` : `${val}d20`}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -2370,19 +2443,34 @@ export default function MasterScreen() {
               <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Perícias com Treinamento:</Text>
               {Object.entries(skillRollAgent?.characterSheet.skills || {})
                 .filter(([_, sk]) => sk.degree > 0 || sk.bonus > 0)
-                .map(([name, sk]) => (
-                  <TouchableOpacity
-                    key={name}
-                    style={styles.skillQuickRow}
-                    onPress={() => {
-                      rollOrdemTest(2, sk.bonus, `${skillRollAgent?.characterSheet.name}: ${name}`);
-                      setSkillRollAgent(null);
-                    }}
-                  >
-                    <Text style={styles.skillQuickName}>{name}</Text>
-                    <Text style={styles.skillQuickBonus}>+{sk.bonus}</Text>
-                  </TouchableOpacity>
-                ))}
+                .map(([name, sk]) => {
+                  const skDef = OFFICIAL_SKILLS_LIST.find(
+                    (d) => d.name.toLowerCase() === name.toLowerCase()
+                  );
+                  const attrKey = skDef?.attr || 'AGI';
+                  const rawAttr = skillRollAgent?.characterSheet.attributes?.[attrKey];
+                  const attrDice = typeof rawAttr === 'number' ? rawAttr : 1;
+                  const totalSkBonus = (sk.degree || 0) + (sk.bonus || 0);
+                  return (
+                    <TouchableOpacity
+                      key={name}
+                      style={styles.skillQuickRow}
+                      onPress={() => {
+                        rollOrdemTest(
+                          attrDice,
+                          totalSkBonus,
+                          `${skillRollAgent?.characterSheet.name}: ${name}`
+                        );
+                        setSkillRollAgent(null);
+                      }}
+                    >
+                      <Text style={styles.skillQuickName}>{name}</Text>
+                      <Text style={styles.skillQuickBonus}>
+                        {totalSkBonus >= 0 ? `+${totalSkBonus}` : totalSkBonus}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
             </ScrollView>
           </View>
         </View>

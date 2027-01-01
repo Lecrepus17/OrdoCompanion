@@ -151,7 +151,7 @@ config.server = {
         const parsedUrl = new URL(req.url || '/', 'http://localhost');
         const pathname = parsedUrl.pathname || '';
 
-        // 1. Serve PDF.js static engine & Web Worker (/pdfjs/pdf.min.js, /pdfjs/pdf.worker.min.js)
+        // 1. Serve PDF.js static engine & Web Worker (.js / .mjs)
         if (pathname.startsWith('/pdfjs/')) {
           const assetName = path.basename(pathname);
           const allowedAssets = [
@@ -159,14 +159,24 @@ config.server = {
             'pdf.worker.min.js',
             'pdf.js',
             'pdf.worker.js',
+            'pdf.min.mjs',
+            'pdf.worker.min.mjs',
+            'pdf.mjs',
+            'pdf.worker.mjs',
           ];
           if (allowedAssets.includes(assetName)) {
             const assetPath = path.join(PDFJS_BUILD_DIR, assetName);
-            if (fs.existsSync(assetPath)) {
+            const publicFallbackPath = path.join(ROOT_DIR, 'public', 'pdfjs', assetName);
+            const resolvedAsset = fs.existsSync(assetPath)
+              ? assetPath
+              : fs.existsSync(publicFallbackPath)
+              ? publicFallbackPath
+              : null;
+            if (resolvedAsset) {
               res.setHeader('Access-Control-Allow-Origin', '*');
               res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
               res.setHeader('Cache-Control', 'public, max-age=86400');
-              fs.createReadStream(assetPath).pipe(res);
+              fs.createReadStream(resolvedAsset).pipe(res);
               return;
             }
           }
@@ -354,14 +364,6 @@ config.server = {
                 }
                 const savedPath = path.join(PDFS_DIR, finalName);
                 fs.writeFileSync(savedPath, buffer);
-
-                const pubPdfsDir = path.join(ROOT_DIR, 'public', 'pdfs');
-                if (!fs.existsSync(pubPdfsDir)) {
-                  fs.mkdirSync(pubPdfsDir, { recursive: true });
-                }
-                try {
-                  fs.copyFileSync(savedPath, path.join(pubPdfsDir, finalName));
-                } catch {}
 
                 const scriptPath = path.join(ROOT_DIR, 'scripts', 'process_single_pdf.py');
                 const pyProc = spawn('python', [scriptPath, '--file', savedPath]);

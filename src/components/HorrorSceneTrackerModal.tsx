@@ -22,7 +22,7 @@ import {
   StealthSceneState,
 } from '../types/compendium';
 import { ThemeColors, useTheme, useThemedStyles } from '../theme';
-import { showAlert } from '../utils/alert';
+import { confirmAction, showAlert } from '../utils/alert';
 import {
   advanceHorrorRound,
   applyChaseOutcome,
@@ -75,6 +75,11 @@ export const HorrorSceneTrackerModal: React.FC<HorrorSceneTrackerModalProps> = (
   const [newParticipantName, setNewParticipantName] = useState('');
 
   useWebEscapeClose(visible, onClose);
+
+  useEffect(() => {
+    setSelectedMode(scene?.mode || 'chase');
+    setTitleInput(scene?.title || '');
+  }, [scene?.id, scene?.mode, scene?.title, visible]);
 
   useEffect(() => {
     if (Platform.OS === 'web' || typeof document !== 'undefined' || !visible) return;
@@ -206,11 +211,19 @@ export const HorrorSceneTrackerModal: React.FC<HorrorSceneTrackerModalProps> = (
     }
   };
 
-  const handleClearScene = async () => {
-    await onSaveScene(undefined);
-    if (isVttConnected && onMirrorToVtt) {
-      await onMirrorToVtt(null);
-    }
+  const handleClearScene = () => {
+    confirmAction({
+      title: 'Encerrar Cena',
+      message: 'Deseja remover todos os dados e participantes da cena atual?',
+      confirmText: 'Encerrar',
+      destructive: true,
+      onConfirm: async () => {
+        await onSaveScene(undefined);
+        if (isVttConnected && onMirrorToVtt) {
+          await onMirrorToVtt(null);
+        }
+      },
+    });
   };
 
   return (
@@ -677,6 +690,16 @@ export const HorrorSceneTrackerModal: React.FC<HorrorSceneTrackerModalProps> = (
                             <Text style={styles.actBtnText}>Atalho (+2)</Text>
                           </TouchableOpacity>
                           <TouchableOpacity
+                            style={[styles.actBtn, { borderColor: '#F59E0B' }]}
+                            onPress={() => {
+                              const res = applyChaseOutcome(scene, p.id, 'cut_shortcut_fail');
+                              if (res.warning) showAlert('Atalho', res.warning);
+                              else onSaveScene(res.scene);
+                            }}
+                          >
+                            <Text style={[styles.actBtnText, { color: '#F59E0B' }]}>Atalho Falha</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
                             style={styles.actBtn}
                             onPress={() => {
                               const res = applyChaseOutcome(scene, p.id, 'extra_effort');
@@ -692,16 +715,38 @@ export const HorrorSceneTrackerModal: React.FC<HorrorSceneTrackerModalProps> = (
                             <Text style={styles.actBtnText}>Esforço Extra</Text>
                           </TouchableOpacity>
                           {scene.role === 'prey' && (
-                            <TouchableOpacity
-                              style={styles.actBtn}
-                              onPress={() => {
-                                const res = applyChaseOutcome(scene, p.id, 'evade_success');
-                                if (res.warning) showAlert('Despistar', res.warning);
-                                else onSaveScene(res.scene);
-                              }}
-                            >
-                              <Text style={styles.actBtnText}>Despistar (+2)</Text>
-                            </TouchableOpacity>
+                            <>
+                              <TouchableOpacity
+                                style={styles.actBtn}
+                                onPress={() => {
+                                  const res = applyChaseOutcome(scene, p.id, 'evade_success');
+                                  if (res.warning) showAlert('Despistar', res.warning);
+                                  else onSaveScene(res.scene);
+                                }}
+                              >
+                                <Text style={styles.actBtnText}>Despistar (+2)</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={[styles.actBtn, { borderColor: '#EF4444' }]}
+                                onPress={() => {
+                                  const res = applyChaseOutcome(scene, p.id, 'evade_fail');
+                                  if (res.warning) showAlert('Despistar', res.warning);
+                                  else onSaveScene(res.scene);
+                                }}
+                              >
+                                <Text style={[styles.actBtnText, { color: '#EF4444' }]}>Despistar Falha</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={[styles.actBtn, { borderColor: '#F59E0B' }]}
+                                onPress={() => {
+                                  const res = applyChaseOutcome(scene, p.id, 'sacrifice');
+                                  if (res.warning) showAlert('Sacrifício', res.warning);
+                                  else onSaveScene(res.scene);
+                                }}
+                              >
+                                <Text style={[styles.actBtnText, { color: '#F59E0B' }]}>Sacrifício</Text>
+                              </TouchableOpacity>
+                            </>
                           )}
                           <TouchableOpacity
                             style={styles.actBtn}
@@ -813,6 +858,24 @@ export const HorrorSceneTrackerModal: React.FC<HorrorSceneTrackerModalProps> = (
                           <Text style={styles.actBtnText}>
                             Distrair DT {getDistractDt(scene)}
                           </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.actBtn, { borderColor: '#F59E0B' }]}
+                          onPress={() => {
+                            const res = applyStealthAction(scene, p.id, 'distract_fail');
+                            if (res.warning) showAlert('Distrair (SH p. 94)', res.warning);
+                            else onSaveScene(res.scene);
+                          }}
+                        >
+                          <Text style={[styles.actBtnText, { color: '#F59E0B' }]}>Distrair Falha</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.actBtn, { borderColor: '#EF4444' }]}
+                          onPress={() =>
+                            onSaveScene(applyStealthAction(scene, p.id, 'draw_attention').scene)
+                          }
+                        >
+                          <Text style={[styles.actBtnText, { color: '#EF4444' }]}>Chamar Atenção</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={styles.actBtn}

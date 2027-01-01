@@ -757,6 +757,20 @@ export async function exportSessionToJsonFile(
 
   try {
     const isAvailable = await Sharing.isAvailableAsync();
+    // Web / Desktop PWA sem Sharing disponível: dispara download direto via Blob antes de chamar expo-file-system
+    if (Platform.OS === 'web' && !isAvailable && typeof document !== 'undefined') {
+      const blob = new Blob([jsonString], { type: 'application/json' });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+      return { success: true, uri: blobUrl, filename };
+    }
+
     const baseDir = getCacheDirectory() || getDocumentDirectory() || 'file:///mock-cache/';
     const fileUri = `${baseDir}${filename}`;
 
@@ -773,20 +787,6 @@ export async function exportSessionToJsonFile(
         UTI: 'public.json',
       });
       return { success: true, uri: fileUri, filename };
-    }
-
-    // Fallback Web: se não houver Sharing nativo disponível, dispara download direto via Blob
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      const blob = new Blob([jsonString], { type: 'application/json' });
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-      return { success: true, uri: blobUrl, filename };
     }
 
     return { success: true, uri: fileUri, filename };
@@ -808,18 +808,21 @@ export async function exportSessionToPdfFile(
   const filename = `ordo_resumo_tatico_${roomId}_${cleanDate}.pdf`;
 
   try {
+    const isAvailable = await Sharing.isAvailableAsync();
+    if (Platform.OS === 'web' && !isAvailable) {
+      await Print.printAsync({ html });
+      return { success: true, filename };
+    }
+
     const printResult = await Print.printToFileAsync({ html });
     const pdfUri = printResult.uri;
 
-    const isAvailable = await Sharing.isAvailableAsync();
     if (isAvailable) {
       await Sharing.shareAsync(pdfUri, {
         mimeType: 'application/pdf',
         dialogTitle: `Resumo Tático da Sessão ${roomId} (PDF)`,
         UTI: 'com.adobe.pdf',
       });
-    } else if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.open(pdfUri, '_blank');
     } else {
       await Share.share({ url: pdfUri, title: `Resumo Tático da Sessão ${roomId}` });
     }

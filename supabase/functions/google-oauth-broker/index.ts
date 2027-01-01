@@ -31,6 +31,9 @@ export const DEFAULT_ALLOWED_ORIGINS = [
   'https://ordo-companion.expo.app',
   'https://ordocompanion.vercel.app',
   'https://ordo-companion.vercel.app',
+];
+
+const DEFAULT_DEV_ORIGINS = [
   'http://localhost:8081',
   'http://localhost:19006',
   'http://127.0.0.1:8081',
@@ -55,9 +58,11 @@ const PERMANENT_GOOGLE_ERRORS = new Set([
   'token_revoked',
 ]);
 
-export function parseAllowedOrigins(rawEnv?: string): string[] {
+export function parseAllowedOrigins(rawEnv?: string, allowLocalhost = false): string[] {
   if (!rawEnv || !rawEnv.trim()) {
-    return DEFAULT_ALLOWED_ORIGINS;
+    return allowLocalhost
+      ? [...DEFAULT_ALLOWED_ORIGINS, ...DEFAULT_DEV_ORIGINS]
+      : DEFAULT_ALLOWED_ORIGINS;
   }
   const parsed = rawEnv
     .split(',')
@@ -70,7 +75,7 @@ export function isOriginAllowed(
   origin: string | null | undefined,
   allowedOrigins: string[]
 ): boolean {
-  if (!origin) return true; // APK nativo / chamadas server-to-server não enviam Origin
+  if (!origin || !origin.trim()) return false;
   const normalized = origin.trim().replace(/\/+$/, '');
   return allowedOrigins.includes(normalized);
 }
@@ -184,7 +189,8 @@ export async function handleGoogleOAuthBrokerRequest(
       typeof Deno !== 'undefined' && Deno.env ? Deno.env.get(key) : undefined);
   const fetchFn = deps?.fetchImpl ?? fetch;
 
-  const allowedOrigins = parseAllowedOrigins(getEnv('GOOGLE_OAUTH_ALLOWED_ORIGINS'));
+  const allowLocalhost = getEnv('GOOGLE_OAUTH_ALLOW_LOCALHOST') === 'true';
+  const allowedOrigins = parseAllowedOrigins(getEnv('GOOGLE_OAUTH_ALLOWED_ORIGINS'), allowLocalhost);
   const origin = req.headers.get('origin') || req.headers.get('Origin');
   const { allowed, headers: corsHeaders } = resolveCorsHeaders(origin, allowedOrigins);
 
@@ -198,7 +204,11 @@ export async function handleGoogleOAuthBrokerRequest(
 
   const clientId = (getEnv('GOOGLE_CLIENT_ID_WEB') || DEFAULT_WEB_CLIENT_ID).trim();
   const clientSecret = (getEnv('GOOGLE_CLIENT_SECRET_WEB') || '').trim();
-  const encryptionSeed = (getEnv('GOOGLE_OAUTH_SESSION_ENC_KEY') || clientSecret).trim();
+  const dedicatedEncKey = (getEnv('GOOGLE_OAUTH_SESSION_ENC_KEY') || '').trim();
+  if (!dedicatedEncKey && clientSecret) {
+    console.warn('[google-oauth-broker] GOOGLE_OAUTH_SESSION_ENC_KEY ausente; usando fallback temporário baseado em clientSecret.');
+  }
+  const encryptionSeed = (dedicatedEncKey || clientSecret).trim();
 
   if (req.method === 'GET') {
     return jsonResponse({ configured: Boolean(clientSecret) }, 200, corsHeaders);
@@ -227,6 +237,20 @@ export async function handleGoogleOAuthBrokerRequest(
       typeof body?.redirect_uri === 'string' && body.redirect_uri.trim()
         ? body.redirect_uri.trim()
         : 'postmessage';
+
+    const isRedirectUriAllowed =
+      redirectUri === 'postmessage' ||
+      (() => {
+        try {
+          const parsed = new URL(redirectUri);
+          return allowedOrigins.includes(parsed.origin);
+        } catch {
+          return false;
+        }
+      })();
+    if (!isRedirectUriAllowed) {
+      return jsonResponse({ error: 'redirect_uri não permitido.' }, 400, corsHeaders);
+    }
 
     if (!code) {
       return jsonResponse({ error: 'missing_code' }, 400, corsHeaders);

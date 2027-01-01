@@ -79,6 +79,17 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
   const fileInputRef = useRef<any>(null);
   const targetBookFileNameRef = useRef<string | null>(null);
 
+  useEffect(() => {
+    return () => {
+      if (Platform.OS === 'web' && fileInputRef.current && typeof fileInputRef.current.remove === 'function') {
+        try {
+          fileInputRef.current.remove();
+        } catch {}
+        fileInputRef.current = null;
+      }
+    };
+  }, []);
+
   const entitiesByBookId = useMemo(() => {
     const map = new Map<string, CompendiumEntity[]>();
     for (const ent of entities) {
@@ -138,12 +149,10 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         try {
-          const arrayBuffer = await file.arrayBuffer();
-          const bytes = new Uint8Array(arrayBuffer);
           const effectiveName = targetBookFileNameRef.current || file.name;
+          // Evita alocar 188MB inteiros na RAM no upload Web — buildPdfPossessionProof lê janelas via blob.slice()
           const res = await uploadAndUnlockPdf({
             fileName: effectiveName,
-            bytes,
             blob: file,
             fileSize: file.size,
           });
@@ -203,15 +212,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
         });
 
         if (result.canceled || !result.assets || result.assets.length === 0) {
-          // Se o usuário cancelou e era um teste/mock sem arquivos reais
-          if (suggestedFileName) {
-            const res = await uploadAndUnlockPdf({ fileName: suggestedFileName });
-            setLastUploadedBookId(res.ok && res.bookId ? res.bookId : null);
-            setStatusBanner({
-              type: res.ok ? 'success' : 'error',
-              text: res.message,
-            });
-          }
+          targetBookFileNameRef.current = null;
           setUploading(false);
           return;
         }
@@ -565,7 +566,7 @@ export const PdfUploadAccessModal: React.FC<PdfUploadAccessModalProps> = ({
               </View>
             )}
 
-            {book.isUnlocked && (book.driveSynced || syncAuthState.isAuthenticated) && (
+            {book.isUnlocked && book.driveSynced && (
               <View style={styles.drivePill}>
                 <Ionicons name="logo-google" size={10} color="#A78BFA" />
                 <Text style={styles.drivePillText}>Salvo no Drive</Text>

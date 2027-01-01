@@ -21,8 +21,10 @@ export function rollOrdemTest(
   attackContext?: WeaponAttackContext,
   appliedPenalties?: string[]
 ): DiceRollResult {
-  const isPenaltyPool = attributeDice <= 0;
-  const poolCount = isPenaltyPool ? 2 + Math.abs(attributeDice) : attributeDice;
+  const rawAttr = Number.isFinite(attributeDice) ? Math.trunc(attributeDice) : 0;
+  const clampedAttr = Math.max(-20, Math.min(20, rawAttr));
+  const isPenaltyPool = clampedAttr <= 0;
+  const poolCount = Math.min(50, isPenaltyPool ? 2 + Math.abs(clampedAttr) : clampedAttr);
   const diceResults: number[] = [];
 
   for (let i = 0; i < poolCount; i++) {
@@ -73,13 +75,24 @@ export function rollDiceFormula(
 ): DiceRollResult {
   const cleaned = formulaInput.replace(/\s+/g, '').toLowerCase();
 
-  // Caso seja notação de teste de criatura/perícia como "5d20+20" ou "3d20+10"
-  const skillMatch = cleaned.match(/^(\d+)d20([+\-]\d+)?$/);
+  // Caso seja notação de teste de criatura/perícia como "5d20+20", "d20+5" ou "-1d20+5"
+  const skillMatch = cleaned.match(/^(-?)(\d*)d20([+\-]\d+)?$/);
   if (skillMatch) {
-    const numD20 = parseInt(skillMatch[1], 10);
-    const mod = skillMatch[2] ? parseInt(skillMatch[2], 10) : 0;
+    const sign = skillMatch[1] === '-' ? -1 : 1;
+    const rawCount = skillMatch[2] ? parseInt(skillMatch[2], 10) : 1;
+    const numD20 = sign * rawCount;
+    const mod = skillMatch[3] ? parseInt(skillMatch[3], 10) : 0;
     const threat = attackContext?.critical ? parseCritical(attackContext.critical).threat : 20;
     return rollOrdemTest(numD20, mod, label, threat, attackContext);
+  }
+
+  // Suporta multiplicador simples no final da fórmula (ex: "2d6*2", "2d6x2")
+  let formulaMult = 1;
+  let coreCleaned = cleaned;
+  const multMatch = cleaned.match(/^(.+?)([*x])(\d+)$/);
+  if (multMatch && /d\d+/.test(multMatch[1])) {
+    coreCleaned = multMatch[1];
+    formulaMult = Math.max(1, Math.min(20, parseInt(multMatch[3], 10) || 1));
   }
 
   const tokenRegex = /([+\-]?)(\d*)d(\d+)|([+\-]?\d+)/g;
@@ -87,7 +100,7 @@ export function rollDiceFormula(
   const allDice: number[] = [];
   let flatBonus = 0;
 
-  while ((match = tokenRegex.exec(cleaned)) !== null) {
+  while ((match = tokenRegex.exec(coreCleaned)) !== null) {
     if (match[3]) {
       const sign = match[1] === '-' ? -1 : 1;
       const count = match[2] ? Math.min(100, Math.max(1, parseInt(match[2], 10))) : 1;
@@ -105,7 +118,7 @@ export function rollDiceFormula(
   }
 
   const diceSum = allDice.reduce((acc, v) => acc + v, 0);
-  const total = diceSum + flatBonus;
+  const total = (diceSum + flatBonus) * formulaMult;
 
   return {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -131,15 +144,16 @@ export function expandFormulaForCritical(formula: string, multiplier: number): s
   const mult = Math.max(1, multiplier || 2);
   const trimmed = formula.trim();
 
-  // Multiplica apenas o primeiro bloco de dados base da arma (dados extras de maldições/habilidades não multiplicam)
-  const firstDiceRegex = /^(\d*)d(\d+)(.*)$/i;
+  // Multiplica apenas o primeiro bloco de dados base da arma em qualquer posição (ex: "4 + 1d8" -> "4 + 2d8")
+  const firstDiceRegex = /(^|.*?)(\d*)d(\d+)(.*)$/i;
   const match = trimmed.match(firstDiceRegex);
   if (match) {
-    const rawCount = match[1] ? parseInt(match[1], 10) : 1;
+    const prefix = match[1] || '';
+    const rawCount = match[2] ? parseInt(match[2], 10) : 1;
     const count = Math.max(1, rawCount) * mult;
-    const die = match[2];
-    const rest = match[3] || '';
-    return `${count}d${die}${rest}`;
+    const die = match[3];
+    const rest = match[4] || '';
+    return `${prefix}${count}d${die}${rest}`;
   }
 
   return formula;
@@ -267,12 +281,63 @@ export function rollWeaponDamage(options: WeaponDamageRollOptions): DiceRollResu
     };
   }
 
-  // Separa o bloco principal de dados da arma do restante (bônus fixos e dados extras que não multiplicam)
+  // Separa os termos de dados multiplicáveis (quando explicitCritFormula existe, ex.: Lancinante) do restante fixo/não-multiplicável
+  const parseDiceTerms = (expr: string): Array<{ faces: number; count: number }> => {
+    const terms: Array<{ faces: number; count: number }> = [];
+    const rx = /([+\-]?)(\d*)d(\d+)/gi;
+    let m: RegExpExecArray | null;
+    while ((m = rx.exec(expr)) !== null) {
+      if (m[1] === '-') continue;
+      terms.push({
+        count: m[2] ? Math.max(1, parseInt(m[2], 10)) : 1,
+        faces: Math.max(2, parseInt(m[3], 10)),
+      });
+    }
+    return terms;
+  };
+  const deriveMultiplicativeSplit = (): { multExpr: string; nonMultExpr: string } => {
+    const normTerms = parseDiceTerms(cleanDamage);
+    const critTerms = explicitCritFormula ? parseDiceTerms(explicitCritFormula) : [];
+    if (explicitCritFormula && mult > 1 && critTerms.length > 0 && normTerms.length > 0) {
+      const multParts: string[] = [];
+      const nonMultParts: string[] = [];
+      const normByFace = new Map<number, number>();
+      const critByFace = new Map<number, number>();
+      normTerms.forEach((t) => normByFace.set(t.faces, (normByFace.get(t.faces) || 0) + t.count));
+      critTerms.forEach((t) => critByFace.set(t.faces, (critByFace.get(t.faces) || 0) + t.count));
+      let usedExtraMult = false;
+      for (const [faces, nCount] of normByFace.entries()) {
+        const cCount = critByFace.get(faces) ?? nCount;
+        // Resolve m * mult + k = cCount e m + k = nCount => m = (cCount - nCount) / (mult - 1)
+        const mRaw = (cCount - nCount) / (mult - 1);
+        const mCount = Number.isInteger(mRaw) && mRaw >= 0 ? Math.min(nCount, mRaw) : 0;
+        const kCount = nCount - mCount;
+        if (mCount > 0) {
+          multParts.push(`${mCount}d${faces}`);
+          if (mCount > 1 || normByFace.size > 1) usedExtraMult = true;
+        }
+        if (kCount > 0) nonMultParts.push(`${kCount}d${faces}`);
+      }
+      if (usedExtraMult && multParts.length > 0) {
+        const flatBonusOnly = parseFlatBonusOnly(cleanDamage);
+        if (flatBonusOnly > 0) nonMultParts.push(`${flatBonusOnly}`);
+        else if (flatBonusOnly < 0) nonMultParts.push(`${flatBonusOnly}`);
+        const nonMultStr = nonMultParts
+          .map((p, idx) => (idx === 0 ? p : p.startsWith('-') ? p : `+${p}`))
+          .join('');
+        return { multExpr: multParts.join('+'), nonMultExpr: nonMultStr };
+      }
+    }
+    const firstDiceMatch = cleanDamage.match(/^(\d*)d(\d+)(.*)$/i);
+    const baseDiceExpr = firstDiceMatch
+      ? `${firstDiceMatch[1] ? parseInt(firstDiceMatch[1], 10) : 1}d${firstDiceMatch[2]}`
+      : cleanDamage;
+    const restExpr = firstDiceMatch ? (firstDiceMatch[3] || '').trim() : '';
+    return { multExpr: baseDiceExpr, nonMultExpr: restExpr };
+  };
+
   const firstDiceMatch = cleanDamage.match(/^(\d*)d(\d+)(.*)$/i);
-  const baseDiceExpr = firstDiceMatch
-    ? `${firstDiceMatch[1] ? parseInt(firstDiceMatch[1], 10) : 1}d${firstDiceMatch[2]}`
-    : cleanDamage;
-  const restExpr = firstDiceMatch ? (firstDiceMatch[3] || '').trim() : '';
+  const { multExpr: baseDiceExpr, nonMultExpr: restExpr } = deriveMultiplicativeSplit();
   const restHasDice = /d\d+/i.test(restExpr);
 
   // 1. CRÍTICO MÁXIMO (botão Crítico Máx, disponível em qualquer situação)

@@ -110,6 +110,7 @@ import {
   getConditionDef,
   getStabilizeDt,
   MassiveDamageResult,
+  summarizeActiveConditions,
   toggleOrEscalateCondition,
 } from '../../utils/conditionsEffects';
 import { InterludeCalculationResult } from '../../utils/interlude';
@@ -130,6 +131,7 @@ import {
   calculateCharacterVitals,
   checkPrerequisite,
   confirmUnmetPrerequisites,
+  detectVitalsModifiers,
   extractCanonicalSkillGrants,
   extractPassiveAbilitySkillAndDefenseBonuses,
   getPeRoundLimit,
@@ -158,6 +160,7 @@ import {
   OFFICIAL_PROTECTION_MODIFICATIONS,
   ProtectionItem,
   resolveProtectionInventoryEntry,
+  syncCharacterProtectionState,
 } from '../../utils/protections';
 import {
   calculateActiveItemSkillBonuses,
@@ -313,6 +316,7 @@ export default function CharactersScreen() {
     attack: CharacterAttack;
     isMaxDamage: boolean;
     resolved?: ResolvedAttackDamage;
+    onBeforeRoll?: () => Promise<void>;
   } | null>(null);
 
   // Manual Ability Modal
@@ -648,6 +652,19 @@ export default function CharactersScreen() {
     };
   };
 
+  const buildProtectionPatchForInventory = (nextInventory: CharacterInventoryItem[]) => {
+    const sync = syncCharacterProtectionState(nextInventory, {
+      hasTanqueDeGuerra: passiveAbilityBonuses.hasTanqueDeGuerra,
+      defenseOther: activeChar?.defenseOther || 0,
+    });
+    return {
+      inventory: nextInventory,
+      defenseEquip: sync.defenseEquip,
+      defenseBonus: sync.defenseBonus,
+      protection: sync.protection,
+    };
+  };
+
   const handleToggleEquipItem = async (itemId: string) => {
     if (!activeChar?.inventory) return;
     const toggledItem = activeChar.inventory.find((it) => it.id === itemId);
@@ -659,28 +676,7 @@ export default function CharactersScreen() {
     });
 
     if (toggledItem && isProtectionInventoryEntry(toggledItem)) {
-      const equippedProts = updated.filter(
-        (it) => it.equipped && isProtectionInventoryEntry(it)
-      );
-      const entries = equippedProts.map((it) => {
-        const parsed = resolveProtectionInventoryEntry(it);
-        return {
-          prot: parsed.prot,
-          mods: parsed.mods,
-          curses: parsed.curses,
-        };
-      });
-
-      const calc = calculateMultipleEquippedProtections(entries, {
-        hasTanqueDeGuerra: passiveAbilityBonuses.hasTanqueDeGuerra,
-      });
-
-      await updateActiveChar({
-        inventory: updated,
-        defenseEquip: calc.totalDefenseEquip,
-        defenseBonus: calc.totalDefenseEquip + (activeChar.defenseOther || 0),
-        protection: calc.protectionText,
-      });
+      await updateActiveChar(buildProtectionPatchForInventory(updated));
       return;
     }
 
@@ -1194,10 +1190,33 @@ export default function CharactersScreen() {
     preAppliedTags?: string[];
     isAttackRoll?: boolean;
     isMeleeAttack?: boolean;
+    skipIndefesoCheck?: boolean;
     onBeforeExecute?: () => Promise<void>;
     onAfterExecute?: (res: DiceRollResult) => void;
   }) => {
     if (!activeChar) return;
+    const normSkillCheck = (params.skillName || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    const condSum = summarizeActiveConditions(activeChar.activeConditions);
+    if (!params.skipIndefesoCheck && condSum.autoFailReflexos && normSkillCheck === 'reflexos') {
+      confirmAction({
+        title: 'Condição: Indefeso',
+        message:
+          'Este agente está Indefeso e falha automaticamente em testes de Reflexos (Livro Base). Deseja rolar mesmo assim por exceção de mesa?',
+        confirmText: 'Rolar mesmo assim',
+        cancelText: 'Falha automática',
+        onConfirm: () => {
+          executeOrPromptPenaltyRoll({
+            ...params,
+            skipIndefesoCheck: true,
+            preAppliedTags: [...(params.preAppliedTags || []), 'Indefeso (exceção)'],
+          });
+        },
+      });
+      return;
+    }
     const { penalties, exemptions } = detectApplicableRollPenalties({
       character: activeChar,
       attributeKey: params.attributeKey,
@@ -1344,7 +1363,8 @@ export default function CharactersScreen() {
     isCrit: boolean,
     chosenMode?: CriticalDamageMode,
     isMaxDamage = false,
-    resolvedOverride?: ResolvedAttackDamage
+    resolvedOverride?: ResolvedAttackDamage,
+    onBeforeRoll?: () => Promise<void>
   ) => {
     const resolved = resolvedOverride || resolveAttackForActiveChar(attack);
     const rawMode =
@@ -1357,7 +1377,7 @@ export default function CharactersScreen() {
     const effectiveMode = normalizeCriticalDamageMode(rawMode);
 
     if (isCrit && effectiveMode === 'ask_user') {
-      setCritPromptAttack({ attack, isMaxDamage, resolved });
+      setCritPromptAttack({ attack, isMaxDamage, resolved, onBeforeRoll });
       return;
     }
 
@@ -1410,8 +1430,26 @@ export default function CharactersScreen() {
     if (mode === 'attack') {
       handleRollAttackTest(attack, resolved, toggles, spendPreparedPe);
     } else if (mode === 'crit') {
-      await spendPreparedPe();
-      handleRollAttackDamage(attack, true, undefined, Boolean(resolved.isMaxCritDamage), resolved);
+      const rawCritMode =
+        attack.criticalDamageMode && attack.criticalDamageMode !== 'default'
+          ? attack.criticalDamageMode
+          : activeChar?.criticalDamageMode && activeChar.criticalDamageMode !== 'default'
+          ? activeChar.criticalDamageMode
+          : userProfile?.criticalDamageMode || 'multiply_dice';
+      const willPromptCritMode = normalizeCriticalDamageMode(rawCritMode) === 'ask_user';
+      if (willPromptCritMode) {
+        handleRollAttackDamage(
+          attack,
+          true,
+          undefined,
+          Boolean(resolved.isMaxCritDamage),
+          resolved,
+          spendPreparedPe
+        );
+      } else {
+        await spendPreparedPe();
+        handleRollAttackDamage(attack, true, undefined, Boolean(resolved.isMaxCritDamage), resolved);
+      }
     } else {
       await spendPreparedPe();
       handleRollAttackDamage(attack, false, undefined, false, resolved);
@@ -1447,7 +1485,9 @@ export default function CharactersScreen() {
   const handleSpendAbilityPE = async (costText: string, abilityName: string) => {
     if (!activeChar) return;
     const match = costText.match(/(\d+)/);
-    const peCost = match ? parseInt(match[1], 10) : 1;
+    const basePeCost = match ? parseInt(match[1], 10) : 1;
+    const condDelta = summarizeActiveConditions(activeChar.activeConditions).peCostDelta;
+    const peCost = basePeCost > 0 ? basePeCost + condDelta : 0;
     const isPd = Boolean(activeChar.useDeterminationPoints);
     const label = isPd ? 'PD' : 'PE';
     const spendPatch = spendPeWithTempFirst(peCost);
@@ -1456,7 +1496,8 @@ export default function CharactersScreen() {
     const maxVal = isPd
       ? (effectiveStats?.effectivePdMax ?? (activeChar.pdMax ?? 1))
       : (effectiveStats?.effectivePeMax ?? activeChar.peMax);
-    showAlert(`${label} Gasto`, `-${peCost} ${label} usado em "${abilityName}". ${label} restante: ${remaining}/${maxVal}`);
+    const extraNote = condDelta > 0 ? ` (inclui +${condDelta} ${label} de Alquebrado)` : '';
+    showAlert(`${label} Gasto`, `-${peCost} ${label} usado em "${abilityName}"${extraNote}. ${label} restante: ${remaining}/${maxVal}`);
   };
 
   // Inventory actions
@@ -1507,9 +1548,12 @@ export default function CharactersScreen() {
         blockRdBonus: catalogItem.blockRdBonus,
         mechanics: (catalogItem.mechanics || []).map((m) => ({ ...m })),
       };
-      await updateActiveChar({
-        inventory: existing.map((it) => (it.id === editingInventoryItem.id ? updatedInvItem : it)),
-      });
+      const nextInv = existing.map((it) => (it.id === editingInventoryItem.id ? updatedInvItem : it));
+      const protAffected =
+        isProtectionInventoryEntry(editingInventoryItem) || isProtectionInventoryEntry(updatedInvItem);
+      await updateActiveChar(
+        protAffected ? buildProtectionPatchForInventory(nextInv) : { inventory: nextInv }
+      );
     } else {
       const newItem: CharacterInventoryItem = {
         id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1544,7 +1588,12 @@ export default function CharactersScreen() {
         blockRdBonus: catalogItem.blockRdBonus,
         mechanics: (catalogItem.mechanics || []).map((m) => ({ ...m })),
       };
-      await updateActiveChar({ inventory: [...existing, newItem] });
+      const nextInv = [...existing, newItem];
+      await updateActiveChar(
+        isProtectionInventoryEntry(newItem)
+          ? buildProtectionPatchForInventory(nextInv)
+          : { inventory: nextInv }
+      );
     }
 
     setItemEditorVisible(false);
@@ -1714,8 +1763,10 @@ export default function CharactersScreen() {
       getEntityById
     ).hasFerramentasParanormais;
     const rawPeCost = mechanic.peCost || 0;
-    const peCost =
+    const baseItemPeCost =
       hasFerramentasParanormais && isParanormalInventoryItem(item) ? 0 : rawPeCost;
+    const itemCondDelta = summarizeActiveConditions(activeChar.activeConditions).peCostDelta;
+    const peCost = baseItemPeCost > 0 ? baseItemPeCost + itemCondDelta : 0;
     const totalAvailablePe = isPd
       ? (activeChar.pdCurrent || 0) + (activeChar.pdTemp || 0)
       : (activeChar.peCurrent || 0) + (activeChar.peTemp || 0);
@@ -2011,14 +2062,15 @@ export default function CharactersScreen() {
       await updateActiveChar({
         pvMax: Math.max(1, (activeChar.pvMax || 20) - 20),
         pvCurrent: Math.max(0, (activeChar.pvCurrent || 0) - 20),
-        peMax: Math.max(1, (activeChar.peMax || 10) - 10),
-        peCurrent: Math.max(0, (activeChar.peCurrent || 0) - 10),
         ...(isPd
           ? {
               pdMax: Math.max(1, (activeChar.pdMax || 10) - 10),
               pdCurrent: Math.max(0, (activeChar.pdCurrent || 0) - 10),
             }
-          : {}),
+          : {
+              peMax: Math.max(1, (activeChar.peMax || 10) - 10),
+              peCurrent: Math.max(0, (activeChar.peCurrent || 0) - 10),
+            }),
         defenseOther: nextDefenseOther,
         defenseBonus: (activeChar.defenseEquip || 0) + nextDefenseOther,
         maskConfig: buildFullMaskConfig(prev, {
@@ -2915,8 +2967,19 @@ export default function CharactersScreen() {
                     value={String(activeChar.nex)}
                     onChangeText={(v) => {
                       const n = Math.min(99, Math.max(0, parseInt(v, 10) || 0));
-                      const peR = getPeRoundLimit(n);
-                      const dt = 10 + peR + activeChar.attributes.PRE;
+                      const vMods = detectVitalsModifiers(activeChar, getEntityById);
+                      const isSurv = isSurvivorClass(classObj?.name || activeChar.classId) && n === 0;
+                      const prevCanonicalPeR = isSurvivorClass(classObj?.name || activeChar.classId) && activeChar.nex === 0
+                        ? 1
+                        : getPeRoundLimit(activeChar.nex ?? 5);
+                      const peRoundBonus = Math.max(0, (activeChar.peRound || prevCanonicalPeR) - prevCanonicalPeR);
+                      const peRBase = isSurv ? 1 : getPeRoundLimit(n);
+                      const peR = peRBase + peRoundBonus;
+                      const dtAttr =
+                        vMods.hasMonstruosoDtSwap && vMods.monstruosoPeAttrKey
+                          ? vMods.monstruosoPeAttrKey
+                          : 'PRE';
+                      const dt = 10 + peRBase + (activeChar.attributes[dtAttr] || 0);
                       updateActiveChar({ nex: n, peRound: peR, dtRituals: dt });
                     }}
                   />
@@ -3182,20 +3245,40 @@ export default function CharactersScreen() {
                       baseValue: val,
                       effectiveValue: effectiveVal,
                       itemBonus: itemAttrBonus,
-                      onDecrement: () =>
-                        updateActiveChar({
-                          attributes: {
-                            ...activeChar.attributes,
-                            [attr]: Math.max(-1, val - 1),
-                          },
-                        }),
-                      onIncrement: () =>
-                        updateActiveChar({
-                          attributes: {
-                            ...activeChar.attributes,
-                            [attr]: Math.min(10, val + 1),
-                          },
-                        }),
+                      onDecrement: () => {
+                        const nextVal = Math.max(-1, val - 1);
+                        const patch: Partial<CharacterSheet> = {
+                          attributes: { ...activeChar.attributes, [attr]: nextVal },
+                        };
+                        const vMods = detectVitalsModifiers(activeChar, getEntityById);
+                        const dtAttr =
+                          vMods.hasMonstruosoDtSwap && vMods.monstruosoPeAttrKey
+                            ? vMods.monstruosoPeAttrKey
+                            : 'PRE';
+                        if (attr === dtAttr && activeChar.dtRituals) {
+                          const basePeR = isSurvivorClass(classObj?.name || activeChar.classId) && activeChar.nex === 0
+                            ? 1
+                            : getPeRoundLimit(activeChar.nex ?? 5);
+                          patch.dtRituals = Math.max(0, activeChar.dtRituals + (nextVal - val));
+                          void basePeR;
+                        }
+                        updateActiveChar(patch);
+                      },
+                      onIncrement: () => {
+                        const nextVal = Math.min(10, val + 1);
+                        const patch: Partial<CharacterSheet> = {
+                          attributes: { ...activeChar.attributes, [attr]: nextVal },
+                        };
+                        const vMods = detectVitalsModifiers(activeChar, getEntityById);
+                        const dtAttr =
+                          vMods.hasMonstruosoDtSwap && vMods.monstruosoPeAttrKey
+                            ? vMods.monstruosoPeAttrKey
+                            : 'PRE';
+                        if (attr === dtAttr && activeChar.dtRituals) {
+                          patch.dtRituals = Math.max(0, activeChar.dtRituals + (nextVal - val));
+                        }
+                        updateActiveChar(patch);
+                      },
                       onRoll: () => {
                         const attrKey = attr as 'FOR' | 'AGI' | 'INT' | 'PRE' | 'VIG';
                         const protPen = activeChar ? getProtectionDicePenalty(activeChar, attrKey) : 0;
@@ -3236,14 +3319,21 @@ export default function CharactersScreen() {
                         <Text style={styles.attrCode}>{attr}</Text>
                         <View style={styles.attrStepper}>
                           <TouchableOpacity
-                            onPress={() =>
-                              updateActiveChar({
-                                attributes: {
-                                  ...activeChar.attributes,
-                                  [attr]: Math.max(-1, val - 1),
-                                },
-                              })
-                            }
+                            onPress={() => {
+                              const nextVal = Math.max(-1, val - 1);
+                              const patch: Partial<CharacterSheet> = {
+                                attributes: { ...activeChar.attributes, [attr]: nextVal },
+                              };
+                              const vMods = detectVitalsModifiers(activeChar, getEntityById);
+                              const dtAttr =
+                                vMods.hasMonstruosoDtSwap && vMods.monstruosoPeAttrKey
+                                  ? vMods.monstruosoPeAttrKey
+                                  : 'PRE';
+                              if (attr === dtAttr && activeChar.dtRituals) {
+                                patch.dtRituals = Math.max(0, activeChar.dtRituals + (nextVal - val));
+                              }
+                              updateActiveChar(patch);
+                            }}
                           >
                             <Ionicons name="remove-circle-outline" size={20} color={colors.textSecondary} />
                           </TouchableOpacity>
@@ -3251,14 +3341,21 @@ export default function CharactersScreen() {
                             {effectiveVal}
                           </Text>
                           <TouchableOpacity
-                            onPress={() =>
-                              updateActiveChar({
-                                attributes: {
-                                  ...activeChar.attributes,
-                                  [attr]: Math.min(10, val + 1),
-                                },
-                              })
-                            }
+                            onPress={() => {
+                              const nextVal = Math.min(10, val + 1);
+                              const patch: Partial<CharacterSheet> = {
+                                attributes: { ...activeChar.attributes, [attr]: nextVal },
+                              };
+                              const vMods = detectVitalsModifiers(activeChar, getEntityById);
+                              const dtAttr =
+                                vMods.hasMonstruosoDtSwap && vMods.monstruosoPeAttrKey
+                                  ? vMods.monstruosoPeAttrKey
+                                  : 'PRE';
+                              if (attr === dtAttr && activeChar.dtRituals) {
+                                patch.dtRituals = Math.max(0, activeChar.dtRituals + (nextVal - val));
+                              }
+                              updateActiveChar(patch);
+                            }}
                           >
                             <Ionicons name="add-circle-outline" size={20} color={colors.textSecondary} />
                           </TouchableOpacity>
@@ -6236,15 +6333,33 @@ export default function CharactersScreen() {
                               : 0;
                             const subDice =
                               subProtPen !== 0 ? subAttrVal + subProtPen : subAttrVal;
+                            const subDiceLabel =
+                              subDice <= 0
+                                ? `${2 + Math.abs(subDice)}d20 (menor)`
+                                : `${subDice}d20`;
                             const peCost = originSkillSwapConfig.peCost;
-                            const effortLabel = activeChar.useDeterminationPoints ? 'PD' : 'PE';
+                            const isPd = Boolean(activeChar.useDeterminationPoints);
+                            const effortLabel = isPd ? 'PD' : 'PE';
+                            const availableEffort = isPd
+                              ? (activeChar.pdCurrent || 0) + (activeChar.pdTemp || 0)
+                              : (activeChar.peCurrent || 0) + (activeChar.peTemp || 0);
+                            if (peCost > 0 && availableEffort < peCost) {
+                              showAlert(
+                                `${effortLabel} Insuficiente`,
+                                `São necessários ${peCost} ${effortLabel} para substituir ${sk.name} por ${subName}.`
+                              );
+                              return;
+                            }
+                            const swapPreTags =
+                              subProtPen !== 0 ? ['Proteção s/ Proficiência: -2d20'] : [];
                             executeOrPromptPenaltyRoll({
                               title: `${sk.name} → ${subName}`,
                               attributeKey: subAttrKey,
                               skillName: subName,
                               baseDice: subDice,
                               baseBonus: subBonus,
-                              baseLabel: `${sk.name} substituída por ${subName} (${subDice}d20${
+                              preAppliedTags: swapPreTags,
+                              baseLabel: `${sk.name} substituída por ${subName} (${subDiceLabel}${
                                 subBonus >= 0 ? `+${subBonus}` : subBonus
                               })${peCost > 0 ? ` • -${peCost} ${effortLabel}` : ''}`,
                               onBeforeExecute:
@@ -6695,25 +6810,49 @@ export default function CharactersScreen() {
                                 : 'Verdadeiro';
                             const isPd = Boolean(activeChar.useDeterminationPoints);
                             const effortLabel = isPd ? 'PD' : 'PE';
-                            const spendPatch = spendPeWithTempFirst(resolvedRitual.totalPeCost);
-                            await updateActiveChar(spendPatch);
-                            const remainingEffort = isPd
-                              ? (spendPatch.pdCurrent ?? 0)
-                              : (spendPatch.peCurrent ?? 0);
-                            const maxEffort = isPd
-                              ? (effectiveStats?.effectivePdMax ?? (activeChar.pdMax ?? 1))
-                              : (effectiveStats?.effectivePeMax ?? activeChar.peMax);
-                            if (resolvedRitual.hasDamageFormula && resolvedRitual.rollFormula) {
-                              rollFormula(
-                                resolvedRitual.rollFormula,
-                                `${item.name} (${tierLabel})`
-                              );
-                            } else {
-                              showAlert(
-                                'Ritual Conjurado',
-                                `"${item.name}" (${tierLabel}) conjurado! -${resolvedRitual.totalPeCost} ${effortLabel} (DT ${resolvedRitual.dtResistance}). ${effortLabel} restante: ${remainingEffort}/${maxEffort}`
-                              );
+                            const executeCast = async () => {
+                              const spendPatch = spendPeWithTempFirst(resolvedRitual.totalPeCost);
+                              await updateActiveChar(spendPatch);
+                              const remainingEffort = isPd
+                                ? (spendPatch.pdCurrent ?? 0)
+                                : (spendPatch.peCurrent ?? 0);
+                              const maxEffort = isPd
+                                ? (effectiveStats?.effectivePdMax ?? (activeChar.pdMax ?? 1))
+                                : (effectiveStats?.effectivePeMax ?? activeChar.peMax);
+                              if (resolvedRitual.hasDamageFormula && resolvedRitual.rollFormula) {
+                                rollFormula(
+                                  resolvedRitual.rollFormula,
+                                  `${item.name} (${tierLabel})`
+                                );
+                              } else {
+                                showAlert(
+                                  'Ritual Conjurado',
+                                  `"${item.name}" (${tierLabel}) conjurado! -${resolvedRitual.totalPeCost} ${effortLabel} (DT ${resolvedRitual.dtResistance}). ${effortLabel} restante: ${remainingEffort}/${maxEffort}`
+                                );
+                              }
+                            };
+                            if (
+                              resolvedRitual.peCostExceedsLimit ||
+                              resolvedRitual.peCostExceedsCurrent
+                            ) {
+                              const warnReasons: string[] = [];
+                              if (resolvedRitual.peCostExceedsLimit) {
+                                warnReasons.push('excede o limite por turno');
+                              }
+                              if (resolvedRitual.peCostExceedsCurrent) {
+                                warnReasons.push(`excede o saldo atual de ${effortLabel}`);
+                              }
+                              confirmAction({
+                                title: `Confirmar Conjuração (${effortLabel})`,
+                                message: `"${item.name}" (${tierLabel}) custa ${resolvedRitual.totalPeCost} ${effortLabel} e ${warnReasons.join(' e ')}. Deseja conjurar mesmo assim?`,
+                                confirmText: 'Conjurar',
+                                onConfirm: () => {
+                                  void executeCast();
+                                },
+                              });
+                              return;
                             }
+                            await executeCast();
                           }}
                           testID={`ritual-roll-damage-${item.id}`}
                         >
@@ -7722,9 +7861,12 @@ export default function CharactersScreen() {
                       <TouchableOpacity
                         onPress={(e) => {
                           e.stopPropagation?.();
-                          updateActiveChar({
-                            inventory: (activeChar.inventory || []).filter((x) => x.id !== it.id),
-                          });
+                          const nextInv = (activeChar.inventory || []).filter((x) => x.id !== it.id);
+                          updateActiveChar(
+                            isProtectionInventoryEntry(it)
+                              ? buildProtectionPatchForInventory(nextInv)
+                              : { inventory: nextInv }
+                          );
                         }}
                         hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                         testID={`sheet-inv-delete-${it.id}`}
@@ -7871,6 +8013,7 @@ export default function CharactersScreen() {
               : undefined
           }
           profile={agentDamageProfile}
+          getEntityById={getEntityById}
           versatileMode={prepModalAttack ? (versatileModes[prepModalAttack.id] === 1 ? 1 : 0) : 0}
           onClose={() => setPrepModalAttack(null)}
           onConfirmRoll={handleConfirmPreparedRoll}
@@ -7883,10 +8026,13 @@ export default function CharactersScreen() {
         weaponName={critPromptAttack?.attack.name}
         isMaxDamage={critPromptAttack?.isMaxDamage}
         onClose={() => setCritPromptAttack(null)}
-        onSelect={(mode) => {
+        onSelect={async (mode) => {
           if (!critPromptAttack) return;
           const target = critPromptAttack;
           setCritPromptAttack(null);
+          if (target.onBeforeRoll) {
+            await target.onBeforeRoll();
+          }
           handleRollAttackDamage(target.attack, true, mode, target.isMaxDamage, target.resolved);
         }}
       />

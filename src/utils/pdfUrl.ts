@@ -46,9 +46,6 @@ export function getMasterGoogleDriveFolderUrl(): string {
   if (customGdriveBooksFolderUrl && customGdriveBooksFolderUrl.trim().length > 0) {
     return customGdriveBooksFolderUrl.trim();
   }
-  if (customGdriveBooksFolderUrl === '') {
-    return '';
-  }
   const envUrl = process.env.EXPO_PUBLIC_GDRIVE_BOOKS_FOLDER_URL;
   if (envUrl && typeof envUrl === 'string' && envUrl.trim().length > 0) {
     return envUrl.trim();

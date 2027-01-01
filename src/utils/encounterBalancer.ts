@@ -112,12 +112,11 @@ export function buildEncounterMonstersFromCampaign(
 }
 
 function detectSurvivor(agent: EncounterAgentInput): boolean {
-  return (
-    isSurvivorClass(agent.classId) ||
-    agent.rank === 'Civil' ||
-    agent.nex === 0 ||
-    (agent.survivorStage ?? 0) >= 1
-  );
+  if (isSurvivorClass(agent.classId)) return true;
+  if ((agent.nex ?? 0) === 0 && (agent.rank === 'Civil' || (agent.survivorStage ?? 0) >= 1)) {
+    return true;
+  }
+  return false;
 }
 
 /**

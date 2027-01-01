@@ -37,6 +37,10 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
   private currentParticipant: TableParticipant | null = null;
   private handlers: TableEventHandlers = {};
   private roomState: VirtualTableRoomState | null = null;
+  private isDisconnecting = false;
+  private reconnectAttempts = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly maxReconnectAttempts = 5;
 
   constructor(private customConfig?: { url?: string; anonKey?: string }) {}
 
@@ -61,6 +65,12 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
     const supabaseUrl = this.customConfig?.url || DEFAULT_SUPABASE_CONFIG.url;
     const supabaseKey = this.customConfig?.anonKey || DEFAULT_SUPABASE_CONFIG.anonKey;
 
+    this.isDisconnecting = false;
+    this.reconnectAttempts = 0;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     this.status = 'connecting';
     this.lastError = undefined;
     this.roomId = roomId;
@@ -229,6 +239,9 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
         })
         .on('broadcast', { event: 'SYNC_FULL' }, ({ payload }) => {
           this.processBroadcastEvent('SYNC_FULL', payload);
+        })
+        .on('broadcast', { event: 'REQUEST_SYNC' }, ({ payload }) => {
+          this.processBroadcastEvent('REQUEST_SYNC', payload);
         });
 
       // 3. Inscreve no canal
@@ -241,6 +254,7 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
         this.channel.subscribe(async (status, err) => {
           if (status === 'SUBSCRIBED') {
             this.status = 'connected';
+            this.reconnectAttempts = 0;
             this.handlers.onStatusChange?.('connected');
 
             // Rastreia nossa presença (inclui joinPinHash somente no join inicial)
@@ -252,15 +266,25 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
             if (this.roomState) {
               this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
             }
+            if (
+              this.currentParticipant &&
+              !isAuthorizedMasterEvent(this.roomState, this.currentParticipant.userId)
+            ) {
+              void this.requestRoomSync();
+            }
             resolve(true);
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            this.status = 'error';
-            this.lastError = err?.message || 'Falha ao conectar canal Supabase';
-            this.handlers.onStatusChange?.('error', this.lastError);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            this.status = status === 'CLOSED' ? 'disconnected' : 'error';
+            this.lastError =
+              err?.message ||
+              (status === 'CLOSED'
+                ? 'Canal Supabase encerrado.'
+                : 'Falha ao conectar canal Supabase');
+            this.handlers.onStatusChange?.(this.status, this.lastError);
+            if (!this.isDisconnecting && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
+              this.scheduleReconnect();
+            }
             resolve(false);
-          } else if (status === 'CLOSED') {
-            this.status = 'disconnected';
-            this.handlers.onStatusChange?.('disconnected');
           }
         });
       });
@@ -384,6 +408,7 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
       case 'ROLL': {
         const roll = payload as TableRollEvent;
         if (!roll || !roll.id) return false;
+        if (roll.senderId && this.roomState.kickedUserIds?.includes(roll.senderId)) return false;
         this.roomState.recentRolls = [roll, ...this.roomState.recentRolls.slice(0, 49)];
         this.handlers.onRollReceived?.(roll);
         this.handlers.onRoomStateChange?.(sanitizeRoomStateForBroadcast(this.roomState));
@@ -493,8 +518,21 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
       }
       case 'SYNC_AVATAR': {
         const key: string | undefined = payload.key;
+        const senderId: string | undefined = payload.senderId;
         const avatarUri: string | null = payload.avatarUri ?? null;
-        if (!key || this.roomState.kickedUserIds?.includes(payload.senderId)) return false;
+        if (!key || this.roomState.kickedUserIds?.includes(senderId || '')) return false;
+        const isSenderMaster = isAuthorizedMasterEvent(this.roomState, senderId);
+        const ownsKey =
+          Boolean(senderId) &&
+          (key === senderId || key.startsWith(`${senderId}:`) || key.startsWith(`char_${senderId}`));
+        if (!isSenderMaster && !ownsKey) return false;
+        if (avatarUri !== null && typeof avatarUri === 'string') {
+          const safe =
+            avatarUri.startsWith('data:image/') ||
+            avatarUri.startsWith('https://') ||
+            avatarUri.startsWith('http://');
+          if (!safe || avatarUri.length > 300_000) return false;
+        }
         const nextAvatars = { ...(this.roomState.participantAvatars || {}) };
         if (avatarUri) nextAvatars[key] = avatarUri;
         else delete nextAvatars[key];
@@ -518,10 +556,7 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
       }
       case 'KICK_PARTICIPANT': {
         const senderId: string | undefined = payload.senderId;
-        const isValidAuthority =
-          isAuthorizedMasterEvent(this.roomState, senderId) ||
-          (!this.roomState.masterId && senderId && senderId === payload.masterId);
-        if (!isValidAuthority) return false;
+        if (!isAuthorizedMasterEvent(this.roomState, senderId)) return false;
 
         const targetId: string | undefined = payload.targetUserId;
         const reason: string = payload.reason || 'Você foi removido desta mesa pelo Mestre.';
@@ -574,21 +609,87 @@ export class SupabaseTableConnector implements IVirtualTableConnector {
         this.handlers.onRoomStateChange?.(this.roomState);
         return true;
       }
+      case 'REQUEST_SYNC': {
+        const senderId: string | undefined = payload?.senderId;
+        if (!senderId || senderId === this.currentParticipant?.userId) return false;
+        if (!isAuthorizedMasterEvent(this.roomState, this.currentParticipant?.userId)) {
+          return false;
+        }
+        if (this.roomState.kickedUserIds?.includes(senderId)) {
+          void this.sendKickBroadcast(senderId, 'Você foi removido desta mesa pelo Mestre.');
+          return true;
+        }
+        void this.syncFullRoomState(this.roomState);
+        return true;
+      }
       default:
         return false;
     }
   }
 
-  public async disconnect(): Promise<void> {
-    if (this.channel) {
-      try {
-        await this.channel.untrack();
-        await this.channel.unsubscribe();
-      } catch {}
-      this.channel = null;
+  public async requestRoomSync(): Promise<void> {
+    if (!this.channel || !this.currentParticipant) return;
+    try {
+      await this.channel.send({
+        type: 'broadcast',
+        event: 'REQUEST_SYNC',
+        payload: {
+          senderId: this.currentParticipant.userId,
+          requestedAt: new Date().toISOString(),
+        },
+      });
+    } catch {}
+  }
+
+  private scheduleReconnect(): void {
+    if (
+      this.isDisconnecting ||
+      this.reconnectTimer ||
+      !this.roomId ||
+      !this.currentParticipant ||
+      this.reconnectAttempts >= this.maxReconnectAttempts
+    ) {
+      return;
     }
-    if (this.supabase) {
-      this.supabase = null;
+    const attempt = this.reconnectAttempts + 1;
+    this.reconnectAttempts = attempt;
+    const delayMs = Math.min(15000, 1000 * Math.pow(2, attempt - 1));
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.isDisconnecting || !this.roomId || !this.currentParticipant) return;
+      const roomId = this.roomId;
+      const participant = this.currentParticipant;
+      const snapshot = this.roomState ? { ...this.roomState } : undefined;
+      const handlers = this.handlers;
+      void this.connect(roomId, participant, snapshot, handlers);
+    }, delayMs);
+  }
+
+  public async disconnect(): Promise<void> {
+    this.isDisconnecting = true;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    const prevChannel = this.channel;
+    const prevSupabase = this.supabase;
+    this.channel = null;
+    this.supabase = null;
+    if (prevChannel) {
+      try {
+        await prevChannel.untrack();
+        await prevChannel.unsubscribe();
+      } catch {}
+      try {
+        if (prevSupabase && typeof prevSupabase.removeChannel === 'function') {
+          await prevSupabase.removeChannel(prevChannel);
+        }
+      } catch {}
+    }
+    if (prevSupabase) {
+      try {
+        prevSupabase.realtime?.disconnect?.();
+      } catch {}
     }
     this.status = 'disconnected';
     this.handlers.onStatusChange?.('disconnected');

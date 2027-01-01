@@ -732,12 +732,29 @@ export function calculateMultipleEquippedProtections(
 /**
  * Identifica se um item de inventário representa uma proteção corporal ou escudo.
  */
+export function isEscudoMentalItem(it: {
+  id?: string;
+  name?: string;
+  sourceEntityId?: string;
+}): boolean {
+  const lowName = (it.name || '').toLowerCase();
+  const lowId = (it.id || '').toLowerCase();
+  const lowSrc = (it.sourceEntityId || '').toLowerCase();
+  return (
+    lowName.includes('escudo mental') ||
+    lowId.includes('escudo_mental') ||
+    lowSrc.includes('escudo_mental')
+  );
+}
+
 export function isProtectionInventoryEntry(it: {
   id?: string;
   name: string;
   itemType?: string;
   equipped?: boolean;
+  sourceEntityId?: string;
 }): boolean {
+  if (isEscudoMentalItem(it)) return false;
   const low = (it.name || '').toLowerCase();
   return (
     it.itemType === 'protecao' ||
@@ -802,10 +819,15 @@ export function resolveProtectionInventoryEntry(it: {
     }
   }
 
+  const isMentalShield = isEscudoMentalItem({
+    id: it.id,
+    name: rawName,
+  });
   const isShield =
-    found?.type === 'Escudo' ||
-    it.itemType === 'escudo' ||
-    baseName.toLowerCase().includes('escudo');
+    !isMentalShield &&
+    (found?.type === 'Escudo' ||
+      it.itemType === 'escudo' ||
+      baseName.toLowerCase().includes('escudo'));
   if (found) {
     if (found.weeklyDefenseScaling && it.details) {
       const detailsMatch =
@@ -899,6 +921,78 @@ export function resolveProtectionInventoryEntry(it: {
     mods,
     curses,
     isShield,
+  };
+}
+
+/**
+ * Sincroniza defenseEquip, defenseBonus e protection a partir do inventário atual.
+ * Fonte única de verdade para evitar armaduras fantasmas e valores congelados.
+ */
+export function syncCharacterProtectionState(
+  inventory: Array<{
+    id?: string;
+    name: string;
+    category?: '0' | 'I' | 'II' | 'III' | 'IV';
+    spaces?: number;
+    details?: string;
+    itemType?: string;
+    equipped?: boolean;
+    quantity?: number;
+    sourceEntityId?: string;
+    modifications?: string[];
+  }> = [],
+  options: { hasTanqueDeGuerra?: boolean; defenseOther?: number } = {}
+): {
+  defenseEquip: number;
+  defenseBonus: number;
+  protection: string;
+  hasStructuredProtection: boolean;
+  equippedProtections: ReturnType<typeof calculateMultipleEquippedProtections>;
+} {
+  const hasStructuredProtection = inventory.some((it) => {
+    const isExplicitProt =
+      it.itemType === 'protecao' ||
+      it.itemType === 'escudo' ||
+      Boolean(it.id && it.id.startsWith('inv_prot_'));
+    const normName = (it.name || '').toLowerCase();
+    const isLedShieldAsGeneral =
+      !isExplicitProt &&
+      (it.sourceEntityId === 'item__arquivos_secretos_09__escudo_balistico_led' ||
+        normName.includes('escudo balistico led') ||
+        normName.includes('escudo balístico led'));
+    if (isLedShieldAsGeneral) return false;
+    return isProtectionInventoryEntry(it);
+  });
+
+  const equippedItems = inventory.filter((it) => {
+    if (it.equipped === false || (it.quantity ?? 1) <= 0) return false;
+    const isExplicitProt =
+      it.itemType === 'protecao' ||
+      it.itemType === 'escudo' ||
+      Boolean(it.id && it.id.startsWith('inv_prot_'));
+    const normName = (it.name || '').toLowerCase();
+    const isLedShieldAsGeneral =
+      !isExplicitProt &&
+      (it.sourceEntityId === 'item__arquivos_secretos_09__escudo_balistico_led' ||
+        normName.includes('escudo balistico led') ||
+        normName.includes('escudo balístico led'));
+    if (isLedShieldAsGeneral) return false;
+    return isProtectionInventoryEntry(it);
+  });
+
+  const entries = equippedItems.map((it) => resolveProtectionInventoryEntry(it));
+  const equippedProtections = calculateMultipleEquippedProtections(entries, {
+    hasTanqueDeGuerra: options.hasTanqueDeGuerra,
+  });
+
+  const defenseEquip = equippedProtections.totalDefenseEquip;
+  const defenseBonus = defenseEquip + (options.defenseOther || 0);
+  return {
+    defenseEquip,
+    defenseBonus,
+    protection: equippedProtections.protectionText,
+    hasStructuredProtection,
+    equippedProtections,
   };
 }
 

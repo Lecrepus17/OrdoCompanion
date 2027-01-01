@@ -750,6 +750,7 @@ describe('Comprehensive E2E Issues Suite (22 Issues across 4 Tiers)', () => {
         diagnostics: diag,
       };
 
+      supportService.resetRateLimit();
       const result = await supportService.submitTicketInApp(ticketPayload);
       assert.strictEqual(result.success, true);
       assert.ok(result.protocol.startsWith('ORD-'));
@@ -892,6 +893,7 @@ describe('Comprehensive E2E Issues Suite (22 Issues across 4 Tiers)', () => {
       };
 
       // 3. Submit ticket directly in-app
+      supportService.resetRateLimit();
       const submitResult = await supportService.submitTicketInApp(ticket);
       assert.strictEqual(submitResult.success, true);
       assert.ok(submitResult.protocol.startsWith('ORD-'));

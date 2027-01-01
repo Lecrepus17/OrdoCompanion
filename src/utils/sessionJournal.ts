@@ -1,7 +1,11 @@
 import { SessionLogEntry } from '../types/compendium';
 
 export function getTodayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 export function createSessionLogEntry(input: {
@@ -15,7 +19,7 @@ export function createSessionLogEntry(input: {
   return {
     id: `slog_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     sessionNumber: input.sessionNumber,
-    date: input.date?.trim() || now.slice(0, 10),
+    date: input.date?.trim() || getTodayIsoDate(),
     title: input.title.trim() || 'Registro de Sessão',
     summary: input.summary.trim(),
     highlights: (input.highlights || []).map((h) => h.trim()).filter(Boolean),
@@ -58,8 +62,10 @@ export function filterSessionLogs(logs: SessionLogEntry[] | undefined, query: st
  */
 export function mergeSessionLogs(
   localLogs?: SessionLogEntry[],
-  remoteLogs?: SessionLogEntry[]
+  remoteLogs?: SessionLogEntry[],
+  deletedIds?: string[]
 ): { merged: SessionLogEntry[] | undefined; changedFromLocal: boolean; changedFromRemote: boolean } {
+  const deletedSet = new Set(deletedIds || []);
   const loc = localLogs || [];
   const rem = remoteLogs || [];
   if (loc.length === 0 && rem.length === 0) {
@@ -70,10 +76,17 @@ export function mergeSessionLogs(
   let changedFromLocal = false;
   let changedFromRemote = false;
 
-  const allIds = new Set([...loc.map((l) => l.id), ...rem.map((r) => r.id)]);
+  const locMap = new Map(loc.map((item) => [item.id, item]));
+  const remMap = new Map(rem.map((item) => [item.id, item]));
+  const allIds = new Set([...locMap.keys(), ...remMap.keys()]);
   for (const id of allIds) {
-    const l = loc.find((item) => item.id === id);
-    const r = rem.find((item) => item.id === id);
+    if (deletedSet.has(id)) {
+      if (locMap.has(id)) changedFromLocal = true;
+      if (remMap.has(id)) changedFromRemote = true;
+      continue;
+    }
+    const l = locMap.get(id);
+    const r = remMap.get(id);
     if (l && r) {
       const lTime = new Date(l.updatedAt || l.createdAt || 0).getTime() || 0;
       const rTime = new Date(r.updatedAt || r.createdAt || 0).getTime() || 0;

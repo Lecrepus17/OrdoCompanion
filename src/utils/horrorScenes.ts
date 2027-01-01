@@ -146,8 +146,8 @@ function computeChaseParticipantStatus(
   targetSuccesses: number,
   maxFailures: number
 ): ChaseParticipantStatus {
-  if (successes >= targetSuccesses) return 'won';
   if (failures >= maxFailures) return 'lost';
+  if (successes >= targetSuccesses) return 'won';
   return 'active';
 }
 
@@ -163,6 +163,14 @@ export function applyChaseOutcome(
   const target = scene.participants.find((p) => p.id === participantId);
   if (!target) {
     return { scene };
+  }
+
+  const isManualAdjust = outcome === 'adjust_success' || outcome === 'adjust_failure';
+  if (!isManualAdjust && target.status !== 'active') {
+    return {
+      scene,
+      warning: `"${target.name}" já encerrou a perseguição (${getChaseStatusLabel(target.role, target.status)}). Use ajuste manual para reabrir.`,
+    };
   }
 
   if (

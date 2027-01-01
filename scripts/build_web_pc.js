@@ -45,20 +45,37 @@ const FORBIDDEN_DIST_PATTERNS = [
   },
   { label: 'Chave de API do Google Gemini', regex: /AIzaSy[A-Za-z0-9_-]{20,}/ },
   { label: 'Chave de API do Groq', regex: /gsk_[A-Za-z0-9]{20,}/ },
+  { label: 'Chave secreta do Supabase', regex: /sb_secret_[A-Za-z0-9_-]{10,}/ },
+  { label: 'Token service_role do Supabase', regex: /service_role["']?\s*[:=]\s*["']eyJ[A-Za-z0-9._-]{20,}/i },
+  { label: 'Client Secret Google OAuth', regex: /GOCSPX-[A-Za-z0-9_-]{10,}/ },
+  { label: 'Chave de API do OpenRouter', regex: /sk-or-v1-[A-Za-z0-9]{20,}/ },
+  { label: 'Token pessoal do GitHub', regex: /ghp_[A-Za-z0-9]{20,}/ },
+  { label: 'Token fine-grained do GitHub', regex: /github_pat_[A-Za-z0-9_]{20,}/ },
   { label: 'Payload ofuscado (obf:v1:...)', regex: /obf:v1:[A-Za-z0-9+/=]{16,}/ },
 ];
 
 /**
- * Varre os bundles JS em `dist/_expo/static/js/web/` e `dist/index.html` para garantir
+ * Varre os bundles JS, HTML, Service Worker, manifest e sourcemaps em `dist/` para garantir
  * que nenhum segredo, chave de IA, webhook ou link restrito vazou para o build público.
  */
 function scanWebDistForLeakedSecrets(distDir) {
   const findings = [];
   const targets = [];
 
-  const indexPath = path.join(distDir, 'index.html');
-  if (fs.existsSync(indexPath)) {
-    targets.push(indexPath);
+  for (const rootFile of ['index.html', 'sw.js', 'manifest.json', 'oauthredirect.html']) {
+    const filePath = path.join(distDir, rootFile);
+    if (fs.existsSync(filePath)) {
+      targets.push(filePath);
+    }
+  }
+
+  // Inclui callbacks OAuth estáticos adicionais (ex.: oauthredirect/index.html)
+  const oauthDir = path.join(distDir, 'oauthredirect');
+  if (fs.existsSync(oauthDir)) {
+    const oauthIndex = path.join(oauthDir, 'index.html');
+    if (fs.existsSync(oauthIndex)) {
+      targets.push(oauthIndex);
+    }
   }
 
   const webJsDir = path.join(distDir, '_expo', 'static', 'js', 'web');
@@ -71,7 +88,7 @@ function scanWebDistForLeakedSecrets(distDir) {
         const fullPath = path.join(current, entry.name);
         if (entry.isDirectory()) {
           stack.push(fullPath);
-        } else if (entry.isFile() && entry.name.endsWith('.js')) {
+        } else if (entry.isFile() && (entry.name.endsWith('.js') || entry.name.endsWith('.map'))) {
           targets.push(fullPath);
         }
       }
@@ -177,23 +194,52 @@ function resolveOutputDir(args) {
 }
 
 /**
- * Lê variáveis definidas no arquivo `.env` local (se existir) para checagem informativa.
+ * Copia os arquivos ESM locais do PDF.js (`pdf.min.mjs`, `pdf.worker.min.mjs`) para `dist/pdfjs/`
+ * para leitura offline de PDFs no Web/PC sem depender de CDN.
  */
-function readEnvKeysFromDotEnv(envPath) {
-  const keys = new Set();
-  if (!fs.existsSync(envPath)) return keys;
-  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const eqIdx = trimmed.indexOf('=');
-    if (eqIdx > 0) {
-      const k = trimmed.slice(0, eqIdx).trim();
-      const v = trimmed.slice(eqIdx + 1).trim();
-      if (v) keys.add(k);
+function copyLocalPdfJsAssets(distDir) {
+  const pdfJsBuildDir = path.join(rootDir, 'node_modules', 'pdfjs-dist', 'build');
+  const destDir = path.join(distDir, 'pdfjs');
+  const copied = [];
+  for (const fileName of ['pdf.min.mjs', 'pdf.worker.min.mjs']) {
+    const src = path.join(pdfJsBuildDir, fileName);
+    if (fs.existsSync(src)) {
+      fs.mkdirSync(destDir, { recursive: true });
+      fs.copyFileSync(src, path.join(destDir, fileName));
+      copied.push(fileName);
     }
   }
-  return keys;
+  return copied;
+}
+
+/**
+ * Injeta a versão atual (`version.json` + timestamp curto) no `CACHE_NAME` do `dist/sw.js`
+ * para garantir invalidação automática de cache em novas publicações Web/PWA.
+ */
+function stampServiceWorkerCacheVersion(distDir) {
+  const swPath = path.join(distDir, 'sw.js');
+  if (!fs.existsSync(swPath)) return null;
+  let versionTag = 'dev';
+  try {
+    const versionJsonPath = path.join(rootDir, 'version.json');
+    if (fs.existsSync(versionJsonPath)) {
+      const parsed = JSON.parse(fs.readFileSync(versionJsonPath, 'utf8'));
+      if (parsed && parsed.version) {
+        versionTag = String(parsed.version).replace(/[^A-Za-z0-9._-]/g, '');
+      }
+    }
+  } catch {}
+  const stamp = `${versionTag}-${Date.now().toString(36)}`;
+  const raw = fs.readFileSync(swPath, 'utf8');
+  const next = raw.replace(
+    /const\s+CACHE_NAME\s*=\s*['"][^'"]+['"]\s*;/,
+    `const CACHE_NAME = 'ordo-companion-pwa-${stamp}';`
+  );
+  if (next !== raw) {
+    fs.writeFileSync(swPath, next, 'utf8');
+    return stamp;
+  }
+  return null;
 }
 
 /**
@@ -295,6 +341,16 @@ function runCli() {
     );
   }
 
+  const copiedPdfJs = copyLocalPdfJsAssets(distDir);
+  if (copiedPdfJs.length > 0) {
+    console.log(`✔ [Web/PC Build] Assets PDF.js locais copiados para dist/pdfjs/: ${copiedPdfJs.join(', ')}`);
+  }
+
+  const swStamp = stampServiceWorkerCacheVersion(distDir);
+  if (swStamp) {
+    console.log(`✔ [Web/PC Build] Cache do Service Worker carimbado: ordo-companion-pwa-${swStamp}`);
+  }
+
   const verification = verifyWebDistArtifacts(distDir);
   if (!verification.ok) {
     if (verification.missing.length > 0) {
@@ -322,6 +378,7 @@ function runCli() {
     console.log('\n⏳ [EAS Hosting] Publicando bundle Web em produção (https://ordo-companion.expo.app/)...');
     const deployRes = spawnSync('npx', ['eas', 'deploy', '--prod', '--non-interactive'], {
       cwd: rootDir,
+      env: exportEnv,
       stdio: 'inherit',
       shell: process.platform === 'win32',
     });
@@ -340,7 +397,9 @@ if (require.main === module) {
 module.exports = {
   SAFE_PUBLIC_WEB_ENV_KEYS,
   buildExportEnv,
+  copyLocalPdfJsAssets,
   sanitizeDistForHosting,
   scanWebDistForLeakedSecrets,
+  stampServiceWorkerCacheVersion,
   verifyWebDistArtifacts,
 };

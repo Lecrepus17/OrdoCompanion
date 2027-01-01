@@ -159,17 +159,29 @@ function dataUrlToBlob(dataUrl: string): Blob | null {
 /**
  * Empacota o SVG em uma página HTML autônoma de alta definição para impressão / salvar PDF no Android/iOS
  */
+export function escapeHtmlBasic(str: unknown): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function wrapCardSvgForPrint(
   svgString: string,
   title: string,
   theme: CardThemeDefinition
 ): string {
-  const bgColor = theme.colors.bgGradientStart || '#05070B';
+  const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(theme.colors.bgGradientStart || '')
+    ? theme.colors.bgGradientStart
+    : '#05070B';
+  const safeTitle = escapeHtmlBasic(title);
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>${title} - Ordo Realitas</title>
+  <title>${safeTitle} - Ordo Realitas</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <style>
     @page {
@@ -184,7 +196,7 @@ export function wrapCardSvgForPrint(
     html, body {
       width: 100%;
       height: 100%;
-      background-color: ${bgColor};
+      background-color: ${safeBg};
       display: flex;
       justify-content: center;
       align-items: center;
@@ -282,12 +294,15 @@ export function wrapCardSvgExactDimensions(
   height = 1350
 ): string {
   const safeTheme = theme || getCardThemeById('padrao_ordo');
-  const bgColor = safeTheme.colors?.bgGradientStart || '#05070B';
+  const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(safeTheme.colors?.bgGradientStart || '')
+    ? safeTheme.colors.bgGradientStart
+    : '#05070B';
+  const safeTitle = escapeHtmlBasic(title);
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>${title} - Ordo Realitas</title>
+  <title>${safeTitle} - Ordo Realitas</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <style>
     @page {
@@ -305,7 +320,7 @@ export function wrapCardSvgExactDimensions(
       margin: 0;
       padding: 0;
       overflow: hidden;
-      background-color: ${bgColor};
+      background-color: ${safeBg};
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -436,10 +451,24 @@ export async function generateLocalCardFile(
     } catch (printErr) {
       console.warn('[cardExportService] Fallback Print.printToFileAsync falhou:', printErr);
     }
-    base64 = utf8ToBase64(rawSvg);
+    const svgBase64 = utf8ToBase64(rawSvg);
+    const svgFileName = fileName.replace(/\.png$/i, '.svg');
+    const svgFileUri = `${cacheDir}${svgFileName}`;
+    if (fs.writeAsStringAsync) {
+      await fs.writeAsStringAsync(svgFileUri, svgBase64, { encoding: 'base64' });
+      return { uri: svgFileUri, fileName: svgFileName, mimeType: 'image/svg+xml' };
+    }
+    base64 = svgBase64;
   } else {
-    // Fallback 100% JS compatível com Hermes/Web (sem Node Buffer)
-    base64 = utf8ToBase64(rawSvg);
+    // Fallback Web/Hermes sem rasterização PNG: entrega .svg válido em vez de XML corrompido com extensão .png
+    const svgBase64 = utf8ToBase64(rawSvg);
+    const svgFileName = fileName.replace(/\.png$/i, '.svg');
+    const svgFileUri = `${cacheDir}${svgFileName}`;
+    if (fs.writeAsStringAsync) {
+      await fs.writeAsStringAsync(svgFileUri, svgBase64, { encoding: 'base64' });
+      return { uri: svgFileUri, fileName: svgFileName, mimeType: 'image/svg+xml' };
+    }
+    base64 = svgBase64;
   }
 
   if (fs.writeAsStringAsync) {

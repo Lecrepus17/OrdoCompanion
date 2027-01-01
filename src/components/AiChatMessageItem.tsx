@@ -760,10 +760,10 @@ export function AiChatMessageItem({
                     numberOfLines={1}
                   >
                     {hasCitations && hasActions
-                      ? `${message.citations!.length} ${message.citations!.length === 1 ? 'Fonte' : 'Fontes'} • ${message.suggestedActions!.length} ${message.suggestedActions!.length === 1 ? 'Ação Rápida' : 'Ações Rápidas'}`
+                      ? `${message.citations!.length} ${message.citations!.length === 1 ? 'Fonte' : 'Fontes'} • ${filteredSuggestedActions.length} ${filteredSuggestedActions.length === 1 ? 'Ação Rápida' : 'Ações Rápidas'}`
                       : hasCitations
                       ? `${message.citations!.length} ${message.citations!.length === 1 ? 'Fonte citada nos Livros' : 'Fontes citadas nos Livros'}`
-                      : `${message.suggestedActions!.length} ${message.suggestedActions!.length === 1 ? 'Ação Rápida no App' : 'Ações Rápidas no App'}`}
+                      : `${filteredSuggestedActions.length} ${filteredSuggestedActions.length === 1 ? 'Ação Rápida no App' : 'Ações Rápidas no App'}`}
                   </Text>
                 </View>
 

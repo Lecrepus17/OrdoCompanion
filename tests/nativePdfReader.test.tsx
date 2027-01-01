@@ -227,9 +227,9 @@ describe('NativePdfReader & Offline Mobile PDF Viewer Suite', () => {
         mockAlertCalls.some((a) => a.title.includes('Falha na Leitura do PDF')),
         'Error dialog must be presented'
       );
-      assert.ok(mockContentUriCalls.length > 0, 'getContentUriAsync must be called on Android');
+      // expo-sharing no Android exige URI file:// (ele converte internamente via FileProvider)
       assert.ok(mockShareCalls.length > 0, 'Sharing.shareAsync must be called');
-      assert.ok(mockShareCalls[0].url.startsWith('content://com.ordocompanion.fileprovider'));
+      assert.ok(mockShareCalls[0].url.startsWith('file://'));
     });
   });
 

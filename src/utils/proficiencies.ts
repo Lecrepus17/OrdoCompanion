@@ -305,7 +305,7 @@ export function getProtectionDicePenalty(
 
   // 1. Checagem pelo campo descritivo da ficha `character.protection`
   if (character.protection) {
-    const pStr = character.protection.toLowerCase();
+    const pStr = character.protection.toLowerCase().replace(/escudo\s+mental/g, '');
     const hasHeavyText = pStr.includes('pesada') || pStr.includes('capacete');
     const hasShieldText = pStr.includes('escudo');
     const hasLightText = pStr.includes('leve');
@@ -321,9 +321,18 @@ export function getProtectionDicePenalty(
   // 2. Checagem pelos itens equipados no inventário
   if (character.inventory && character.inventory.length > 0) {
     for (const item of character.inventory) {
-      if (!item.equipped) continue;
+      if (item.equipped === false || (item.quantity ?? 1) <= 0) continue;
 
       const nameLower = item.name.toLowerCase();
+      const idLower = (item.id || '').toLowerCase();
+      const srcLower = (item.sourceEntityId || '').toLowerCase();
+      if (
+        nameLower.includes('escudo mental') ||
+        idLower.includes('escudo_mental') ||
+        srcLower.includes('escudo_mental')
+      ) {
+        continue;
+      }
       const isProtecao = item.itemType === 'protecao' || nameLower.includes('proteção');
       const isEscudo = item.itemType === 'escudo' || nameLower.includes('escudo');
       const isCapacete = nameLower.includes('capacete');

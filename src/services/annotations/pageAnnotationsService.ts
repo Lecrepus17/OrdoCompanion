@@ -16,10 +16,32 @@ function getIndexKey(bookId: string): string {
   return `${ANNOTATION_INDEX_PREFIX}:${bookId}`;
 }
 
+export type PageAnnotationListener = (
+  bookId: string,
+  pageNumber: number | null,
+  strokes: AnnotationStroke[] | null
+) => void;
+
 export class PageAnnotationsService {
   private static instance: PageAnnotationsService;
+  private listeners = new Set<PageAnnotationListener>();
 
   private constructor() {}
+
+  public subscribe(listener: PageAnnotationListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(bookId: string, pageNumber: number | null, strokes: AnnotationStroke[] | null): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(bookId, pageNumber, strokes);
+      } catch {}
+    }
+  }
 
   public static getInstance(): PageAnnotationsService {
     if (!PageAnnotationsService.instance) {
@@ -76,6 +98,7 @@ export class PageAnnotationsService {
       if (!strokes || strokes.length === 0) {
         await AsyncStorage.removeItem(storageKey);
         await this.removeFromIndex(bookId, pageNumber);
+        this.emit(bookId, pageNumber, []);
         return;
       }
 
@@ -88,6 +111,7 @@ export class PageAnnotationsService {
 
       await AsyncStorage.setItem(storageKey, JSON.stringify(payload));
       await this.addToIndex(bookId, pageNumber);
+      this.emit(bookId, pageNumber, strokes);
     } catch (e) {
       console.warn(`[PageAnnotationsService] Erro ao salvar anotações de ${bookId}:${pageNumber}`, e);
     }
@@ -152,6 +176,7 @@ export class PageAnnotationsService {
       await AsyncStorage.removeItem(getIndexKey(bookId));
       indexMemoryCache.delete(bookId);
     } catch {}
+    this.emit(bookId, null, null);
   }
 
   private async addToIndex(bookId: string, pageNumber: number): Promise<void> {

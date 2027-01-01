@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  Vibration,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -75,22 +76,55 @@ export const TensionAndSoundModal: React.FC<TensionAndSoundModalProps> = ({
     return () => sub.remove();
   }, [visible, onClose]);
 
+  const expiredHandledRef = React.useRef(false);
+  const warningVibratedRef = React.useRef(false);
+
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning) {
+      expiredHandledRef.current = false;
+      warningVibratedRef.current = false;
+      return;
+    }
     const id = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          setIsRunning(false);
-          if (playAlertOnExpire) {
-            tensionSoundEngine.togglePreset('alert');
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
+      setRemainingSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(id);
-  }, [isRunning, playAlertOnExpire]);
+  }, [isRunning]);
+
+  useEffect(() => {
+    if (!isRunning || totalSeconds <= 30 || remainingSeconds !== 30 || warningVibratedRef.current) {
+      return;
+    }
+    warningVibratedRef.current = true;
+    if (Platform.OS !== 'web') {
+      try {
+        Vibration.vibrate([0, 250, 120, 250]);
+      } catch {}
+    }
+  }, [isRunning, totalSeconds, remainingSeconds]);
+
+  useEffect(() => {
+    if (!isRunning || remainingSeconds > 0 || expiredHandledRef.current) return;
+    expiredHandledRef.current = true;
+    setIsRunning(false);
+    if (Platform.OS !== 'web') {
+      try {
+        Vibration.vibrate([0, 250, 120, 250]);
+      } catch {}
+    }
+    if (playAlertOnExpire) {
+      tensionSoundEngine.togglePreset('alert');
+    }
+    if (isVttConnected && onMirrorTimerToVtt) {
+      void onMirrorTimerToVtt({
+        label: timerLabel.trim() || 'Tempo de Tensão',
+        totalSeconds,
+        remainingSeconds: 0,
+        isRunning: false,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }, [isRunning, remainingSeconds, playAlertOnExpire, isVttConnected, onMirrorTimerToVtt, totalSeconds, timerLabel]);
 
   if (!visible) return null;
 
@@ -236,6 +270,16 @@ export const TensionAndSoundModal: React.FC<TensionAndSoundModalProps> = ({
                     const nextTotal = Math.max(totalSeconds, nextRem);
                     setRemainingSeconds(nextRem);
                     setTotalSeconds(nextTotal);
+                    if (isRunning && isVttConnected && onMirrorTimerToVtt) {
+                      void onMirrorTimerToVtt({
+                        label: timerLabel.trim() || 'Tempo de Tensão',
+                        totalSeconds: nextTotal,
+                        remainingSeconds: nextRem,
+                        isRunning: true,
+                        endsAtIso: new Date(Date.now() + nextRem * 1000).toISOString(),
+                        updatedAt: new Date().toISOString(),
+                      });
+                    }
                   }}
                 >
                   <Text style={styles.presetBtnText}>+30s</Text>

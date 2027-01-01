@@ -42,14 +42,16 @@ export class SmartMergeEngine {
     let hasRemoteChangesToUpload = false;
     let conflictsResolved = 0;
 
-    // 1. Personagens / Fichas
+    // 1. Personagens / Fichas (lookup O(N) via Map)
     const localChars = local.characters || [];
     const remoteChars = remote.characters || [];
+    const localCharById = new Map(localChars.map((c) => [c.id, c]));
+    const remoteCharById = new Map(remoteChars.map((c) => [c.id, c]));
     const charMap = new Map<string, CharacterSheet>();
 
     const allCharIds = new Set([
-      ...localChars.map((c) => c.id),
-      ...remoteChars.map((c) => c.id),
+      ...localCharById.keys(),
+      ...remoteCharById.keys(),
     ]);
 
     // Rastreia IDs explicitamente excluídos para evitar ressuscitar agentes deletados no Google Drive
@@ -66,13 +68,13 @@ export class SmartMergeEngine {
     }
 
     for (const id of allCharIds) {
+      const loc = localCharById.get(id);
+      const rem = remoteCharById.get(id);
       if (deletedCharSet.has(id)) {
-        if (remoteChars.some((c) => c.id === id)) hasRemoteChangesToUpload = true;
-        if (localChars.some((c) => c.id === id)) hasLocalChangesToApply = true;
+        if (rem) hasRemoteChangesToUpload = true;
+        if (loc) hasLocalChangesToApply = true;
         continue;
       }
-      const loc = localChars.find((c) => c.id === id);
-      const rem = remoteChars.find((c) => c.id === id);
 
       if (loc && rem) {
         const locTime = parseDate(loc.updatedAt);
@@ -113,14 +115,16 @@ export class SmartMergeEngine {
     }
     const mergedCharacters = Array.from(charMap.values());
 
-    // 1.1 Campanhas do Mestre
+    // 1.1 Campanhas do Mestre (lookup O(N) via Map)
     const localCampaigns = local.campaigns || [];
     const remoteCampaigns = remote.campaigns || [];
+    const localCampaignById = new Map(localCampaigns.map((c) => [c.id, c]));
+    const remoteCampaignById = new Map(remoteCampaigns.map((c) => [c.id, c]));
     const campaignMap = new Map<string, Campaign>();
 
     const allCampaignIds = new Set([
-      ...localCampaigns.map((c) => c.id),
-      ...remoteCampaigns.map((c) => c.id),
+      ...localCampaignById.keys(),
+      ...remoteCampaignById.keys(),
     ]);
 
     const mergedDeletedCampIds = Array.from(new Set([
@@ -136,13 +140,13 @@ export class SmartMergeEngine {
     }
 
     for (const id of allCampaignIds) {
+      const loc = localCampaignById.get(id);
+      const rem = remoteCampaignById.get(id);
       if (deletedCampSet.has(id)) {
-        if (remoteCampaigns.some((c) => c.id === id)) hasRemoteChangesToUpload = true;
-        if (localCampaigns.some((c) => c.id === id)) hasLocalChangesToApply = true;
+        if (rem) hasRemoteChangesToUpload = true;
+        if (loc) hasLocalChangesToApply = true;
         continue;
       }
-      const loc = localCampaigns.find((c) => c.id === id);
-      const rem = remoteCampaigns.find((c) => c.id === id);
 
       if (loc && rem) {
         const locTime = parseDate(loc.updatedAt);
@@ -183,14 +187,16 @@ export class SmartMergeEngine {
     }
     const mergedCampaigns = Array.from(campaignMap.values());
 
-    // 2. Armas Customizadas
+    // 2. Armas Customizadas (lookup O(N) via Map)
     const localWeapons = local.customWeapons || [];
     const remoteWeapons = remote.customWeapons || [];
+    const localWeaponById = new Map(localWeapons.map((w) => [w.id, w]));
+    const remoteWeaponById = new Map(remoteWeapons.map((w) => [w.id, w]));
     const weaponMap = new Map<string, CustomWeapon>();
 
     const allWeaponIds = new Set([
-      ...localWeapons.map((w) => w.id),
-      ...remoteWeapons.map((w) => w.id),
+      ...localWeaponById.keys(),
+      ...remoteWeaponById.keys(),
     ]);
 
     const mergedDeletedWeaponIds = Array.from(new Set([
@@ -206,13 +212,13 @@ export class SmartMergeEngine {
     }
 
     for (const id of allWeaponIds) {
+      const loc = localWeaponById.get(id);
+      const rem = remoteWeaponById.get(id);
       if (deletedWeaponSet.has(id)) {
-        if (remoteWeapons.some((w) => w.id === id)) hasRemoteChangesToUpload = true;
-        if (localWeapons.some((w) => w.id === id)) hasLocalChangesToApply = true;
+        if (rem) hasRemoteChangesToUpload = true;
+        if (loc) hasLocalChangesToApply = true;
         continue;
       }
-      const loc = localWeapons.find((w) => w.id === id);
-      const rem = remoteWeapons.find((w) => w.id === id);
 
       if (loc && rem) {
         const locTime = parseDate(loc.updatedAt || loc.createdAt);
@@ -239,14 +245,16 @@ export class SmartMergeEngine {
     }
     const mergedWeapons = Array.from(weaponMap.values());
 
-    // 2.5. Itens & Acessórios Customizados (Depósito)
+    // 2.5. Itens & Acessórios Customizados (Depósito) (lookup O(N) via Map)
     const localItems = local.customItems || [];
     const remoteItems = remote.customItems || [];
+    const localItemById = new Map(localItems.map((it) => [it.id, it]));
+    const remoteItemById = new Map(remoteItems.map((it) => [it.id, it]));
     const itemMap = new Map<string, CustomCatalogItem>();
 
     const allItemIds = new Set([
-      ...localItems.map((it) => it.id),
-      ...remoteItems.map((it) => it.id),
+      ...localItemById.keys(),
+      ...remoteItemById.keys(),
     ]);
 
     const mergedDeletedItemIds = Array.from(new Set([
@@ -262,13 +270,13 @@ export class SmartMergeEngine {
     }
 
     for (const id of allItemIds) {
+      const loc = localItemById.get(id);
+      const rem = remoteItemById.get(id);
       if (deletedItemSet.has(id)) {
-        if (remoteItems.some((it) => it.id === id)) hasRemoteChangesToUpload = true;
-        if (localItems.some((it) => it.id === id)) hasLocalChangesToApply = true;
+        if (rem) hasRemoteChangesToUpload = true;
+        if (loc) hasLocalChangesToApply = true;
         continue;
       }
-      const loc = localItems.find((it) => it.id === id);
-      const rem = remoteItems.find((it) => it.id === id);
 
       if (loc && rem) {
         const locTime = parseDate(loc.updatedAt || loc.createdAt);
@@ -295,19 +303,30 @@ export class SmartMergeEngine {
     }
     const mergedItems = Array.from(itemMap.values());
 
-    // 3. Entidades Customizadas (Homebrews)
+    // 3. Entidades Customizadas (Homebrews) com O(N) Map e tombstones
+    const deletedCustomEntSet = new Set<string>([
+      ...(local.deletedCustomEntityIds || []),
+      ...(remote.deletedCustomEntityIds || []),
+    ]);
     const localCustom = local.customEntities || [];
     const remoteCustom = remote.customEntities || [];
+    const localCustomById = new Map(localCustom.map((e) => [e.id, e]));
+    const remoteCustomById = new Map(remoteCustom.map((e) => [e.id, e]));
     const customMap = new Map<string, CompendiumEntity>();
 
     const allCustomIds = new Set([
-      ...localCustom.map((e) => e.id),
-      ...remoteCustom.map((e) => e.id),
+      ...localCustomById.keys(),
+      ...remoteCustomById.keys(),
     ]);
 
     for (const id of allCustomIds) {
-      const loc = localCustom.find((e) => e.id === id);
-      const rem = remoteCustom.find((e) => e.id === id);
+      if (deletedCustomEntSet.has(id)) {
+        if (localCustomById.has(id)) hasLocalChangesToApply = true;
+        if (remoteCustomById.has(id)) hasRemoteChangesToUpload = true;
+        continue;
+      }
+      const loc = localCustomById.get(id);
+      const rem = remoteCustomById.get(id);
 
       if (loc && rem) {
         const locTime = parseDate(loc.updatedAt);
@@ -334,7 +353,11 @@ export class SmartMergeEngine {
     }
     const mergedCustomEntities = Array.from(customMap.values());
 
-    // 4. Entidades Oficiais Editadas
+    // 4. Entidades Oficiais Editadas (com suporte a tombstones de reversão)
+    const revertedEditedSet = new Set<string>([
+      ...(local.revertedEditedEntityIds || []),
+      ...(remote.revertedEditedEntityIds || []),
+    ]);
     const localEdited = local.editedEntities || {};
     const remoteEdited = remote.editedEntities || {};
     const mergedEdited: Record<string, CompendiumEntity> = {};
@@ -345,6 +368,11 @@ export class SmartMergeEngine {
     ]);
 
     for (const id of allEditedIds) {
+      if (revertedEditedSet.has(id)) {
+        if (localEdited[id]) hasLocalChangesToApply = true;
+        if (remoteEdited[id]) hasRemoteChangesToUpload = true;
+        continue;
+      }
       const loc = localEdited[id];
       const rem = remoteEdited[id];
 
@@ -368,35 +396,55 @@ export class SmartMergeEngine {
       }
     }
 
-    // 5. Favoritos (União de Conjuntos - Nunca perde um favorito)
-    const localFavs = new Set(local.favorites || []);
-    const remoteFavs = new Set(remote.favorites || []);
+    // 5. Favoritos (União de Conjuntos menos tombstones de remoção)
+    const removedFavSet = new Set<string>([
+      ...(local.removedFavoriteIds || []),
+      ...(remote.removedFavoriteIds || []),
+    ]);
+    const localFavs = new Set((local.favorites || []).filter((id) => !removedFavSet.has(id)));
+    const remoteFavs = new Set((remote.favorites || []).filter((id) => !removedFavSet.has(id)));
     const mergedFavsSet = new Set([...localFavs, ...remoteFavs]);
     const mergedFavorites = Array.from(mergedFavsSet);
 
-    if (mergedFavorites.length !== localFavs.size) {
+    if (
+      mergedFavorites.length !== (local.favorites || []).length ||
+      mergedFavorites.length !== localFavs.size
+    ) {
       hasLocalChangesToApply = true;
     }
-    if (mergedFavorites.length !== remoteFavs.size) {
+    if (
+      mergedFavorites.length !== (remote.favorites || []).length ||
+      mergedFavorites.length !== remoteFavs.size
+    ) {
       hasRemoteChangesToUpload = true;
     }
 
-    // 6. Listas Salvas
+    // 6. Listas Salvas (O(N) com Map e suporte a tombstones + metadados)
+    const deletedListSet = new Set<string>([
+      ...(local.deletedSavedListIds || []),
+      ...(remote.deletedSavedListIds || []),
+    ]);
     const localLists = local.savedLists || [];
     const remoteLists = remote.savedLists || [];
+    const localListById = new Map(localLists.map((l) => [l.id, l]));
+    const remoteListById = new Map(remoteLists.map((l) => [l.id, l]));
     const listMap = new Map<string, SavedList>();
 
     const allListIds = new Set([
-      ...localLists.map((l) => l.id),
-      ...remoteLists.map((l) => l.id),
+      ...localListById.keys(),
+      ...remoteListById.keys(),
     ]);
 
     for (const id of allListIds) {
-      const loc = localLists.find((l) => l.id === id);
-      const rem = remoteLists.find((l) => l.id === id);
+      if (deletedListSet.has(id)) {
+        if (localListById.has(id)) hasLocalChangesToApply = true;
+        if (remoteListById.has(id)) hasRemoteChangesToUpload = true;
+        continue;
+      }
+      const loc = localListById.get(id);
+      const rem = remoteListById.get(id);
 
       if (loc && rem) {
-        // Une os IDs de entidades salvos na lista
         const combinedEntityIds = Array.from(
           new Set([...loc.entityIds, ...rem.entityIds])
         );
@@ -409,10 +457,12 @@ export class SmartMergeEngine {
           entityIds: combinedEntityIds,
         });
 
-        if (combinedEntityIds.length !== loc.entityIds.length) {
+        const metadataChanged =
+          loc.name !== rem.name || (loc.description || '') !== (rem.description || '');
+        if (combinedEntityIds.length !== loc.entityIds.length || (metadataChanged && remTime > locTime)) {
           hasLocalChangesToApply = true;
         }
-        if (combinedEntityIds.length !== rem.entityIds.length) {
+        if (combinedEntityIds.length !== rem.entityIds.length || (metadataChanged && locTime > remTime)) {
           hasRemoteChangesToUpload = true;
         }
       } else if (loc && !rem) {
@@ -511,8 +561,12 @@ export class SmartMergeEngine {
       ...Object.keys(remoteUnlocked),
     ]);
 
+    const lockedBookSet = new Set<string>([
+      ...(local.lockedBookIds || []),
+      ...(remote.lockedBookIds || []),
+    ]);
     for (const bid of allUnlockedIds) {
-      if (deletedDynamicBookSet.has(bid)) {
+      if (deletedDynamicBookSet.has(bid) || lockedBookSet.has(bid)) {
         if (remoteUnlocked[bid]) hasRemoteChangesToUpload = true;
         if (localUnlocked[bid]) hasLocalChangesToApply = true;
         continue;
@@ -526,7 +580,8 @@ export class SmartMergeEngine {
         mergedUnlockedBooks[bid] = {
           ...base,
           driveFileId: loc.driveFileId || rem.driveFileId,
-          localPdfStored: Boolean(loc.localPdfStored || rem.localPdfStored),
+          // localPdfStored é estado físico deste aparelho — nunca contamina outro dispositivo
+          localPdfStored: Boolean(loc.localPdfStored),
           proof: base.proof || loc.proof || rem.proof,
           packVersion: base.packVersion || loc.packVersion || rem.packVersion,
           packSource: base.packSource || loc.packSource || rem.packSource,
@@ -647,6 +702,11 @@ export class SmartMergeEngine {
       deletedCustomWeaponIds: mergedDeletedWeaponIds,
       deletedCustomItemIds: mergedDeletedItemIds,
       deletedDynamicBookIds: mergedDeletedDynamicBookIds,
+      deletedCustomEntityIds: Array.from(deletedCustomEntSet),
+      revertedEditedEntityIds: Array.from(revertedEditedSet),
+      deletedSavedListIds: Array.from(deletedListSet),
+      removedFavoriteIds: Array.from(removedFavSet),
+      lockedBookIds: Array.from(lockedBookSet),
     };
 
     return {

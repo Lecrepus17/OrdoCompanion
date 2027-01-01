@@ -168,17 +168,25 @@ export default function LevelUpModal({
     return a;
   }, [character?.attributes, isSurvivor, survivorMode, targetStage, selectedAttrToBoost]);
 
-  // Ganhos vitais calculados com base nos atributos do avanço
+  // Ganhos vitais calculados com base nos atributos e modificadores do avanço
   const statIncreases = useMemo(() => {
-    return calculateStatIncreases(classEntity?.name || 'Especialista', effectiveAttrs);
-  }, [classEntity, effectiveAttrs]);
+    const vMods = character ? detectVitalsModifiers(character, getEntityById) : undefined;
+    return calculateStatIncreases(classEntity?.name || 'Especialista', effectiveAttrs, vMods);
+  }, [classEntity, effectiveAttrs, character, getEntityById]);
 
-  // Ganhos retroativos de Vigor e Presença (Regra Oficial: +1 PV/PE por patamar de NEX anterior)
+  // Ganhos retroativos de Vigor e atributo efetivo de PE (PRE, INT ou atributo do Monstruoso)
   const priorAdvances = Math.max(0, Math.floor(currentNex / 5));
+  const peAttrKey = useMemo(() => {
+    if (!character) return 'PRE';
+    const vMods = detectVitalsModifiers(character, getEntityById);
+    if (vMods.hasMonstruosoPeSwap && vMods.monstruosoPeAttrKey) return vMods.monstruosoPeAttrKey;
+    if (vMods.hasRacionalidadeInflexivel) return 'INT';
+    return 'PRE';
+  }, [character, getEntityById]);
   const retroactivePv =
     isAttributeMilestone && !doNotIncreaseNex && selectedAttrToBoost === 'VIG' ? priorAdvances : 0;
   const retroactivePe =
-    isAttributeMilestone && !doNotIncreaseNex && selectedAttrToBoost === 'PRE' ? priorAdvances : 0;
+    isAttributeMilestone && !doNotIncreaseNex && selectedAttrToBoost === peAttrKey ? priorAdvances : 0;
 
   // Trilha efetiva (seja a que o personagem já tinha ou a que selecionou neste modal)
   const effectiveTrack = useMemo(() => {
@@ -860,7 +868,16 @@ export default function LevelUpModal({
       return currentVitals;
     }
     if (doNotIncreaseNex) {
-      return currentVitals;
+      if (chosenPowerIds.length === 0) return currentVitals;
+      const hypotheticalNoNexChar: CharacterSheet = {
+        ...character,
+        nex: currentNex,
+        entityIds: [
+          ...(character.entityIds || []),
+          ...chosenPowerIds.filter((pid) => !(character.entityIds || []).includes(pid)),
+        ],
+      };
+      return calculateCharacterVitals(hypotheticalNoNexChar, getEntityById);
     }
     const hypotheticalChar: CharacterSheet = {
       ...character,
@@ -901,26 +918,31 @@ export default function LevelUpModal({
   const pvDelta =
     isSurvivor && survivorMode === 'special_training'
       ? specialTrainingBenefits.pvBonus
-      : !isSurvivor && doNotIncreaseNex
-      ? 0
       : Math.max(0, targetVitals.pvMax - currentVitals.pvMax);
   const peDelta =
     isSurvivor && survivorMode === 'special_training'
       ? specialTrainingBenefits.peBonus
-      : !isSurvivor && doNotIncreaseNex
-      ? 0
       : Math.max(0, targetVitals.peMax - currentVitals.peMax);
   const pdDelta =
     isSurvivor && survivorMode === 'special_training'
       ? specialTrainingBenefits.pdBonus
-      : !isSurvivor && doNotIncreaseNex
-      ? 0
       : Math.max(0, targetVitals.pdMax - currentVitals.pdMax);
+  const isVitimaOrigin = useMemo(() => {
+    const oNorm = (character?.originId || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    return oNorm.includes('vitima');
+  }, [character?.originId]);
   const sanDelta =
     isSurvivor && survivorMode === 'special_training'
       ? specialTrainingBenefits.sanBonus
-      : !isSurvivor && (doNotIncreaseNex || isSelectedPowerParanormal)
-      ? 0
+      : !isSurvivor && doNotIncreaseNex
+      ? Math.max(0, targetVitals.sanMax - currentVitals.sanMax)
+      : !isSurvivor && isSelectedPowerParanormal
+      ? isVitimaOrigin
+        ? 1
+        : 0
       : Math.max(0, targetVitals.sanMax - currentVitals.sanMax);
 
   const specialOcultistaDuplicateCount = useMemo(() => {
@@ -1232,8 +1254,12 @@ export default function LevelUpModal({
     }
 
     const effectiveNex = doNotIncreaseNex ? currentNex : targetNex;
-    const newPeRound = doNotIncreaseNex ? (character.peRound || 1) : targetVitals.peRound;
-    const newDt = doNotIncreaseNex ? (character.dtRituals || 13) : targetVitals.dtRituals;
+    const newPeRound = doNotIncreaseNex
+      ? Math.max(character.peRound || 1, targetVitals.peRound)
+      : targetVitals.peRound;
+    const newDt = doNotIncreaseNex
+      ? Math.max(character.dtRituals || 13, targetVitals.dtRituals)
+      : targetVitals.dtRituals;
 
     const nextPvMax = character.pvMax + pvDelta;
     const nextPeMax = character.peMax + peDelta;
@@ -1312,8 +1338,8 @@ export default function LevelUpModal({
       };
     }
 
-    // Atualiza bônus de perícias concedidos por vitais (Fortitude, Vontade) somente se NEX avançar
-    if (!doNotIncreaseNex && targetVitals.skillBonuses) {
+    // Atualiza bônus de perícias concedidos por vitais/poderes (Fortitude, Vontade, Sensitivo etc.)
+    if (targetVitals.skillBonuses) {
       for (const [skName, bVal] of Object.entries(targetVitals.skillBonuses)) {
         if (bVal !== undefined) {
           const curBonus = currentVitals.skillBonuses[skName] || 0;
@@ -4215,11 +4241,40 @@ export default function LevelUpModal({
           )}
         </ScrollView>
 
-        {/* Footer */}
+        {/* Footer com resumo de pendências permissivo (MEL-05) */}
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 14) }]}>
           <TouchableOpacity
             style={[styles.confirmBtn, { flex: 1 }]}
-            onPress={handleConfirmLevelUp}
+            onPress={() => {
+              if (!isSurvivor && !doNotIncreaseNex) {
+                const pendingItems: string[] = [];
+                if (milestone.needsTrackChoice && !selectedTrackId && !character.trackId) {
+                  pendingItems.push('Trilha de Classe');
+                }
+                if (milestone.needsAttributeIncrease && !selectedAttrToBoost) {
+                  pendingItems.push('Aumento de Atributo');
+                }
+                if (milestone.needsAffinityChoice && selectedAffinity === 'Nenhum') {
+                  pendingItems.push('Afinidade Elemental');
+                }
+                if (milestone.needsClassPower && chosenPowerIds.length === 0) {
+                  pendingItems.push('Poder de Classe / Paranormal');
+                }
+                if (pendingItems.length > 0) {
+                  confirmAction({
+                    title: 'Marcos Pendentes',
+                    message: `Você ainda não selecionou: ${pendingItems.join(', ')}. Deseja confirmar a evolução mesmo assim?`,
+                    confirmText: 'Confirmar assim mesmo',
+                    cancelText: 'Voltar e escolher',
+                    onConfirm: () => {
+                      void handleConfirmLevelUp();
+                    },
+                  });
+                  return;
+                }
+              }
+              void handleConfirmLevelUp();
+            }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             testID="levelup-confirm-btn"
           >

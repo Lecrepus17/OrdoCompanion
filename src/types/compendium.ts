@@ -580,6 +580,7 @@ export interface CharacterSheet {
   // Defesa, Proteção e Resistências
   defenseBonus: number;
   defenseEquip?: number;
+  defenseEquipManualOffset?: number;
   defenseOther?: number;
   protection?: string;
   resistances?: string;

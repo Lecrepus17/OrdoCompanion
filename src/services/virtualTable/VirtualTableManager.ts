@@ -657,6 +657,12 @@ export class VirtualTableManager {
 
       if (this.connector instanceof SupabaseTableConnector) {
         console.warn('[VirtualTableManager] Supabase falhou, iniciando fallback para LocalSim...');
+        const prevConnector = this.connector;
+        if (prevConnector) {
+          try {
+            await prevConnector.disconnect();
+          } catch {}
+        }
         this.connector = new LocalSimTableConnector();
         const simConnected = await this.connector.connect(roomId, participant, initialData, handlers);
         if (simConnected) {

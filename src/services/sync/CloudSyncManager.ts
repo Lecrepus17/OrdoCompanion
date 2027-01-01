@@ -40,6 +40,7 @@ export class CloudSyncManager {
   private isAutoSyncEnabled: boolean = true;
   private lastStats: MergeStats | null = null;
   private isSyncInProgress: boolean = false;
+  private pendingResync: boolean = false;
   private authListenerRegistered: boolean = false;
   private lifecycleListenersRegistered: boolean = false;
   private lastForegroundCheckAt: number = 0;
@@ -356,21 +357,23 @@ export class CloudSyncManager {
         const rec = unlockedMap[bookId];
         const remoteDriveId = rec?.driveFileId || driveByBookId.get(bookId);
         const hasPhysicalLocal = await localPdfStorage.hasPhysicalPdfOffline(bookId);
-        const localBytes = hasPhysicalLocal ? await localPdfStorage.getPdfBytes(bookId) : null;
 
-        if (localBytes && localBytes.length > 0 && !remoteDriveId) {
-          // Temos o PDF localmente, mas ainda não está no Google Drive do usuário -> faz upload!
-          const uploaded = await this.driveService.uploadPdfToDrive(
-            bookId,
-            rec?.fileName || `${bookId}.pdf`,
-            localBytes
-          );
-          if (uploaded?.id) {
-            await defaultRepository.unlockBook(bookId, {
-              driveFileId: uploaded.id,
-              localPdfStored: true,
-            });
-            syncedCount++;
+        if (hasPhysicalLocal && !remoteDriveId) {
+          // Só lê os bytes locais quando o PDF realmente precisa subir para o Google Drive
+          const localBytes = await localPdfStorage.getPdfBytes(bookId);
+          if (localBytes && localBytes.length > 0) {
+            const uploaded = await this.driveService.uploadPdfToDrive(
+              bookId,
+              rec?.fileName || `${bookId}.pdf`,
+              localBytes
+            );
+            if (uploaded?.id) {
+              await defaultRepository.unlockBook(bookId, {
+                driveFileId: uploaded.id,
+                localPdfStored: true,
+              });
+              syncedCount++;
+            }
           }
         } else if (!hasPhysicalLocal && remoteDriveId) {
           // O PDF está salvo no Google Drive do usuário, mas ainda não foi baixado neste aparelho
@@ -499,9 +502,10 @@ export class CloudSyncManager {
    */
   public async syncNow(options?: { quiet?: boolean }): Promise<SyncExecutionResult> {
     if (this.isSyncInProgress) {
+      this.pendingResync = true;
       return {
         success: false,
-        message: 'Uma sincronização já está em andamento.',
+        message: 'Uma sincronização já está em andamento. Nova sincronização agendada.',
       };
     }
 
@@ -551,12 +555,14 @@ export class CloudSyncManager {
           });
         }
       } else {
-        // Arquivo remoto existe: baixa e realiza o Smart Merge
+        // Arquivo remoto existe: baixa e re-lê snapshot local fresco imediatamente antes do merge
         this.notifyStatus('syncing', 'Baixando dados remotos para mesclagem...');
         const remoteData = await this.driveService.downloadBackup(remoteFile.id);
 
         this.notifyStatus('syncing', 'Mesclando alterações inteligentes...');
-        const mergeResult = SmartMergeEngine.merge(localData, remoteData);
+        const freshLocalJsonStr = await defaultRepository.exportUserDataJson();
+        const freshLocalData: UserDataBackupPayload = JSON.parse(freshLocalJsonStr);
+        const mergeResult = SmartMergeEngine.merge(freshLocalData, remoteData);
         mergedPayload = mergeResult.merged;
         stats = mergeResult.stats;
 
@@ -565,10 +571,10 @@ export class CloudSyncManager {
           this.notifyStatus('syncing', 'Atualizando armazenamento local...');
           await defaultRepository.importUserDataJson(JSON.stringify(mergedPayload));
           await this.notifyDataReload();
-        } else if (localData.userProfile) {
-          // Apenas atualiza o timestamp de sync
+        } else if (freshLocalData.userProfile) {
+          // Apenas atualiza o timestamp de sync preservando alterações locais recentes
           await defaultRepository.saveUserProfile({
-            ...localData.userProfile,
+            ...freshLocalData.userProfile,
             cloudSyncEnabled: true,
             lastSyncAt: new Date().toISOString(),
           });
@@ -620,6 +626,10 @@ export class CloudSyncManager {
       };
     } finally {
       this.isSyncInProgress = false;
+      if (this.pendingResync) {
+        this.pendingResync = false;
+        this.scheduleAutoSync();
+      }
     }
   }
 }

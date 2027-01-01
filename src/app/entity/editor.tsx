@@ -59,9 +59,10 @@ export default function EntityEditorScreen() {
     editId?: string;
     defaultCategory?: EntityCategory;
   }>();
-  const { getEntityById, createEntity, updateEntity, openManual } = useApp();
+  const { getEntityById, createEntity, updateEntity, openManual, ready } = useApp();
 
   const existing = editId ? getEntityById(editId) : undefined;
+  const hydratedEditIdRef = React.useRef<string | null>(existing ? existing.id : null);
   const [threatCreatorVisible, setThreatCreatorVisible] = useState(false);
 
   const [category, setCategory] = useState<EntityCategory>(
@@ -148,13 +149,77 @@ export default function EntityEditorScreen() {
   const [sanPerNex, setSanPerNex] = useState(existing?.sanPerNex || '4 SAN');
   const [proficiencies, setProficiencies] = useState(existing?.proficiencies || 'Armas simples.');
 
+  const parseNumericOrDefault = (raw: string, fallback: number): number => {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return fallback;
+    const parsed = parseInt(trimmed, 10);
+    return Number.isNaN(parsed) ? fallback : parsed;
+  };
+
+  React.useEffect(() => {
+    if (!ready || !editId || !existing || hydratedEditIdRef.current === existing.id) return;
+    hydratedEditIdRef.current = existing.id;
+    setCategory(existing.category);
+    setName(existing.name || '');
+    setSubCategory(existing.subCategory || CATEGORY_LABELS[existing.category]?.singular || 'Item');
+    setElement(existing.element || 'Nenhum');
+    setSummary(existing.summary || '');
+    setDescription(existing.description || '');
+    setBookTitle(existing.bookTitle || 'Conteúdo Pessoal (Homebrew)');
+    setPageNumber(String(existing.pageNumber ?? 1));
+    setDiceFormulasText((existing.diceFormulas || []).join(', '));
+    setCircle(String(existing.circle ?? 1));
+    setExecution(existing.execution || 'padrão');
+    setRange(existing.range || 'curto');
+    setTarget(existing.target || '1 ser');
+    setDuration(existing.duration || 'instantânea');
+    setResistance(existing.resistance || 'Nenhuma');
+    setDiscente(existing.discente || '');
+    setVerdadeiro(existing.verdadeiro || '');
+    setVd(String(existing.vd ?? 20));
+    setPv(String(existing.pv ?? 40));
+    setDefense(String(existing.defense ?? 18));
+    setItemCategory(existing.itemCategory || 'I');
+    setDamage(existing.damage || '');
+    setCritical(existing.critical || 'x2');
+    setSpaces(String(existing.spaces ?? '1'));
+    setTrainedSkills(existing.trainedSkills || '');
+    setPowerName(existing.powerName || '');
+    setPrerequisite(existing.prerequisite || '');
+    setPowerAffinity(existing.affinity || '');
+    setClassName(existing.className || 'Combatente');
+    setBaseAttribute(existing.baseAttribute || 'AGI');
+    setTrainedOnly(Boolean(existing.trainedOnly));
+    setArmorPenalty(Boolean(existing.armorPenalty));
+    setRequiresKit(Boolean(existing.requiresKit));
+    setInitialPV(existing.initialPV || '12 + Vigor');
+    setPvPerNex(existing.pvPerNex || '3 PV (+Vig)');
+    setInitialPE(existing.initialPE || '2 + Presença');
+    setPePerNex(existing.pePerNex || '2 PE (+Pre)');
+    setInitialSAN(existing.initialSAN || '16');
+    setSanPerNex(existing.sanPerNex || '4 SAN');
+    setProficiencies(existing.proficiencies || 'Armas simples.');
+  }, [ready, editId, existing]);
+
   const handleSave = async () => {
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      showAlert('Nome Obrigatório', 'Informe o nome do registro antes de salvar.');
+      return;
+    }
 
     const parsedFormulas = diceFormulasText
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+
+    const preservedTags = Array.from(
+      new Set([
+        ...(existing?.tags || []),
+        CATEGORY_LABELS[category]?.singular || category,
+        element,
+        bookTitle.trim() || 'Conteúdo Pessoal (Homebrew)',
+      ])
+    ).filter(Boolean);
 
     const payload = {
       category,
@@ -162,15 +227,15 @@ export default function EntityEditorScreen() {
       name: name.trim(),
       bookId: existing?.bookId || 'custom',
       bookTitle: bookTitle.trim() || 'Conteúdo Pessoal (Homebrew)',
-      pageNumber: parseInt(pageNumber, 10) || 1,
+      pageNumber: parseNumericOrDefault(pageNumber, 1),
       element,
       summary: summary.trim() || description.trim().slice(0, 140),
       description: description.trim(),
-      tags: [CATEGORY_LABELS[category]?.singular || category, element, bookTitle.trim()],
+      tags: preservedTags,
       diceFormulas: parsedFormulas,
       ...(category === 'ritual'
         ? {
-            circle: parseInt(circle, 10) || 1,
+            circle: parseNumericOrDefault(circle, 1),
             execution,
             range,
             target,
@@ -183,9 +248,9 @@ export default function EntityEditorScreen() {
         : {}),
       ...(category === 'creature'
         ? {
-            vd: parseInt(vd, 10) || 20,
-            pv: parseInt(pv, 10) || 40,
-            defense: parseInt(defense, 10) || 15,
+            vd: parseNumericOrDefault(vd, 20),
+            pv: parseNumericOrDefault(pv, 40),
+            defense: parseNumericOrDefault(defense, 15),
           }
         : {}),
       ...(category === 'weapon' || category === 'item'

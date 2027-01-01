@@ -412,10 +412,19 @@ describe('Persistência de Longa Duração do Login Google (Android APK + Web/PW
     const envMap: Record<string, string> = {
       GOOGLE_CLIENT_ID_WEB: '556485656355-ef063m1qrjff7g3g6i1j8kriuh2l1i7i.apps.googleusercontent.com',
       GOOGLE_CLIENT_SECRET_WEB: 'super-secret-web-for-test',
+      GOOGLE_OAUTH_ALLOW_LOCALHOST: 'true',
     };
     const getEnv = (k: string) => envMap[k];
 
-    // 7a. Origem não autorizada retorna 403
+    // 7a. Origem não autorizada ou ausente retorna 403
+    const missingOriginRes = await handleGoogleOAuthBrokerRequest(
+      new Request('https://mock/google-oauth-broker', {
+        method: 'GET',
+      }),
+      { getEnv }
+    );
+    assert.equal(missingOriginRes.status, 403);
+
     const evilRes = await handleGoogleOAuthBrokerRequest(
       new Request('https://mock/google-oauth-broker', {
         method: 'OPTIONS',

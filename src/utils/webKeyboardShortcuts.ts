@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
 export interface KeyboardShortcutLike {
@@ -62,12 +62,17 @@ export function getRegisteredEscapeHandlerCount(): number {
  * Hook seguro multiplataforma: fecha o modal ao pressionar Esc exclusivamente na Web/PC.
  */
 export function useWebEscapeClose(visible: boolean, onClose: () => void): void {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !visible) {
       return;
     }
-    return registerWebEscapeHandler(onClose);
-  }, [visible, onClose]);
+    return registerWebEscapeHandler(() => onCloseRef.current());
+  }, [visible]);
 }
 
 /**
