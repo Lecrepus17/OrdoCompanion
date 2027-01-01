@@ -1,15 +1,13 @@
-# 🩸 Ordo Companion v1.9.0-beta.3
+# 🩸 Ordo Companion v1.9.0-beta.4
 
-## 🚀 Principais Novidades da v1.9.0-beta.3
+## 🚀 Principais Novidades da v1.9.0-beta.4
 
-* **Contingência de Build Local Assinado do APK**:
-  * Detecção automática de cota mensal atingida no EAS Cloud com instruções guiadas (`npx eas credentials -p android` + `credencial.json`), compilação `assembleRelease` assinada localmente (`npm run build:apk:local`), bloqueio de certificado `CN=Android Debug` e limpeza automática de arquivos temporários ao concluir.
-* **Migração SDK Expo 58 (`expo-navigation-bar` + `expo-system-ui`)**:
-  * Removidos os avisos do `expo prebuild` com migração da barra de navegação e sincronização dinâmica de barra/fundo no Android ao alternar entre temas claros e escuros.
-* **Vídeos Promocionais, Prints e Documentação `v1.9.0`**:
-  * Recapturadas as 19 telas (`video/public/screenshots/` e `docs/screenshots/`), atualizados roteiro, thumbnail, legendas e `README.md` para destacar os **10 temas × 14 estilos visuais (280 combinações)** e corrigir a contagem de páginas para **1.389 páginas**, com vídeos re-renderizados em `video/out/`.
-* **Estruturação de Commits & Governança**:
-  * Fila de commits higienizada com arquivamento imediato de entregas já commitadas e novas diretrizes em `commit-generator`, `update-recorder`, `GEMINI.md` e `docs/GUIA_ATUALIZACOES.md`.
+- **Regras, Fichas e Combate mais fiéis ao livro**: correção de *Calibre Grosso*, *Escudo Mental*, *Máquina de Matar*, *Alquebrado*, *Indefeso*, `PD`/`PE`, *Transcender* (`Vítima`), seleção de origem duplicada e pré-checagem de condições e marcos pendentes ao subir de nível.
+- **Sincronização, Compêndio e Login mais confiáveis**: tombstones para exclusões/edições/favoritos/listas/livros, merge `O(N)` via `Map`, correção de filtros de categoria, resync concorrente no Drive, endurecimento do broker OAuth e proteção de chaves no cofre Web.
+- **Leitor de PDF e Anotações aprimorados**: fallback ESM local do PDF.js (`pdf.min.mjs`), correção de compartilhamento `file://` no Android, escala de traços e captura de pressão da caneta stylus na Web.
+- **Mesa Virtual, Mestre, Horror, Dados e Áudio**: reconexão com backoff e `REQUEST_SYNC`, confirmações antes de limpar combate/iniciativa/cenas, ações completas de Perseguição e Furtividade, debounce nas notas secretas do Mestre, vibração nativa no timer de tensão e limpeza de nós de áudio.
+- **IA G.L.I.T.C.H. & Voz**: timeouts reais em todas as chamadas HTTP, header `x-goog-api-key` no Gemini, filtros por categoria de persona, seletor rolável com todos os agentes, limpeza de citações no TTS e descarte de respostas obsoletas.
+- **Exportação, Suporte, PWA e Segurança**: fallback `.svg` legítimo, sanitização HTML/SVG, SemVer 2.0.0 completo, cooldown anti-spam de 15s no suporte, `clipboard` resiliente em HTTP LAN, varredura ampliada de segredos e carimbo automático de versão no Service Worker.
 
 ---
 
