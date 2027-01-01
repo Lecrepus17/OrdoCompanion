@@ -12,6 +12,17 @@ Registro das alterações prontas para commit com título e descrição detalhad
 
 ## 📜 Histórico de Commits Recentes
 
+### ✅ 1. Preparação da Release v1.9.0-beta.3 (versionCode 28):
+```bash
+git add package.json app.json version.json docs/RELEASE_NOTES.md docs/HISTORICO_RELEASES.md docs/ATUALIZACOES_PENDENTES.md docs/COMMITS_PENDENTES.md
+git commit -m "chore(release): prepara versao v1.9.0-beta.3 (versionCode 28)" \
+  -m "- Atualiza versao em package.json, app.json e version.json para 1.9.0-beta.3" \
+  -m "- Incrementa android.versionCode para 28 em app.json" \
+  -m "- Gera docs/RELEASE_NOTES.md e arquiva notas da v1.9.0-beta.3 em docs/HISTORICO_RELEASES.md" \
+  -m "- Reseta docs/ATUALIZACOES_PENDENTES.md para o proximo ciclo e atualiza docs/COMMITS_PENDENTES.md"
+git tag v1.9.0-beta.3
+```
+
 - **`chore(android,theme)`** *(recém-commitado)* `migra androidNavigationBar para expo-navigation-bar e adiciona expo-system-ui (SOL-MEL-001)` — Remove `androidNavigationBar` depreciado, ativa plugins `expo-navigation-bar`/`expo-system-ui`, sincroniza `styles.xml`/`strings.xml` e `ThemeContext.tsx`, adiciona mocks/testes e encerra `SOL-MEL-001`.
 - **`55ad195`** `chore(build,docs): estrutura fallback local de APK, higiene de commits e pendencia do prebuild` — Fallback local assinado (`build:apk:local`/`build:apk:clean`), blindagem de credenciais, higiene de commits e registro inicial de `SOL-MEL-001`.
 - **`68c2e2d`** `fix(themes,android): adiciona previa em miniatura nos estilos e gradiente nativo real no APK` — Miniatura `<StyleMiniPreview />` nos 14 estilos e shaders nativos `RadialGradient`/`LinearGradient` no Android.

@@ -1,11 +1,15 @@
-# 🩸 Ordo Companion v1.9.0-beta.2
+# 🩸 Ordo Companion v1.9.0-beta.3
 
-## 🚀 Principais Novidades da v1.9.0-beta.2
+## 🚀 Principais Novidades da v1.9.0-beta.3
 
-* **Prévia Visual em Miniatura nos Estilos de Interface**:
-  * Cada um dos 14 cartões em **Aparência & Temas ➔ Estilo da Interface** agora exibe uma miniatura em tempo real da janela (cabeçalho, cards duplos, barra inferior flutuante ou reta e texturas como scanlines, grade milimetrada, cantoneiras HUD e moldura dupla) reagindo dinamicamente ao tema e ao modo Escuro/Claro selecionados, além do contador de combinações (`280 combinações`) e selo sólido **Ativo**.
-* **Gradiente Atmosférico Real no Android APK**:
-  * Substituídos os círculos sobrepostos no fundo nativo Android pelo shader real `backgroundImage` (`radial-gradient` + `linear-gradient` nativos do React Native 0.88) com stops de transição suave da mesma matiz para `alpha 0`, eliminando bordas circulares brutas e faixas escuras.
+* **Contingência de Build Local Assinado do APK**:
+  * Detecção automática de cota mensal atingida no EAS Cloud com instruções guiadas (`npx eas credentials -p android` + `credencial.json`), compilação `assembleRelease` assinada localmente (`npm run build:apk:local`), bloqueio de certificado `CN=Android Debug` e limpeza automática de arquivos temporários ao concluir.
+* **Migração SDK Expo 58 (`expo-navigation-bar` + `expo-system-ui`)**:
+  * Removidos os avisos do `expo prebuild` com migração da barra de navegação e sincronização dinâmica de barra/fundo no Android ao alternar entre temas claros e escuros.
+* **Vídeos Promocionais, Prints e Documentação `v1.9.0`**:
+  * Recapturadas as 19 telas (`video/public/screenshots/` e `docs/screenshots/`), atualizados roteiro, thumbnail, legendas e `README.md` para destacar os **10 temas × 14 estilos visuais (280 combinações)** e corrigir a contagem de páginas para **1.389 páginas**, com vídeos re-renderizados em `video/out/`.
+* **Estruturação de Commits & Governança**:
+  * Fila de commits higienizada com arquivamento imediato de entregas já commitadas e novas diretrizes em `commit-generator`, `update-recorder`, `GEMINI.md` e `docs/GUIA_ATUALIZACOES.md`.
 
 ---
 

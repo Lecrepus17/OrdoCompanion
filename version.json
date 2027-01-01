@@ -1,14 +1,16 @@
 {
-  "version": "1.9.0-beta.2",
+  "version": "1.9.0-beta.3",
   "minVersion": "1.0.0-beta.1",
-  "releaseName": "Ordo Companion v1.9.0-beta.2",
-  "releaseDate": "2026-12-23",
-  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.9.0-beta.2",
-  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.9.0-beta.2/OrdoCompanion.apk",
+  "releaseName": "Ordo Companion v1.9.0-beta.3",
+  "releaseDate": "2027-01-01",
+  "downloadUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/tag/v1.9.0-beta.3",
+  "apkUrl": "https://github.com/Lecrepus17/OrdoCompanion/releases/download/v1.9.0-beta.3/OrdoCompanion.apk",
   "webUrl": "https://ordo-companion.expo.app",
   "changelog": [
-    "Prévia Visual em Miniatura nos Estilos de Interface",
-    "Gradiente Atmosférico Real no Android APK"
+    "Contingência de Build Local Assinado do APK",
+    "Migração SDK Expo 58 (`expo-navigation-bar` + `expo-system-ui`)",
+    "Vídeos Promocionais, Prints e Documentação `v1.9.0`",
+    "Estruturação de Commits & Governança"
   ],
   "forceUpdate": false
 }
